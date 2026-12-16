@@ -1,4 +1,4 @@
-APP := SlideSense
+APP := SwipePad
 BUNDLE := $(APP).app
 INSTALL_DIR ?= /Applications
 

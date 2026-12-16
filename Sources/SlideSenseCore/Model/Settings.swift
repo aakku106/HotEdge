@@ -31,6 +31,7 @@ public enum ModifierRequirement: String, Codable, CaseIterable, Sendable, Identi
     case fn
     case option
     case control
+    case secondFinger
 
     public var id: String { rawValue }
 
@@ -40,6 +41,7 @@ public enum ModifierRequirement: String, Codable, CaseIterable, Sendable, Identi
         case .fn: return "FN"
         case .option: return "Option"
         case .control: return "Control"
+        case .secondFinger: return "Second Finger"
         }
     }
 }
@@ -107,6 +109,13 @@ public struct Settings: Codable, Equatable, Sendable {
     public var mediaStripEnabled: Bool = true
     public var mediaStripReverse: Bool = false
     public var tapToPlayEnabled: Bool = false
+    /// In Second Finger mode, also let one finger swipe the very bottom edge.
+    public var mediaStripOneFinger: Bool = false
+    /// Slide sideways along the top edge to move through the current media.
+    public var topScrubEnabled: Bool = true
+    /// Tap once with three fingers anywhere to play or pause.
+    /// (The name is kept so saved settings still load.)
+    public var tripleTapPlayPause: Bool = true
 
     // Appearance
     public var showHUD: Bool = true
@@ -143,6 +152,9 @@ public struct Settings: Codable, Equatable, Sendable {
         mediaStripEnabled = try c.decodeIfPresent(Bool.self, forKey: .mediaStripEnabled) ?? d.mediaStripEnabled
         mediaStripReverse = try c.decodeIfPresent(Bool.self, forKey: .mediaStripReverse) ?? d.mediaStripReverse
         tapToPlayEnabled = try c.decodeIfPresent(Bool.self, forKey: .tapToPlayEnabled) ?? d.tapToPlayEnabled
+        mediaStripOneFinger = try c.decodeIfPresent(Bool.self, forKey: .mediaStripOneFinger) ?? d.mediaStripOneFinger
+        topScrubEnabled = try c.decodeIfPresent(Bool.self, forKey: .topScrubEnabled) ?? d.topScrubEnabled
+        tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
         appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
         openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? d.openAtLogin
@@ -156,7 +168,7 @@ public struct Settings: Codable, Equatable, Sendable {
         switch edge {
         case .left: return leftEdge
         case .right: return rightEdge
-        case .bottom: return nil
+        case .bottom, .top: return nil
         }
     }
 

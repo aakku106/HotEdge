@@ -10,43 +10,53 @@ enum HUDMetrics {
 
     // Panel
 
-    static let panelWidth: CGFloat = 210
-    static let panelHeight: CGFloat = 60
+    static let panelWidth: CGFloat = 300
+    static let panelHeight: CGFloat = 64
     static var panelSize: NSSize {
         NSSize(width: panelWidth, height: panelHeight)
     }
-    static let cornerRadius: CGFloat = 16
+    /// Half the height, so the panel is a full capsule like the system HUD.
+    static let cornerRadius: CGFloat = 32
 
     // Horizontal rhythm
 
     /// Optical margin from the panel edge to the icon box and from the bar's
     /// trailing edge to the panel edge. Both are 14, so the content reads as
     /// centred inside the capsule.
-    static let contentInset: CGFloat = 14
+    static let contentInset: CGFloat = 22
     /// Square box the level symbol is optically centred in. It is wider than
     /// the glyph on purpose: SF Symbols have uneven bounding boxes and the box
     /// keeps the speaker/sun from shifting toward the bar.
-    static let iconBoxWidth: CGFloat = 22
-    static let iconBoxHeight: CGFloat = 22
+    static let iconBoxWidth: CGFloat = 36
+    static let iconBoxHeight: CGFloat = 36
     /// Space between the icon box and the leading edge of the bar.
     static let gap: CGFloat = 12
 
     // Level bar
 
-    static let barHeight: CGFloat = 8
-    static let barCornerRadius: CGFloat = 4
+    static let barHeight: CGFloat = 4
+    static let barCornerRadius: CGFloat = 1.5
+    /// The bar is split into small pieces like the system volume HUD.
+    static let segmentCount = 16
+    static let segmentGap: CGFloat = 2
     /// A non-zero level always shows at least one fully rounded cap, so
     /// "almost silent" still reads as a bar rather than a speck.
     static let minimumVisibleLevel: Double = 0.002
 
     // Media glyph
 
+    // Time label (top edge scrubbing)
+
+    static let timeLabelWidth: CGFloat = 84
+    static let timeLabelHeight: CGFloat = 18
+    static let timeGap: CGFloat = 10
+
     static let mediaIconWidth: CGFloat = 40
     static let mediaIconHeight: CGFloat = 30
 
     // Symbols
 
-    static let levelSymbolPointSize: CGFloat = 17
+    static let levelSymbolPointSize: CGFloat = 28
     static let mediaSymbolPointSize: CGFloat = 22
 
     // Motion
@@ -78,7 +88,12 @@ final class HUDView: NSView {
     let overlay = NSView()
     let trackLayer = CALayer()
     let fillLayer = CALayer()
+    private let trackMask = CAShapeLayer()
+    private let fillMask = CAShapeLayer()
     let iconView = NSImageView(frame: .zero)
+    let timeLabel = NSTextField(labelWithString: "")
+    /// True while scrubbing: the bar gets shorter to make room for the time.
+    private(set) var showsTime = false
 
     private(set) var showsLevel = true
     private(set) var level: Double = 0
@@ -155,11 +170,12 @@ final class HUDView: NSView {
             addSubview(overlay)
         }
 
-        trackLayer.cornerRadius = HUDMetrics.barCornerRadius
+        // No corner radius here: the segment masks give the shape.
+        trackLayer.mask = trackMask
         overlay.layer?.addSublayer(trackLayer)
 
         fillLayer.anchorPoint = CGPoint(x: 0, y: 0.5)
-        fillLayer.cornerRadius = HUDMetrics.barCornerRadius
+        fillLayer.mask = fillMask
         overlay.layer?.addSublayer(fillLayer)
 
         iconView.imageScaling = .scaleProportionallyUpOrDown
@@ -167,6 +183,12 @@ final class HUDView: NSView {
         iconView.imageFrameStyle = .none
         iconView.setAccessibilityElement(false)
         overlay.addSubview(iconView)
+
+        timeLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        timeLabel.alignment = .right
+        timeLabel.isHidden = true
+        timeLabel.setAccessibilityElement(false)
+        overlay.addSubview(timeLabel)
 
         setAccessibilityElement(false)
         updateContentsScale()
@@ -178,13 +200,14 @@ final class HUDView: NSView {
         applyAppearance(appearance)
 
         showsLevel = true
+        showsTime = false
         self.level = level
         isMuted = muted
 
         let color = resolvedContentColor()
         applyColors(color: color)
         applyIcon(
-            name: muted ? "speaker.slash.fill" : edge.symbolName,
+            name: muted ? "speaker.slash.fill" : levelSymbolName(edge: edge, level: level),
             pointSize: HUDMetrics.levelSymbolPointSize,
             color: color
         )
@@ -202,6 +225,7 @@ final class HUDView: NSView {
         applyAppearance(appearance)
 
         showsLevel = false
+        showsTime = false
 
         let color = resolvedContentColor()
         applyColors(color: color)
@@ -217,6 +241,47 @@ final class HUDView: NSView {
         }
 
         needsLayout = true
+    }
+
+    /// Top edge scrubbing: forward/back icon, the position as a bar, and the time.
+    func configure(scrubPosition: Double, duration: Double, forward: Bool, appearance: AppearanceMode, animated: Bool) {
+        applyAppearance(appearance)
+
+        showsLevel = true
+        showsTime = true
+        level = duration > 0 ? scrubPosition / duration : 0
+        isMuted = false
+
+        let color = resolvedContentColor()
+        applyColors(color: color)
+        applyIcon(
+            name: forward ? "forward.fill" : "backward.fill",
+            pointSize: HUDMetrics.levelSymbolPointSize - 4,
+            color: color
+        )
+
+        timeLabel.stringValue = "\(Self.clock(scrubPosition)) / \(Self.clock(duration))"
+        timeLabel.textColor = color
+
+        withoutAnimations {
+            trackLayer.isHidden = false
+            fillLayer.isHidden = false
+        }
+
+        applyFill(animated: animated)
+        needsLayout = true
+    }
+
+    /// 83 -> "1:23", 3725 -> "1:02:05"
+    static func clock(_ seconds: Double) -> String {
+        let total = Int(max(0, seconds.isFinite ? seconds : 0))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, secs)
+        }
+        return String(format: "%d:%02d", minutes, secs)
     }
 
     private func applyAppearance(_ mode: AppearanceMode) {
@@ -240,7 +305,10 @@ final class HUDView: NSView {
     /// vertically centred in the 60 pt pill.
     var barRect: CGRect {
         let x = HUDMetrics.barOriginX
-        let width = max(0, bounds.width - x - HUDMetrics.contentInset)
+        var width = max(0, bounds.width - x - HUDMetrics.contentInset)
+        if showsTime {
+            width = max(0, width - HUDMetrics.timeLabelWidth - HUDMetrics.timeGap)
+        }
         return CGRect(
             x: x,
             y: (bounds.height - HUDMetrics.barHeight) / 2,
@@ -281,11 +349,27 @@ final class HUDView: NSView {
             trackLayer.frame = bar
             fillLayer.position = CGPoint(x: bar.minX, y: bar.midY)
             fillLayer.bounds = CGRect(x: 0, y: 0, width: fillWidth, height: HUDMetrics.barHeight)
+
+            // Same segment shape on both layers. The fill grows smoothly
+            // underneath its mask, so a half step shows a half segment.
+            let segments = segmentPath(width: bar.width)
+            trackMask.frame = CGRect(x: 0, y: 0, width: bar.width, height: HUDMetrics.barHeight)
+            trackMask.path = segments
+            fillMask.frame = trackMask.frame
+            fillMask.path = segments
             // A zero-width rounded layer still paints an anti-aliased bowtie,
             // so hide it outright instead.
             fillLayer.isHidden = !showsLevel || fillWidth <= 0
 
             iconView.frame = iconFrame
+
+            timeLabel.isHidden = !showsTime
+            timeLabel.frame = CGRect(
+                x: bounds.width - HUDMetrics.contentInset - HUDMetrics.timeLabelWidth,
+                y: (bounds.height - HUDMetrics.timeLabelHeight) / 2,
+                width: HUDMetrics.timeLabelWidth,
+                height: HUDMetrics.timeLabelHeight
+            )
         }
     }
 
@@ -303,6 +387,8 @@ final class HUDView: NSView {
         let scale = window?.backingScaleFactor ?? 2
         trackLayer.contentsScale = scale
         fillLayer.contentsScale = scale
+        trackMask.contentsScale = scale
+        fillMask.contentsScale = scale
     }
 
     // MARK: - Level bar
@@ -315,7 +401,27 @@ final class HUDView: NSView {
         guard clamped > HUDMetrics.minimumVisibleLevel else { return 0 }
         let width = barRect.width * clamped
         guard width > 0 else { return 0 }
-        return max(HUDMetrics.barHeight, width)
+        return width
+    }
+
+    /// 16 small rounded rectangles side by side, filling `width`.
+    private func segmentPath(width: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        let count = CGFloat(HUDMetrics.segmentCount)
+        let gap = HUDMetrics.segmentGap
+        let segmentWidth = (width - gap * (count - 1)) / count
+        guard segmentWidth > 0 else { return path }
+
+        for i in 0..<HUDMetrics.segmentCount {
+            let x = CGFloat(i) * (segmentWidth + gap)
+            let rect = CGRect(x: x, y: 0, width: segmentWidth, height: HUDMetrics.barHeight)
+            path.addRoundedRect(
+                in: rect,
+                cornerWidth: HUDMetrics.barCornerRadius,
+                cornerHeight: HUDMetrics.barCornerRadius
+            )
+        }
+        return path
     }
 
     private func applyFill(animated: Bool) {
@@ -346,6 +452,15 @@ final class HUDView: NSView {
 
     // MARK: - Icon
 
+    /// The speaker gets more sound waves as the volume goes up, like macOS.
+    func levelSymbolName(edge: EdgeAction, level: Double) -> String {
+        guard edge == .volume else { return edge.symbolName }
+        if level <= 0 { return "speaker.fill" }
+        if level < 0.34 { return "speaker.wave.1.fill" }
+        if level < 0.67 { return "speaker.wave.2.fill" }
+        return "speaker.wave.3.fill"
+    }
+
     private func applyIcon(name: String, pointSize: CGFloat, color: NSColor) {
         iconSymbolName = name
 
@@ -360,7 +475,7 @@ final class HUDView: NSView {
             return
         }
 
-        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .medium)
+        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         iconView.image = base.withSymbolConfiguration(configuration) ?? base
     }
@@ -379,7 +494,8 @@ final class HUDView: NSView {
             let cgColor = NSColor.labelColor.cgColor
             resolved = NSColor(cgColor: cgColor) ?? NSColor.labelColor
         }
-        return resolved
+        // Fully opaque, so the icon and bar are bright white like the system HUD.
+        return resolved.withAlphaComponent(1)
     }
 
     private func applyColors(color: NSColor) {
@@ -387,7 +503,7 @@ final class HUDView: NSView {
         currentContentColor = color
         currentMuted = isMuted
 
-        let track = color.withAlphaComponent(0.18)
+        let track = color.withAlphaComponent(0.25)
         let fill = isMuted ? color.withAlphaComponent(0.40) : color
 
         withoutAnimations {

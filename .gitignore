@@ -6,3 +6,7 @@ SlideSense.app/
 .DS_Store
 Snapshots/
 dist/
+SwipePad.app/
+app.log
+*.log
+.check/

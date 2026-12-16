@@ -62,7 +62,7 @@ public enum UpdateError: LocalizedError, Equatable {
         case .malformedRelease: return "The latest release could not be read."
         case .noDownload: return "The latest release has no app archive attached."
         case .checksumMismatch: return "The download does not match the published checksum."
-        case let .notWritable(path): return "SlideSense cannot write to \(path). Move it to /Applications and try again."
+        case let .notWritable(path): return "SwipePad cannot write to \(path). Move it to /Applications and try again."
         case let .installFailed(message): return message
         }
     }
@@ -77,7 +77,7 @@ public enum UpdateError: LocalizedError, Equatable {
 public final class UpdateController {
     public static let shared = UpdateController()
 
-    private let repository = "shashvat1965/slidesense"
+    private let repository = "m-alixon/SwipePad"
     private let session: URLSession
 
     public init() {
@@ -154,7 +154,7 @@ public final class UpdateController {
         progress?(0.5)
 
         let work = FileManager.default.temporaryDirectory
-            .appendingPathComponent("SlideSenseUpdate-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("SwipePadUpdate-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
 
         let archive = work.appendingPathComponent("update.zip")

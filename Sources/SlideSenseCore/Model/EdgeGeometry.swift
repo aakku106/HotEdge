@@ -6,12 +6,14 @@ public enum Edge: String, Codable, CaseIterable, Sendable {
     case left
     case right
     case bottom
+    case top
 
     public var label: String {
         switch self {
         case .left: return "Left edge"
         case .right: return "Right edge"
         case .bottom: return "Bottom edge"
+        case .top: return "Top edge"
         }
     }
 }
@@ -44,14 +46,23 @@ public struct EdgeGeometry: Sendable {
         let y = Double(point.y)
         guard (0...1).contains(x), (0...1).contains(y) else { return nil }
 
+        // Top and bottom strips are at least 15% tall, even when the side
+        // edges are set very thin, so they stay easy to hit.
+        let stripWidth = max(edgeWidth, 0.15)
+
         var candidates: [(edge: Edge, distance: Double)] = []
         if x <= edgeWidth { candidates.append((.left, x)) }
         if x >= 1 - edgeWidth { candidates.append((.right, 1 - x)) }
-        if y <= edgeWidth { candidates.append((.bottom, y)) }
+        if y <= stripWidth { candidates.append((.bottom, y)) }
+        // The top edge is only the middle part, so the top of the left and
+        // right edges still belongs to the volume/brightness sliders.
+        if y >= 1 - stripWidth, x > edgeWidth, x < 1 - edgeWidth {
+            candidates.append((.top, 1 - y))
+        }
 
         guard let best = candidates.min(by: { $0.distance < $1.distance }) else { return nil }
 
-        if bottomQuarterOnly, best.edge != .bottom, y > 0.25 {
+        if bottomQuarterOnly, best.edge == .left || best.edge == .right, y > 0.25 {
             return nil
         }
         return best.edge
@@ -69,6 +80,8 @@ public struct EdgeGeometry: Sendable {
         switch edge {
         case .bottom:
             return 0.75 * max(edgeWidth, 0.08)
+        case .top:
+            return 0.75
         case .left, .right:
             let usable = bottomQuarterOnly ? 0.25 : 1.0
             return 0.75 * usable

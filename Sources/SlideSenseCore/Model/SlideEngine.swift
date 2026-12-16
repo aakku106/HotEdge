@@ -17,6 +17,9 @@ public struct EngineConfiguration: Equatable, Sendable {
     public var requireModifier: ModifierRequirement = .none
     public var fineControlWithModifiers: Bool = true
     public var preciseSliding: Bool = false
+    public var topScrubEnabled: Bool = true
+    public var tripleTapEnabled: Bool = true
+    public var mediaStripOneFinger: Bool = false
 
     public init() {}
 }
@@ -36,6 +39,19 @@ public protocol SlideEngineDelegate: AnyObject {
     /// Fired once every time the level crosses a haptic step.
     func slideEngine(_ engine: SlideEngine, didTick target: EdgeAction, level: Double)
     func slideEngine(_ engine: SlideEngine, didRecognize command: MediaCommand)
+
+    /// Top edge: a sideways slide started.
+    func slideEngineDidBeginScrub(_ engine: SlideEngine)
+    /// `offset` is how far the finger moved: 1.0 = across the usable width, negative = backwards.
+    func slideEngine(_ engine: SlideEngine, didUpdateScrub offset: Double)
+    func slideEngine(_ engine: SlideEngine, didEndScrub offset: Double)
+}
+
+/// Empty defaults, so a delegate only has to implement what it uses.
+public extension SlideEngineDelegate {
+    func slideEngineDidBeginScrub(_ engine: SlideEngine) {}
+    func slideEngine(_ engine: SlideEngine, didUpdateScrub offset: Double) {}
+    func slideEngine(_ engine: SlideEngine, didEndScrub offset: Double) {}
 }
 
 /// Turns raw contact frames into edge-slide gestures.
@@ -49,10 +65,13 @@ public final class SlideEngine {
     public var configuration: () -> EngineConfiguration = { EngineConfiguration() }
     /// Live modifier state, used for the "require modifier" and fine-control options.
     public var modifiers: () -> ModifierState = { .current }
+    /// Optional debug log (used to check the three-finger tap on a real trackpad).
+    public var log: ((String) -> Void)?
 
     private enum Kind {
         case slider(target: EdgeAction, edge: Edge, startLevel: Double)
         case media
+        case scrub
         case corner
         case ignored
     }
@@ -73,8 +92,23 @@ public final class SlideEngine {
     }
 
     private var gesture: Gesture?
+    /// In "Second Finger" mode, the id of the finger that is sliding.
+    private var slidingID: Int32?
+    /// In "Second Finger" mode, where the holding finger started.
+    private var holdStart: CGPoint?
     private var lastCornerTap: TimeInterval = -10
     private var lastMediaTap: TimeInterval = -10
+
+    /// How much of the trackpad width counts as one full scrub (offset 1.0).
+    private static let scrubSpan = 0.75
+
+    // Three-finger tap
+    private var tapStart: TimeInterval?
+    private var tapMaxFingers = 0
+    private var tapStartPoints: [Int32: CGPoint] = [:]
+    private var tapSpoiled = false
+    private var tapMaxMove = 0.0
+    private var lastTapTime: TimeInterval = -10
 
     public init() {}
 
@@ -82,6 +116,7 @@ public final class SlideEngine {
     public var isTrackingSlide: Bool {
         guard let gesture else { return false }
         if case .slider = gesture.kind { return gesture.moved }
+        if case .scrub = gesture.kind { return gesture.moved }
         return false
     }
 
@@ -89,6 +124,16 @@ public final class SlideEngine {
 
     public func process(_ frame: TouchFrame) {
         let config = configuration()
+
+        // The three-finger tap works in every mode, so it is checked first.
+        trackTaps(frame, config: config)
+
+        // "Second Finger" mode has its own rules for how many fingers are down.
+        if config.requireModifier == .secondFinger {
+            processTwoFinger(frame, config: config)
+            return
+        }
+
         let active = frame.activeContacts
 
         if var current = gesture {
@@ -127,6 +172,104 @@ public final class SlideEngine {
     public func reset() {
         if let current = gesture { cancel(current) }
         gesture = nil
+        slidingID = nil
+        holdStart = nil
+    }
+
+    // MARK: - Second finger mode
+
+    /// One finger rests anywhere away from the side edges (the "hold"),
+    /// and another finger slides up or down on the left or right edge.
+    private func processTwoFinger(_ frame: TouchFrame, config: EngineConfiguration) {
+        let active = frame.activeContacts
+
+        // A slide is already going: keep following the same finger.
+        if var current = gesture, let id = slidingID {
+            if active.count > 2 {
+                // Three or more fingers is a system gesture, so stop.
+                cancel(current)
+                gesture = nil
+                slidingID = nil
+                return
+            }
+
+            guard let finger = active.first(where: { $0.id == id }) else {
+                // The sliding finger lifted, or the trackpad dropped a frame.
+                current.lostFrames += 1
+                if !current.moved || current.lostFrames > 5 || frame.timestamp - current.lastSeen > 0.12 {
+                    finish(current, at: frame.timestamp, config: config)
+                    gesture = nil
+                    slidingID = nil
+                } else {
+                    gesture = current
+                }
+                return
+            }
+
+            // The holding finger has to stay still. If it moves, both fingers
+            // are moving together: that is a normal two-finger swipe or
+            // scroll, so stop and leave it to macOS. This is checked the
+            // whole time, not only before the slide starts.
+            if let start = holdStart,
+               let hold = active.first(where: { $0.id != id }) {
+                let holdMoved = hypot(hold.x - Double(start.x), hold.y - Double(start.y))
+                let limit = current.moved ? 0.05 : 0.02
+                if holdMoved > limit {
+                    cancel(current)
+                    current.kind = .ignored
+                    current.moved = false
+                }
+            }
+
+            current.lostFrames = 0
+            current.lastX = finger.x
+            current.lastY = finger.y
+            current.lastSeen = frame.timestamp
+            update(&current, point: CGPoint(x: finger.x, y: finger.y), now: frame.timestamp, config: config)
+            gesture = current
+            return
+        }
+
+        // Optional: one finger on the very bottom edge works too, without
+        // a holding finger. Only the bottom 8%, so normal pointer moves
+        // lower on the trackpad do not skip tracks by accident.
+        if active.count == 1, config.mediaStripOneFinger, config.mediaStripEnabled,
+           let finger = active.first,
+           finger.y <= 0.08, finger.x > config.edgeWidth, finger.x < 1 - config.edgeWidth {
+            slidingID = finger.id
+            holdStart = nil
+            begin(point: CGPoint(x: finger.x, y: finger.y), now: frame.timestamp, config: config)
+            return
+        }
+
+        // Nothing tracked yet. We need exactly two fingers:
+        // one on a side edge (the slider) and one somewhere else (the hold).
+        guard active.count == 2 else { return }
+
+        let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
+        var sideFingers: [TouchContact] = []
+        for contact in active {
+            let edge = geometry.edge(at: CGPoint(x: contact.x, y: contact.y))
+            let isSide = edge == .left || edge == .right
+            let isTop = edge == .top && config.topScrubEnabled
+            let isBottom = edge == .bottom && config.mediaStripEnabled
+            if isSide || isTop || isBottom {
+                sideFingers.append(contact)
+            }
+        }
+
+        // Both fingers on the edges, or neither of them, does not count.
+        guard sideFingers.count == 1, let slider = sideFingers.first else {
+            let spots = active.map { String(format: "(%.2f,%.2f)", $0.x, $0.y) }
+            log?("2 fingers, no single edge finger: " + spots.joined(separator: " "))
+            return
+        }
+
+        slidingID = slider.id
+        if let hold = active.first(where: { $0.id != slider.id }) {
+            holdStart = CGPoint(x: hold.x, y: hold.y)
+        }
+        begin(point: CGPoint(x: slider.x, y: slider.y), now: frame.timestamp, config: config)
     }
 
     // MARK: - Gesture lifecycle
@@ -151,11 +294,18 @@ public final class SlideEngine {
         }
 
         switch edge {
+        case .top:
+            guard config.topScrubEnabled else {
+                gesture = makeGesture(kind: .ignored, point: point, now: now, level: 0, fine: fine, config: config)
+                return
+            }
+            gesture = makeGesture(kind: .scrub, point: point, now: now, level: 0, fine: fine, config: config)
         case .bottom:
             guard config.mediaStripEnabled else {
                 gesture = makeGesture(kind: .ignored, point: point, now: now, level: 0, fine: fine, config: config)
                 return
             }
+            log?(String(format: "bottom strip touch at (%.2f,%.2f)", point.x, point.y))
             gesture = makeGesture(kind: .media, point: point, now: now, level: 0, fine: fine, config: config)
         case .left, .right:
             let target = edge == .left ? config.leftEdge : config.rightEdge
@@ -177,7 +327,7 @@ public final class SlideEngine {
 
         // Touching down inside the Quick Mute corner and then sliding is a
         // volume/brightness slide, not a failed tap.
-        if case .corner = gesture.kind, abs(dy) > 0.012 {
+        if case .corner = gesture.kind, abs(dy) > 0.012, abs(dy) > abs(dx) {
             let target = config.rightEdge
             let level = target == .volume ? config.currentVolume : config.currentBrightness
             let steps = isFine(config: config) ? 64.0 : 16.0
@@ -190,6 +340,18 @@ public final class SlideEngine {
 
         switch gesture.kind {
         case let .slider(target, edge, startLevel):
+            if !gesture.moved {
+                // Direction lock: a mostly sideways move is a swipe, not a
+                // slide, so drop it until the finger lifts.
+                if abs(dx) > 0.015 && abs(dx) > abs(dy) {
+                    gesture.kind = .ignored
+                    return
+                }
+                // Only start once the finger has clearly moved up or down:
+                // at least 2% of the trackpad, and mostly vertical. Small
+                // wiggles at the start of a sideways swipe do not count.
+                guard abs(dy) > 0.02, abs(dy) > abs(dx) * 2 else { return }
+            }
             guard abs(dy) > 0.006 else { return }
             if !gesture.moved {
                 gesture.moved = true
@@ -217,13 +379,36 @@ public final class SlideEngine {
 
         case .media:
             guard config.mediaStripEnabled else { return }
+            // Direction lock: the bottom edge only works sideways.
+            // Only cancel when the finger clearly goes up or down first.
+            // Small drift while the finger lands is normal.
+            if !gesture.moved && abs(dy) > 0.04 && abs(dy) > abs(dx) * 2 {
+                log?(String(format: "bottom strip cancelled: moved up/down (dx=%.3f dy=%.3f)", dx, dy))
+                gesture.kind = .ignored
+                return
+            }
             if abs(dx) > 0.02 { gesture.moved = true }
-            guard abs(dx) > 0.12, !gesture.consumed else { return }
+            // About 6% of the trackpad width is enough for a skip.
+            guard abs(dx) > 0.06, !gesture.consumed else { return }
             gesture.consumed = true
+            log?(String(format: "bottom strip swipe dx=%.3f", dx))
             // Swiping left means "forward" on the media strip.
             var forward = dx < 0
             if config.mediaStripReverse { forward.toggle() }
             delegate?.slideEngine(self, didRecognize: forward ? .next : .previous)
+
+        case .scrub:
+            if !gesture.moved {
+                // The opposite direction lock: the top edge only works sideways.
+                if abs(dy) > 0.04 && abs(dy) > abs(dx) * 2 {
+                    gesture.kind = .ignored
+                    return
+                }
+                guard abs(dx) > 0.01, abs(dx) > abs(dy) else { return }
+                gesture.moved = true
+                delegate?.slideEngineDidBeginScrub(self)
+            }
+            delegate?.slideEngine(self, didUpdateScrub: dx / Self.scrubSpan)
 
         case .corner, .ignored:
             break
@@ -261,14 +446,81 @@ public final class SlideEngine {
                 }
             }
 
+        case .scrub:
+            if gesture.moved {
+                delegate?.slideEngine(self, didEndScrub: (gesture.lastX - gesture.startX) / Self.scrubSpan)
+            }
+
         case .ignored:
             break
         }
     }
 
     private func cancel(_ gesture: Gesture) {
+        if case .scrub = gesture.kind, gesture.moved {
+            delegate?.slideEngine(self, didEndScrub: (gesture.lastX - gesture.startX) / Self.scrubSpan)
+        }
         if case let .slider(target, _, _) = gesture.kind, gesture.moved {
             delegate?.slideEngine(self, didEndSlide: target, level: gesture.emittedLevel)
+        }
+    }
+
+    // MARK: - Three-finger tap
+
+    /// One quick tap with three fingers at once, anywhere on the trackpad,
+    /// is play/pause.
+    private func trackTaps(_ frame: TouchFrame, config: EngineConfiguration) {
+        guard config.tripleTapEnabled else {
+            tapStart = nil
+            return
+        }
+        let active = frame.activeContacts
+
+        // All fingers lifted: was that a three-finger tap?
+        if active.isEmpty {
+            guard let start = tapStart else { return }
+            tapStart = nil
+
+            let duration = frame.timestamp - start
+            let quick = duration < 0.5
+            let notTooSoon = frame.timestamp - lastTapTime > 0.5
+            if tapMaxFingers >= 3 {
+                log?(String(format: "touch ended: fingers=%d duration=%.3fs maxMove=%.3f spoiled=%@ -> %@",
+                            tapMaxFingers, duration, tapMaxMove, tapSpoiled ? "yes" : "no",
+                            (quick && notTooSoon && !tapSpoiled && tapMaxFingers == 3) ? "PLAY/PAUSE" : "ignored"))
+            }
+            if quick, notTooSoon, !tapSpoiled, tapMaxFingers == 3 {
+                lastTapTime = frame.timestamp
+                delegate?.slideEngine(self, didRecognize: .playPause)
+            }
+            return
+        }
+
+        // First finger down: start a new touch.
+        if tapStart == nil {
+            tapStart = frame.timestamp
+            tapMaxFingers = 0
+            tapStartPoints = [:]
+            tapSpoiled = false
+            tapMaxMove = 0
+        }
+
+        tapMaxFingers = max(tapMaxFingers, active.count)
+        // Four or more fingers is a system gesture, not our tap.
+        if active.count > 3 { tapSpoiled = true }
+
+        for contact in active {
+            let point = CGPoint(x: contact.x, y: contact.y)
+            if let first = tapStartPoints[contact.id] {
+                // A finger that slides means a swipe, not a tap.
+                let moved = Double(hypot(point.x - first.x, point.y - first.y))
+                tapMaxMove = max(tapMaxMove, moved)
+                if moved > 0.06 {
+                    tapSpoiled = true
+                }
+            } else {
+                tapStartPoints[contact.id] = point
+            }
         }
     }
 
@@ -315,6 +567,8 @@ private extension ModifierState {
         case .fn: return available.contains(.fn)
         case .option: return available.contains(.option)
         case .control: return available.contains(.control)
+        // Checked with the finger positions in processTwoFinger instead.
+        case .secondFinger: return true
         }
     }
 }

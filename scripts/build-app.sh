@@ -16,9 +16,9 @@ if [[ "${1:-}" == "--debug" ]]; then
 fi
 
 VERSION="$(cat "$ROOT/VERSION" 2>/dev/null || echo "0.1.0")"
-APP_NAME="SlideSense"
+APP_NAME="SwipePad"
 APP="$ROOT/$APP_NAME.app"
-BUNDLE_ID="io.github.slidesense"
+BUNDLE_ID="io.github.m-alixon.swipepad"
 
 echo "==> Building ($CONFIG)"
 swift build -c "$CONFIG" --product SlideSense
@@ -77,10 +77,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-echo "==> Signing (ad-hoc, no identity)"
-codesign --force --sign - --timestamp=none "$APP" >/dev/null 2>&1 || {
-    echo "warning: ad-hoc codesigning failed; the app may still run" >&2
-}
+# Sign with the local "SwipePad Local Signing" certificate when it exists.
+# The same certificate every time means macOS keeps the Accessibility
+# permission after a rebuild. Without it, fall back to ad-hoc signing.
+SIGN_NAME="SwipePad Local Signing"
+SIGN_HASH="$(security find-certificate -c "$SIGN_NAME" -Z 2>/dev/null | awk '/SHA-1/ {print $3; exit}')"
+if [[ -n "$SIGN_HASH" ]]; then
+    echo "==> Signing with \"$SIGN_NAME\""
+    codesign --force --sign "$SIGN_HASH" --timestamp=none "$APP"
+else
+    echo "==> Signing (ad-hoc, no identity)"
+    codesign --force --sign - --timestamp=none "$APP" >/dev/null 2>&1 || {
+        echo "warning: ad-hoc codesigning failed; the app may still run" >&2
+    }
+fi
 
 echo "==> Done: $APP"
 echo "    Open it with: open \"$APP\""

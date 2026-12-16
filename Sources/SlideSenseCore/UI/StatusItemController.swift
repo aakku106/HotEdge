@@ -39,32 +39,41 @@ public final class StatusItemController {
 
     // MARK: - Status item artwork
 
-    /// 18×18 template artwork: a thin trackpad outline with a short bar
-    /// hugging each inner edge. Template images are tinted by the menu bar.
+    /// 22×18 template artwork that matches the SwipePad app icon: a wide
+    /// trackpad outline with bars on the left and right, and dimmer bars on
+    /// the top and bottom. Template images are tinted by the menu bar.
     private static let enabledIcon = StatusItemController.makeIcon(alpha: 1.0)
     private static let disabledIcon = StatusItemController.makeIcon(alpha: 0.42)
 
     private static func makeIcon(alpha: CGFloat) -> NSImage {
-        let size = NSSize(width: 18, height: 18)
+        let size = NSSize(width: 22, height: 18)
         let image = NSImage(size: size, flipped: false) { _ in
             let color = NSColor.black.withAlphaComponent(alpha)
-            color.setStroke()
-            color.setFill()
+            let dimColor = NSColor.black.withAlphaComponent(alpha * 0.55)
 
+            // Trackpad outline
+            color.setStroke()
             let outline = NSBezierPath(
-                roundedRect: NSRect(x: 3.25, y: 2.25, width: 11.5, height: 13.5),
-                xRadius: 2.75,
-                yRadius: 2.75
+                roundedRect: NSRect(x: 2.25, y: 3.25, width: 17.5, height: 11.5),
+                xRadius: 3,
+                yRadius: 3
             )
             outline.lineWidth = 1.5
             outline.stroke()
 
-            let barWidth: CGFloat = 1.5
-            let barHeight: CGFloat = 6
-            let leftBar = NSRect(x: 4.5, y: 6, width: barWidth, height: barHeight)
-            let rightBar = NSRect(x: 12, y: 6, width: barWidth, height: barHeight)
+            // Left and right bars (volume and brightness)
+            color.setFill()
+            let leftBar = NSRect(x: 4.5, y: 6, width: 1.5, height: 6)
+            let rightBar = NSRect(x: 16, y: 6, width: 1.5, height: 6)
             NSBezierPath(roundedRect: leftBar, xRadius: 0.75, yRadius: 0.75).fill()
             NSBezierPath(roundedRect: rightBar, xRadius: 0.75, yRadius: 0.75).fill()
+
+            // Top and bottom bars (seeking and the media strip), a bit dimmer
+            dimColor.setFill()
+            let topBar = NSRect(x: 8, y: 11.5, width: 6, height: 1.25)
+            let bottomBar = NSRect(x: 8, y: 5.25, width: 6, height: 1.25)
+            NSBezierPath(roundedRect: topBar, xRadius: 0.625, yRadius: 0.625).fill()
+            NSBezierPath(roundedRect: bottomBar, xRadius: 0.625, yRadius: 0.625).fill()
             return true
         }
         image.isTemplate = true
@@ -79,7 +88,7 @@ public final class StatusItemController {
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.imagePosition = .imageOnly
-        item.button?.setAccessibilityLabel("SlideSense")
+        item.button?.setAccessibilityLabel("SwipePad")
         statusItem = item
 
         buildMenu()
@@ -103,7 +112,7 @@ public final class StatusItemController {
         if button.image !== icon {
             button.image = icon
         }
-        button.toolTip = enabled ? "SlideSense" : "SlideSense (Off)"
+        button.toolTip = enabled ? "SwipePad" : "SwipePad (Off)"
     }
 
     // MARK: - Readouts
@@ -200,7 +209,7 @@ public final class StatusItemController {
         menu.addItem(.separator())
 
         let quit = NSMenuItem(
-            title: "Quit SlideSense",
+            title: "Quit SwipePad",
             action: #selector(quit),
             keyEquivalent: "q"
         )

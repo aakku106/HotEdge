@@ -112,7 +112,7 @@ public final class SettingsWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "SlideSense Settings"
+        window.title = "SwipePad Settings"
         window.isReleasedWhenClosed = false
         window.contentViewController = hosting
         window.setContentSize(size)

@@ -46,7 +46,7 @@ final class StatusItemTests: XCTestCase {
         XCTAssertEqual(items[3].title, "Enabled")
         XCTAssertEqual(items[4].title, "Settings…")
         XCTAssertTrue(items[5].isSeparatorItem)
-        XCTAssertEqual(items[6].title, "Quit SlideSense")
+        XCTAssertEqual(items[6].title, "Quit SwipePad")
     }
 
     func testReadoutItemsAreDisabledAndPlain() {
@@ -78,7 +78,7 @@ final class StatusItemTests: XCTestCase {
         let controller = makeController()
         let menuItems = items(controller)
         let settings = menuItems.first { $0.title == "Settings…" }
-        let quit = menuItems.first { $0.title == "Quit SlideSense" }
+        let quit = menuItems.first { $0.title == "Quit SwipePad" }
 
         XCTAssertEqual(settings?.keyEquivalent, ",")
         XCTAssertEqual(settings?.keyEquivalentModifierMask, .command)
@@ -139,7 +139,7 @@ final class StatusItemTests: XCTestCase {
         _ = settings?.target?.perform(settings?.action, with: settings)
         XCTAssertEqual(source.settingsRequests, 1)
 
-        let quit = menuItems.first { $0.title == "Quit SlideSense" }
+        let quit = menuItems.first { $0.title == "Quit SwipePad" }
         XCTAssertNotNil(quit?.target)
         _ = quit?.target?.perform(quit?.action, with: quit)
         XCTAssertEqual(source.quitRequests, 1)

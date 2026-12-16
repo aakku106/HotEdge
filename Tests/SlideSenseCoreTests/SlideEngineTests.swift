@@ -177,4 +177,77 @@ final class SlideEngineTests: XCTestCase {
         engine.process(frame(at: 0.02, x: 0.95, y: 0.6))
         XCTAssertTrue(recorder.updates.isEmpty)
     }
+
+    // MARK: - Second finger mode
+
+    private func twoFingers(at time: TimeInterval, slider: (Double, Double), hold: (Double, Double)?) -> TouchFrame {
+        var contacts = [TouchContact(id: 1, x: slider.0, y: slider.1, isTouching: true)]
+        if let hold {
+            contacts.append(TouchContact(id: 2, x: hold.0, y: hold.1, isTouching: true))
+        }
+        return TouchFrame(timestamp: time, contacts: contacts)
+    }
+
+    func testSecondFingerModeBlocksOneFingerSlide() {
+        let (engine, recorder) = makeEngine { $0.requireModifier = .secondFinger }
+
+        engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.6))
+        XCTAssertTrue(recorder.updates.isEmpty)
+    }
+
+    func testSecondFingerModeAllowsSlideWhileHolding() {
+        let (engine, recorder) = makeEngine {
+            $0.requireModifier = .secondFinger
+            $0.currentVolume = 0.5
+        }
+
+        engine.process(twoFingers(at: 0.0, slider: (0.95, 0.2), hold: (0.5, 0.5)))
+        engine.process(twoFingers(at: 0.02, slider: (0.95, 0.4), hold: (0.5, 0.5)))
+        engine.process(twoFingers(at: 0.04, slider: (0.95, 0.6), hold: (0.5, 0.5)))
+
+        XCTAssertEqual(recorder.begins, [.volume])
+        XCTAssertGreaterThan(recorder.updates.last?.1 ?? 0, 0.5)
+    }
+
+    func testSecondFingerModeIgnoresBothFingersOnEdges() {
+        let (engine, recorder) = makeEngine { $0.requireModifier = .secondFinger }
+
+        engine.process(twoFingers(at: 0.0, slider: (0.95, 0.2), hold: (0.05, 0.5)))
+        engine.process(twoFingers(at: 0.02, slider: (0.95, 0.6), hold: (0.05, 0.5)))
+        XCTAssertTrue(recorder.updates.isEmpty)
+    }
+
+    func testSecondFingerModeEndsWhenSliderLifts() {
+        let (engine, recorder) = makeEngine { $0.requireModifier = .secondFinger }
+
+        engine.process(twoFingers(at: 0.0, slider: (0.95, 0.2), hold: (0.5, 0.5)))
+        engine.process(twoFingers(at: 0.02, slider: (0.95, 0.6), hold: (0.5, 0.5)))
+        // Only the hold finger is left, for longer than the dropped-frame grace time.
+        engine.process(TouchFrame(timestamp: 0.3, contacts: [TouchContact(id: 2, x: 0.5, y: 0.5, isTouching: true)]))
+
+        XCTAssertEqual(recorder.ends.count, 1)
+    }
+
+    func testSidewaysSwipeFromEdgeDoesNotSlide() {
+        let (engine, recorder) = makeEngine { $0.currentVolume = 0.5 }
+
+        // Mostly sideways with a little vertical drift.
+        engine.process(frame(at: 0.0, x: 0.95, y: 0.40))
+        engine.process(frame(at: 0.02, x: 0.85, y: 0.42))
+        engine.process(frame(at: 0.04, x: 0.70, y: 0.45))
+        engine.process(frame(at: 0.06, x: 0.55, y: 0.50))
+        XCTAssertTrue(recorder.begins.isEmpty)
+    }
+
+    func testSecondFingerModeIgnoresTwoFingerSwipe() {
+        let (engine, recorder) = makeEngine { $0.requireModifier = .secondFinger }
+
+        // Both fingers move to the left together, with some vertical drift.
+        engine.process(twoFingers(at: 0.0, slider: (0.95, 0.40), hold: (0.60, 0.40)))
+        engine.process(twoFingers(at: 0.02, slider: (0.90, 0.43), hold: (0.55, 0.43)))
+        engine.process(twoFingers(at: 0.04, slider: (0.80, 0.47), hold: (0.45, 0.47)))
+        engine.process(twoFingers(at: 0.06, slider: (0.70, 0.52), hold: (0.35, 0.52)))
+        XCTAssertTrue(recorder.begins.isEmpty)
+    }
 }

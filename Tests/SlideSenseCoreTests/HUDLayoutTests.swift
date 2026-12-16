@@ -34,10 +34,12 @@ final class HUDLayoutTests: XCTestCase {
     // MARK: - Panel size
 
     func testPanelSizeConstant() {
-        XCTAssertEqual(HUDView.preferredSize.width, 210)
-        XCTAssertEqual(HUDView.preferredSize.height, 60)
-        XCTAssertEqual(HUDMetrics.panelWidth, 210)
-        XCTAssertEqual(HUDMetrics.panelHeight, 60)
+        XCTAssertEqual(HUDView.preferredSize.width, 300)
+        XCTAssertEqual(HUDView.preferredSize.height, 64)
+        XCTAssertEqual(HUDMetrics.panelWidth, 300)
+        XCTAssertEqual(HUDMetrics.panelHeight, 64)
+        // A full capsule, like the system volume HUD.
+        XCTAssertEqual(HUDMetrics.cornerRadius, HUDMetrics.panelHeight / 2)
     }
 
     func testRetinaContentsScale() {
@@ -53,21 +55,23 @@ final class HUDLayoutTests: XCTestCase {
         hud.configure(edge: .volume, level: 0.5, muted: false, appearance: .dark, animated: false)
         laidOut(hud)
 
-        let expected = CGRect(x: 48, y: 26, width: 148, height: 8)
+        let expected = CGRect(x: 70, y: 30, width: 208, height: 4)
         XCTAssertEqual(hud.barRect, expected)
         XCTAssertEqual(hud.trackLayer.frame, expected)
-        XCTAssertEqual(hud.fillLayer.position, CGPoint(x: 48, y: 30))
+        XCTAssertEqual(hud.fillLayer.position, CGPoint(x: 70, y: 32))
     }
 
-    func testBarLayersAreEightPointsTallWithFourPointRadius() {
+    func testBarIsFourPointsTallAndSegmented() {
         let hud = laidOut(makeHUD())
         hud.configure(edge: .volume, level: 0.5, muted: false, appearance: .dark, animated: false)
         laidOut(hud)
 
-        XCTAssertEqual(hud.trackLayer.bounds.height, 8)
-        XCTAssertEqual(hud.trackLayer.cornerRadius, 4)
-        XCTAssertEqual(hud.fillLayer.bounds.height, 8)
-        XCTAssertEqual(hud.fillLayer.cornerRadius, 4)
+        XCTAssertEqual(hud.trackLayer.bounds.height, 4)
+        XCTAssertEqual(hud.fillLayer.bounds.height, 4)
+        // The segments come from masks on both layers.
+        XCTAssertNotNil(hud.trackLayer.mask)
+        XCTAssertNotNil(hud.fillLayer.mask)
+        XCTAssertEqual(HUDMetrics.segmentCount, 16)
     }
 
     func testFillWidths() {
@@ -75,8 +79,8 @@ final class HUDLayoutTests: XCTestCase {
 
         let cases: [(level: Double, expected: CGFloat)] = [
             (0.0, 0),
-            (0.5, 74),
-            (1.0, 148)
+            (0.5, 104),
+            (1.0, 208)
         ]
 
         for testCase in cases {
@@ -98,7 +102,7 @@ final class HUDLayoutTests: XCTestCase {
         }
     }
 
-    func testTinyLevelsSnapToZeroOrTheMinimumCap() {
+    func testTinyLevelsSnapToZeroOrShowASliver() {
         let hud = laidOut(makeHUD())
 
         hud.configure(edge: .volume, level: 0.001, muted: false, appearance: .dark, animated: false)
@@ -108,8 +112,7 @@ final class HUDLayoutTests: XCTestCase {
 
         hud.configure(edge: .volume, level: 0.01, muted: false, appearance: .dark, animated: false)
         laidOut(hud)
-        XCTAssertGreaterThanOrEqual(hud.fillWidth, HUDMetrics.barHeight)
-        XCTAssertEqual(hud.fillWidth, HUDMetrics.barHeight, "1 % renders as one rounded cap")
+        XCTAssertEqual(hud.fillWidth, 208 * 0.01, accuracy: 0.0001, "1 % shows a sliver of the first segment")
     }
 
     // MARK: - Icon geometry
@@ -119,7 +122,7 @@ final class HUDLayoutTests: XCTestCase {
         hud.configure(edge: .volume, level: 0.5, muted: false, appearance: .dark, animated: false)
         laidOut(hud)
 
-        let expected = CGRect(x: 14, y: 19, width: 22, height: 22)
+        let expected = CGRect(x: 22, y: 14, width: 36, height: 36)
         XCTAssertEqual(hud.iconFrame, expected)
         XCTAssertEqual(hud.iconView.frame, expected)
     }
@@ -147,7 +150,7 @@ final class HUDLayoutTests: XCTestCase {
         XCTAssertEqual(hud.iconSymbolName, "speaker.slash.fill")
         XCTAssertNotNil(hud.fillLayer.backgroundColor)
         XCTAssertEqual(hud.fillLayer.backgroundColor?.alpha ?? -1, 0.40, accuracy: 0.001)
-        XCTAssertEqual(hud.fillWidth, 148 * 0.6, accuracy: 0.5)
+        XCTAssertEqual(hud.fillWidth, 208 * 0.6, accuracy: 0.5)
 
         hud.configure(edge: .volume, level: 0.6, muted: false, appearance: .dark, animated: false)
         laidOut(hud)

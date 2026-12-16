@@ -25,6 +25,20 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private var hapticStrength: HapticStrength = .medium
     private var lastLoginItemPreference: Bool?
 
+
+
+
+    // Top edge scrubbing (main thread only)
+    /// Where the media was when the scrub started.
+    private var scrubStart: NowPlayingController.Position?
+    private var scrubOffset: Double = 0
+    private var scrubFinished = false
+    /// Bumped on every new scrub, so a late answer from an old one is ignored.
+    private var scrubSession = 0
+    private var lastSeekTime: TimeInterval = 0
+    /// Seconds you move through when the finger crosses the whole top edge.
+    private static let scrubWindowSeconds: Double = 180
+
     public init(store: SettingsStore = .shared) {
         self.store = store
         self.hud = HUDController(store: store)
@@ -180,6 +194,9 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         new.mediaStripReverse = settings.mediaStripReverse
         new.quickMuteEnabled = settings.quickMuteEnabled
         new.tapToPlayEnabled = settings.tapToPlayEnabled
+        new.topScrubEnabled = settings.topScrubEnabled
+        new.mediaStripOneFinger = settings.mediaStripOneFinger
+        new.tripleTapEnabled = settings.tripleTapPlayPause
         new.requireModifier = settings.requireModifier
         new.fineControlWithModifiers = settings.fineControlWithModifiers
         new.preciseSliding = settings.preciseSliding
@@ -284,7 +301,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
 
     private func presentUpToDateAlert() {
         let alert = NSAlert()
-        alert.messageText = "SlideSense is up to date"
+        alert.messageText = "SwipePad is up to date"
         alert.informativeText = "You are running version \(SlideSenseVersion.marketing)."
         alert.addButton(withTitle: "OK")
         alert.runModal()
@@ -303,7 +320,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         NSApp.activate(ignoringOtherApps: true)
 
         let alert = NSAlert()
-        alert.messageText = "SlideSense \(release.version) is available"
+        alert.messageText = "SwipePad \(release.version) is available"
         alert.informativeText = "You are running \(SlideSenseVersion.marketing)."
         alert.addButton(withTitle: "Install Update")
         alert.addButton(withTitle: "Release Notes")
@@ -434,6 +451,65 @@ extension AppCoordinator: SlideEngineDelegate {
                 self.hud.show(edge: .volume, level: self.audio.level, muted: self.audio.isMuted)
                 self.statusItem?.refresh()
             }
+        }
+    }
+
+    // MARK: Top edge scrubbing
+
+    public func slideEngineDidBeginScrub(_ engine: SlideEngine) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.scrubSession += 1
+            let session = self.scrubSession
+            self.scrubStart = nil
+            self.scrubOffset = 0
+            self.scrubFinished = false
+
+            // Reading the position takes a moment, so the finger may already
+            // have moved (or even lifted) by the time the answer comes back.
+            NowPlayingController.shared.fetchPosition { [weak self] position in
+                guard let self, session == self.scrubSession, let position else { return }
+                self.scrubStart = position
+                self.applyScrub(final: self.scrubFinished)
+            }
+        }
+    }
+
+    public func slideEngine(_ engine: SlideEngine, didUpdateScrub offset: Double) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.scrubOffset = offset
+            self.applyScrub(final: false)
+        }
+    }
+
+    public func slideEngine(_ engine: SlideEngine, didEndScrub offset: Double) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.scrubOffset = offset
+            self.scrubFinished = true
+            self.applyScrub(final: true)
+        }
+    }
+
+    /// Shows the new time in the HUD and moves the media there.
+    private func applyScrub(final: Bool) {
+        guard let start = scrubStart else { return }
+
+        // Short songs: the whole edge = the whole song. Long videos: 3 minutes.
+        let window = min(start.duration, Self.scrubWindowSeconds)
+        let target = min(max(start.elapsed + scrubOffset * window, 0), max(start.duration - 1, 0))
+
+        hud.showScrub(position: target, duration: start.duration, forward: scrubOffset >= 0)
+
+        // Seek a few times a second while sliding, and once more at the end.
+        let now = ProcessInfo.processInfo.systemUptime
+        if final || now - lastSeekTime > 0.2 {
+            lastSeekTime = now
+            NowPlayingController.shared.seek(to: target)
+        }
+        if final {
+            scrubStart = nil
         }
     }
 

@@ -5,7 +5,7 @@ import Foundation
 public enum SlideSenseVersion {
     /// Keep in sync with the `VERSION` file at the repository root; the build
     /// script stamps the same value into `Info.plist`.
-    public static let marketingFallback = "0.1.3"
+    public static let marketingFallback = "1.0.0"
 
     public static var marketing: String {
         bundleValue(for: "CFBundleShortVersionString") ?? marketingFallback
@@ -18,7 +18,7 @@ public enum SlideSenseVersion {
     /// Only trust version keys that come from our own app bundle.
     private static func bundleValue(for key: String) -> String? {
         let bundle = Bundle.main
-        guard bundle.bundleIdentifier == "io.github.slidesense",
+        guard bundle.bundleIdentifier == "io.github.m-alixon.swipepad",
               let value = bundle.object(forInfoDictionaryKey: key) as? String,
               !value.isEmpty
         else { return nil }

@@ -90,7 +90,9 @@ struct SettingsTabContent: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
 
-    @State private var showRestoreConfirmation = false
+    // @StateObject instead of @State: the @State macro needs a SwiftUI
+    // plugin that only ships with full Xcode, not the Command Line Tools.
+    @StateObject private var restoreAlert = RestoreAlertState()
 
     var body: some View {
         Group {
@@ -154,7 +156,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Sensitivity")
             } footer: {
-                Text("Sensitivity controls how far a slide has to travel to cover the full range. Require Modifier prevents accidental slides.")
+                Text("Sensitivity controls how far a slide has to travel to cover the full range. Require Modifier prevents accidental slides. With Second Finger, rest one finger on the trackpad and slide on an edge with another.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -229,10 +231,35 @@ struct SettingsTabContent: View {
                     .disabled(!store.settings.mediaStripEnabled)
                 Toggle("Tap to Play/Pause", isOn: $store.settings.tapToPlayEnabled)
                     .toggleStyle(.switch)
+                Toggle("One-Finger Swipe in Second Finger Mode", isOn: $store.settings.mediaStripOneFinger)
+                    .toggleStyle(.switch)
+                    .disabled(!store.settings.mediaStripEnabled)
             } header: {
                 Text("Media Strip")
             } footer: {
-                Text("Swipe along the bottom edge to skip tracks; double-tap to play or pause.")
+                Text("Swipe along the bottom edge to skip tracks; double-tap to play or pause. With One-Finger Swipe on, a single finger on the very bottom edge also skips tracks, even in Second Finger mode.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Slide to Seek", isOn: $store.settings.topScrubEnabled)
+                    .toggleStyle(.switch)
+            } header: {
+                Text("Top Edge")
+            } footer: {
+                Text("Slide sideways along the top edge to move backward or forward in the song or video that is playing.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Three-Finger Tap to Play/Pause", isOn: $store.settings.tripleTapPlayPause)
+                    .toggleStyle(.switch)
+            } header: {
+                Text("Three-Finger Tap")
+            } footer: {
+                Text("Tap once with three fingers anywhere on the trackpad to play or pause.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -252,11 +279,11 @@ struct SettingsTabContent: View {
                 Text("Startup")
             } footer: {
                 if LoginItem.isSupported {
-                    Text("Launches SlideSense when you log in.")
+                    Text("Launches SwipePad when you log in.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("Available when SlideSense runs from an app bundle.")
+                    Text("Available when SwipePad runs from an app bundle.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -309,7 +336,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Permissions")
             } footer: {
-                Text("Accessibility access lets SlideSense send the media keys used by the bottom-edge media strip. Volume and brightness work without it.")
+                Text("Accessibility access lets SwipePad send the media keys used by the three-finger tap and the bottom-edge media strip. Volume and brightness work without it.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -337,19 +364,19 @@ struct SettingsTabContent: View {
 
             Section {
                 Button("Restore Defaults…") {
-                    showRestoreConfirmation = true
+                    restoreAlert.isShown = true
                 }
                 .buttonStyle(.bordered)
             } header: {
                 Text("Reset")
             } footer: {
-                Text("SlideSense \(Self.appVersion) · MIT licensed")
+                Text("SwipePad \(Self.appVersion) · based on SlideSense · MIT licensed")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .alert("Restore default settings?", isPresented: $showRestoreConfirmation) {
+        .alert("Restore default settings?", isPresented: $restoreAlert.isShown) {
             Button("Cancel", role: .cancel) {}
             Button("Restore Defaults", role: .destructive) {
                 store.resetToDefaults()
@@ -414,4 +441,9 @@ struct SettingsTabContent: View {
     private static var appVersion: String {
         SlideSenseVersion.marketing
     }
+}
+
+/// Whether the "Restore default settings?" alert is showing.
+final class RestoreAlertState: ObservableObject {
+    @Published var isShown = false
 }

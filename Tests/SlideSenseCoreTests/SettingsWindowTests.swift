@@ -48,7 +48,7 @@ final class SettingsWindowTests: XCTestCase {
         let controller = SettingsWindowController(store: fixture.store)
         let window = controller.prepareWindow()
 
-        XCTAssertEqual(window.title, "SlideSense Settings")
+        XCTAssertEqual(window.title, "SwipePad Settings")
         XCTAssertEqual(window.contentLayoutRect.size.width, SettingsWindowController.contentSize.width)
         XCTAssertEqual(window.contentLayoutRect.size.height, SettingsWindowController.contentSize.height)
 

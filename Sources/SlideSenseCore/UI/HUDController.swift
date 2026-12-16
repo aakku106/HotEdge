@@ -23,6 +23,8 @@ public final class HUDController {
 
     private enum Layout {
         static let marginFromScreenEdge: CGFloat = 16
+        /// The system HUD sits just under the menu bar.
+        static let marginFromMenuBar: CGFloat = 6
         static let fadeInDuration: TimeInterval = 0.15
         static let fadeOutDuration: TimeInterval = 0.20
         static let visibleDuration: TimeInterval = 1.0
@@ -59,6 +61,14 @@ public final class HUDController {
         }
     }
 
+    /// Top edge scrubbing: time bar plus "1:23 / 6:04".
+    public func showScrub(position: Double, duration: Double, forward: Bool) {
+        onMain { [weak self] in
+            guard let self else { return }
+            self.presentScrub(seconds: position, duration: duration, forward: forward)
+        }
+    }
+
     public func showMedia(_ symbol: MediaSymbol) {
         onMain { [weak self] in
             guard let self else { return }
@@ -90,6 +100,29 @@ public final class HUDController {
             muted: muted,
             appearance: store.settings.appearance,
             animated: isAlreadyVisible
+        )
+        hudView?.layoutSubtreeIfNeeded()
+
+        position(panel)
+        fadeIn(panel)
+        scheduleAutoHide()
+    }
+
+    private func presentScrub(seconds: Double, duration: Double, forward: Bool) {
+        guard store.settings.showHUD else {
+            hidePanel(immediately: true)
+            return
+        }
+
+        let panel = ensurePanel()
+        applyAppearance(to: panel)
+
+        hudView?.configure(
+            scrubPosition: seconds,
+            duration: duration,
+            forward: forward,
+            appearance: store.settings.appearance,
+            animated: panel.isVisible
         )
         hudView?.layoutSubtreeIfNeeded()
 
@@ -214,7 +247,7 @@ public final class HUDController {
         panel.isRestorable = false
         panel.isExcludedFromWindowsMenu = true
         panel.animationBehavior = .none
-        panel.title = "SlideSense HUD"
+        panel.title = "SwipePad HUD"
 
         let view = HUDView(frame: NSRect(origin: .zero, size: size))
         panel.contentView = view
@@ -247,7 +280,7 @@ public final class HUDController {
         let size = HUDView.preferredSize
         let target = NSRect(
             x: visible.maxX - size.width - Layout.marginFromScreenEdge,
-            y: visible.maxY - size.height - Layout.marginFromScreenEdge,
+            y: visible.maxY - size.height - Layout.marginFromMenuBar,
             width: size.width,
             height: size.height
         )

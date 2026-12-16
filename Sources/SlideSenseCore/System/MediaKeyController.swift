@@ -25,8 +25,10 @@ public final class MediaKeyController {
         case brightnessDown = 3
         case mute = 7
         case play = 16
-        case next = 17
-        case previous = 18
+        // Apple keyboards send FAST (19) and REWIND (20) for the ⏭ and ⏮
+        // keys. Many players ignore NEXT (17) and PREVIOUS (18), so use these.
+        case fast = 19
+        case rewind = 20
     }
 
     private init() {}
@@ -34,8 +36,8 @@ public final class MediaKeyController {
     public func send(_ command: Command) {
         switch command {
         case .playPause: press(.play)
-        case .next: press(.next)
-        case .previous: press(.previous)
+        case .next: press(.fast)
+        case .previous: press(.rewind)
         case .volumeUp: press(.soundUp)
         case .volumeDown: press(.soundDown)
         case .brightnessUp: press(.brightnessUp)
