@@ -63,6 +63,12 @@ cp -R SwipePad.app /Applications/
 - **Seeking** uses Apple's private "Now Playing" system. It works on current macOS, but a future macOS update could block it.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
 
+## Thank you
+
+A big thank you to **[shashvat1965](https://github.com/shashvat1965)** for creating
+[SlideSense](https://github.com/shashvat1965/slidesense) and sharing it as open source.
+SwipePad would not exist without it. If you like SwipePad, please give SlideSense a ⭐ too.
+
 ## Credits and license
 
 SwipePad is based on [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965,

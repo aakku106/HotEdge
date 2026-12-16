@@ -1,3 +1,11 @@
+// SwipePad
+//
+// Built on SlideSense by shashvat1965: https://github.com/shashvat1965/slidesense
+// Thank you, Shashvat, for making SlideSense open source. Reading the trackpad,
+// the HUD, and the volume and brightness control all come from your work.
+// SwipePad adds Second Finger mode, top-edge seeking, the three-finger tap,
+// a new HUD and icon, and a few fixes on top of it.
+
 import AppKit
 import SlideSenseCore
 

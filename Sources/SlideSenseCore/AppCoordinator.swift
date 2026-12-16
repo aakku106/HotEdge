@@ -68,20 +68,25 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             }
         )
 
-        observers.append(
-            NSWorkspace.shared.notificationCenter.addObserver(
-                forName: NSWorkspace.didWakeNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                guard let self else { return }
-                // The framework's device handle dies with sleep; pick the
-                // trackpad back up once the Mac is awake again.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    if self.store.settings.enabled { self.monitor.restart() }
+        // The framework's device handle dies with sleep. After a deep sleep
+        // the trackpad can take a few seconds to come back, so reconnect
+        // more than once, and also when the screen wakes or the Mac unlocks.
+        let wakeEvents: [Notification.Name] = [
+            NSWorkspace.didWakeNotification,
+            NSWorkspace.screensDidWakeNotification,
+            NSWorkspace.sessionDidBecomeActiveNotification
+        ]
+        for event in wakeEvents {
+            observers.append(
+                NSWorkspace.shared.notificationCenter.addObserver(
+                    forName: event,
+                    object: nil,
+                    queue: .main
+                ) { [weak self] _ in
+                    self?.reconnectTrackpadAfterWake()
                 }
-            }
-        )
+            )
+        }
 
         refreshSnapshot()
         if store.settings.enabled {
@@ -165,6 +170,21 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         } else if frozen {
             frozen = false
             freezer.end()
+        }
+    }
+
+    /// Restarts the trackpad monitor a few times after wake, because the
+    /// trackpad is not always ready right away.
+    private func reconnectTrackpadAfterWake() {
+        let delays: [Double] = [1.5, 5, 15]
+        for delay in delays {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.store.settings.enabled else { return }
+                // Do not cut off a slide that is happening right now.
+                if self.engine.isTrackingSlide { return }
+                self.engine.reset()
+                self.monitor.restart()
+            }
         }
     }
 

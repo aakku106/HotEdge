@@ -370,7 +370,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Reset")
             } footer: {
-                Text("SwipePad \(Self.appVersion) · based on SlideSense · MIT licensed")
+                Text("SwipePad \(Self.appVersion) · based on SlideSense by shashvat1965, thank you! · MIT licensed")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
