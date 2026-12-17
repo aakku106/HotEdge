@@ -37,6 +37,17 @@ Every feature can be turned on or off in **Settings**.
 
 ## Install
 
+### Homebrew
+
+```sh
+brew tap aakku106/tap
+brew install --cask hotedge
+```
+
+Update later with `brew upgrade --cask hotedge`.
+
+### Download
+
 1. Go to **[Releases](https://github.com/aakku106/HotEdge/releases/latest)** and download `HotEdge-0.0.1.zip`.
 2. Unzip it and drag **HotEdge** into your **Applications** folder.
 3. Open it. macOS will say it **can't check the app for malware**, because the app is not from the App Store or a paid Apple developer account. To open it anyway:
@@ -46,6 +57,8 @@ Every feature can be turned on or off in **Settings**.
 5. For play/pause and next/previous, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, brightness and seeking work without it.
 
 **Tip:** to avoid accidental changes, open **Settings** from the menu bar icon and set **Require Modifier** to **Second Finger**.
+
+Prebuilt releases are for Apple silicon Macs. On an Intel Mac, build from source below.
 
 ## Build it yourself
 
@@ -63,7 +76,7 @@ install somewhere other than `/Applications`.
 
 ## Good to know
 
-- **Local and private by design.** The HotEdge app makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything it does runs locally on your Mac; new versions are installed manually or through your package manager.
+- **Local and private by design.** The HotEdge app makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything it does runs locally on your Mac; new versions are installed manually or through Homebrew.
 - **Seeking** uses Apple's private "Now Playing" system. It works on current macOS, but a future macOS update could block it.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
 

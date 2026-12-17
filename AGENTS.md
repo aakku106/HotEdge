@@ -78,7 +78,11 @@ no third-party dependencies.
 - `CONTRIBUTING.md` has the style/PR rules and current UI numbers; some links still point
   at the upstream HotEdge project. `.github/workflows/ci.yml` runs build/tests/signature
   checks on pull requests (and manual dispatch) only — not every push. `release.yml` runs
-  on `v*` tags (or manual dispatch), tests, and publishes `HotEdge.app` as a GitHub release.
+  on `v*` tags (or manual dispatch), tests, publishes `HotEdge.app` as a GitHub release,
+  and updates `Casks/hotedge.rb` in `aakku106/homebrew-tap` with
+  `scripts/update-homebrew-cask.sh`. That step needs the `HOMEBREW_TAP_TOKEN` repository
+  secret with write access to the tap. The prebuilt release is arm64-only (`macos-26`
+  runner), which the cask declares via `depends_on arch: :arm64`.
 - The shipped app must stay fully local and private: no network calls, update checker,
   analytics or telemetry. This applies to the app/binary, not development or
   distribution — git, GitHub, tooling checks and Homebrew/release downloads can use

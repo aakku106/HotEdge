@@ -1,6 +1,7 @@
 name: Release
 
-# Builds, signs (ad-hoc), zips and publishes the downloadable HotEdge.app.
+# Builds, signs (ad-hoc), zips and publishes the downloadable HotEdge.app,
+# then updates the Homebrew cask in aakku106/homebrew-tap.
 # This is the only workflow that attaches a binary to a GitHub release.
 #
 # Normal release:
@@ -11,6 +12,8 @@ name: Release
 # Creating a GitHub release with a new v* tag also works: GitHub creates the
 # tag, which triggers this workflow, and the binary is attached to that release.
 # Can also be run by hand, which builds the version already in VERSION.
+# Needs the HOMEBREW_TAP_TOKEN repository secret (contents:write on
+# aakku106/homebrew-tap) to push the cask update.
 on:
   push:
     tags: ["v*"]
@@ -60,6 +63,15 @@ jobs:
             echo
             echo "## Install"
             echo
+            echo "### Homebrew"
+            echo
+            echo '```sh'
+            echo "brew tap aakku106/tap"
+            echo "brew install --cask hotedge"
+            echo '```'
+            echo
+            echo "### Manual"
+            echo
             echo "1. Download \`HotEdge-${version}.zip\` and unzip it."
             echo "2. Drag **HotEdge.app** into \`/Applications\`."
             echo "3. The build is ad-hoc signed but not notarised, so the first launch shows"
@@ -99,3 +111,28 @@ jobs:
             gh release edit "$tag" --notes-file notes.md
             gh release upload "$tag" "$zip" --clobber
           fi
+
+      - name: Update Homebrew tap
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          version: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HOMEBREW_TAP_TOKEN:-}" ]; then
+            echo "HOMEBREW_TAP_TOKEN is not set in this repository's secrets" >&2
+            exit 1
+          fi
+          sha256="$(cut -d' ' -f1 checksums.txt)"
+          tap_dir="$(mktemp -d)"
+          git clone --depth 1 https://github.com/aakku106/homebrew-tap.git "$tap_dir"
+          ./scripts/update-homebrew-cask.sh "$tap_dir" "$version" "$sha256"
+          cd "$tap_dir"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/hotedge.rb
+          if git diff --cached --quiet; then
+            echo "Homebrew cask is already up to date"
+            exit 0
+          fi
+          git commit -m "Update HotEdge cask to v${version}"
+          git push "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/aakku106/homebrew-tap.git" HEAD:main
