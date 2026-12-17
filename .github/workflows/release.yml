@@ -1,9 +1,15 @@
 name: Release
 
-# Cloud release: push a tag, GitHub builds, signs (ad-hoc), zips and publishes.
+# Builds, signs (ad-hoc), zips and publishes the downloadable HotEdge.app.
+# This is the only workflow that attaches a binary to a GitHub release.
 #
-#   git tag -a v0.0.1 -m "HotEdge 0.0.1" && git push origin v0.0.1
+# Normal release:
+#   1. Bump VERSION, HotEdgeVersion.marketingFallback and CHANGELOG.md.
+#   2. Commit and push main (no CI runs on ordinary pushes).
+#   3. git tag -a v0.0.2 -m "HotEdge 0.0.2" && git push origin v0.0.2
 #
+# Creating a GitHub release with a new v* tag also works: GitHub creates the
+# tag, which triggers this workflow, and the binary is attached to that release.
 # Can also be run by hand, which builds the version already in VERSION.
 on:
   push:
@@ -32,6 +38,9 @@ jobs:
             fi
           fi
           echo "version=$file_version" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: make test
 
       - name: Build, sign and zip
         run: |
@@ -78,11 +87,15 @@ jobs:
         run: |
           set -euo pipefail
           tag="v${version}"
+          zip="HotEdge-${version}.zip"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --notes-file notes.md
-            gh release upload "$tag" "HotEdge-${version}.zip" --clobber
-          else
-            gh release create "$tag" "HotEdge-${version}.zip" \
+            gh release upload "$tag" "$zip" --clobber
+          elif ! gh release create "$tag" "$zip" \
               --title "HotEdge ${version}" \
-              --notes-file notes.md
+              --notes-file notes.md; then
+            # A release created in the GitHub UI may have appeared between
+            # the check and the create; fill in that release instead.
+            gh release edit "$tag" --notes-file notes.md
+            gh release upload "$tag" "$zip" --clobber
           fi

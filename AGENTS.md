@@ -76,7 +76,9 @@ no third-party dependencies.
 - Accessibility is only needed for media keys; volume/brightness must keep working without
   it. Don't trigger permission prompts in tests.
 - `CONTRIBUTING.md` has the style/PR rules and current UI numbers; some links still point
-  at the upstream HotEdge project. CI/release workflows build and package `HotEdge.app`.
+  at the upstream HotEdge project. `.github/workflows/ci.yml` runs build/tests/signature
+  checks on pull requests (and manual dispatch) only — not every push. `release.yml` runs
+  on `v*` tags (or manual dispatch), tests, and publishes `HotEdge.app` as a GitHub release.
 - The shipped app must stay fully local and private: no network calls, update checker,
   analytics or telemetry. This applies to the app/binary, not development or
   distribution — git, GitHub, tooling checks and Homebrew/release downloads can use

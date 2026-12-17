@@ -1,9 +1,12 @@
 name: CI
 
+# Code checks only: compiles, runs the tests, assembles the app and verifies
+# its signature. Runs on pull requests and when started by hand — not on every
+# push to main. This workflow never publishes binaries; downloadable releases
+# are produced by release.yml when a v* tag is pushed.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   build:
@@ -18,7 +21,7 @@ jobs:
         run: swift build -c release
 
       - name: Test
-        run: swift test
+        run: make test
 
       - name: Assemble and ad-hoc sign the app
         run: make app
@@ -27,15 +30,3 @@ jobs:
         run: |
           codesign --verify --deep --strict --verbose=2 HotEdge.app
           codesign -dv HotEdge.app 2>&1 | grep -E "Identifier|Signature|flags"
-
-      - name: Zip the app
-        if: github.event_name == 'push'
-        run: zip -qry -X "HotEdge-${GITHUB_SHA::7}.zip" HotEdge.app
-
-      - name: Upload a runnable app
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
-        with:
-          name: HotEdge-${{ github.sha }}
-          path: HotEdge-*.zip
-          retention-days: 14
