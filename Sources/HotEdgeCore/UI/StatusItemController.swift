@@ -39,7 +39,7 @@ public final class StatusItemController {
 
     // MARK: - Status item artwork
 
-    /// 22×18 template artwork that matches the SwipePad app icon: a wide
+    /// 22×18 template artwork that matches the HotEdge app icon: a wide
     /// trackpad outline with bars on the left and right, and dimmer bars on
     /// the top and bottom. Template images are tinted by the menu bar.
     private static let enabledIcon = StatusItemController.makeIcon(alpha: 1.0)
@@ -88,7 +88,7 @@ public final class StatusItemController {
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.imagePosition = .imageOnly
-        item.button?.setAccessibilityLabel("SwipePad")
+        item.button?.setAccessibilityLabel("HotEdge")
         statusItem = item
 
         buildMenu()
@@ -112,7 +112,7 @@ public final class StatusItemController {
         if button.image !== icon {
             button.image = icon
         }
-        button.toolTip = enabled ? "SwipePad" : "SwipePad (Off)"
+        button.toolTip = enabled ? "HotEdge" : "HotEdge (Off)"
     }
 
     // MARK: - Readouts
@@ -209,7 +209,7 @@ public final class StatusItemController {
         menu.addItem(.separator())
 
         let quit = NSMenuItem(
-            title: "Quit SwipePad",
+            title: "Quit HotEdge",
             action: #selector(quit),
             keyEquivalent: "q"
         )

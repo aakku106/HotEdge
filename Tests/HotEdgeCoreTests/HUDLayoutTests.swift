@@ -1,13 +1,13 @@
 import AppKit
 import XCTest
-@testable import SlideSenseCore
+@testable import HotEdgeCore
 
 /// Geometry and state tests for the HUD, plus an opt-in snapshot harness.
 ///
-/// Set `SLIDESENSE_SNAPSHOT_DIR` to write 2× PNGs of every HUD state in both
+/// Set `HOTEDGE_SNAPSHOT_DIR` to write 2× PNGs of every HUD state in both
 /// appearances:
 ///
-///     SLIDESENSE_SNAPSHOT_DIR=/tmp/hudshots swift test --filter HUDLayoutTests
+///     HOTEDGE_SNAPSHOT_DIR=/tmp/hudshots swift test --filter HUDLayoutTests
 final class HUDLayoutTests: XCTestCase {
 
     private let size = NSSize(width: HUDMetrics.panelWidth, height: HUDMetrics.panelHeight)
@@ -217,10 +217,10 @@ final class HUDLayoutTests: XCTestCase {
     ]
 
     func testSnapshotRendersEveryState() throws {
-        guard let directory = ProcessInfo.processInfo.environment["SLIDESENSE_SNAPSHOT_DIR"],
+        guard let directory = ProcessInfo.processInfo.environment["HOTEDGE_SNAPSHOT_DIR"],
               !directory.isEmpty
         else {
-            throw XCTSkip("SLIDESENSE_SNAPSHOT_DIR not set; skipping HUD snapshots")
+            throw XCTSkip("HOTEDGE_SNAPSHOT_DIR not set; skipping HUD snapshots")
         }
 
         let folder = URL(fileURLWithPath: directory, isDirectory: true)

@@ -2,24 +2,24 @@
 import PackageDescription
 
 let package = Package(
-    name: "SlideSense",
+    name: "HotEdge",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "SlideSense", targets: ["SlideSense"])
+        .executable(name: "HotEdge", targets: ["HotEdge"])
     ],
     targets: [
         .target(
-            name: "SlideSenseCore",
+            name: "HotEdgeCore",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(
-            name: "SlideSense",
-            dependencies: ["SlideSenseCore"],
+            name: "HotEdge",
+            dependencies: ["HotEdgeCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(
-            name: "SlideSenseCoreTests",
-            dependencies: ["SlideSenseCore"],
+            name: "HotEdgeCoreTests",
+            dependencies: ["HotEdgeCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]

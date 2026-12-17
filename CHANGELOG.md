@@ -1,13 +1,20 @@
 # Changelog
 
-All notable changes to SlideSense are documented here. The format follows
+All notable changes to HotEdge are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Entries up to 0.1.3 come from the upstream [SlideSense](https://github.com/shashvat1965/slidesense)
+project and the SwipePad fork that HotEdge continues.
 
 ## [Unreleased]
 
 ### Changed
-- SwipePad is fully offline: the GitHub update checker, its Startup settings,
+- **Renamed to HotEdge.** The app bundle is now `HotEdge.app` with bundle id
+  `io.github.aakku106.hotedge`; Swift modules are `HotEdge` / `HotEdgeCore`.
+  Existing SwipePad settings are migrated once on first launch; macOS will ask
+  for Accessibility again because the bundle id changed.
+- HotEdge is fully offline: the GitHub update checker, its Startup settings,
   the `--update-check`/`--update-install` flags and their tests were removed.
   New versions are installed manually.
 - `scripts/install.sh` builds and installs the app to `/Applications`
@@ -86,7 +93,7 @@ The first public release.
   with a key-event fallback, media commands are posted as system key events.
 - Builds are unsigned; downloaded copies need one right-click → Open.
 
-[Unreleased]: https://github.com/shashvat1965/slidesense/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/aakku106/HotEdge/commits/main
 [0.1.3]: https://github.com/shashvat1965/slidesense/releases/tag/v0.1.3
 [0.1.2]: https://github.com/shashvat1965/slidesense/releases/tag/v0.1.2
 [0.1.1]: https://github.com/shashvat1965/slidesense/releases/tag/v0.1.1

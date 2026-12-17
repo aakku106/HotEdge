@@ -247,7 +247,7 @@ public final class HUDController {
         panel.isRestorable = false
         panel.isExcludedFromWindowsMenu = true
         panel.animationBehavior = .none
-        panel.title = "SwipePad HUD"
+        panel.title = "HotEdge HUD"
 
         let view = HUDView(frame: NSRect(origin: .zero, size: size))
         panel.contentView = view

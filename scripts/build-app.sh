@@ -1,8 +1,8 @@
 #!/bin/bash
 #
-# Builds SlideSense and assembles a proper .app bundle.
+# Builds HotEdge and assembles a proper .app bundle.
 #
-#   ./scripts/build-app.sh            # release build into ./SwipePad.app
+#   ./scripts/build-app.sh            # release build into ./HotEdge.app
 #   ./scripts/build-app.sh --debug    # debug build
 #
 set -euo pipefail
@@ -16,14 +16,14 @@ if [[ "${1:-}" == "--debug" ]]; then
 fi
 
 VERSION="$(cat "$ROOT/VERSION" 2>/dev/null || echo "0.1.0")"
-APP_NAME="SwipePad"
+APP_NAME="HotEdge"
 APP="$ROOT/$APP_NAME.app"
-BUNDLE_ID="io.github.m-alixon.swipepad"
+BUNDLE_ID="io.github.aakku106.hotedge"
 
 echo "==> Building ($CONFIG)"
-swift build -c "$CONFIG" --product SlideSense
+swift build -c "$CONFIG" --product HotEdge
 
-BIN_PATH="$(swift build -c "$CONFIG" --show-bin-path)/SlideSense"
+BIN_PATH="$(swift build -c "$CONFIG" --show-bin-path)/HotEdge"
 if [[ ! -x "$BIN_PATH" ]]; then
     echo "error: built binary not found at $BIN_PATH" >&2
     exit 1
@@ -77,10 +77,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Sign with the local "SwipePad Local Signing" certificate when it exists.
+# Sign with the local "HotEdge Local Signing" certificate when it exists.
 # The same certificate every time means macOS keeps the Accessibility
 # permission after a rebuild. Without it, fall back to ad-hoc signing.
-SIGN_NAME="SwipePad Local Signing"
+SIGN_NAME="HotEdge Local Signing"
 SIGN_HASH="$(security find-certificate -c "$SIGN_NAME" -Z 2>/dev/null | awk '/SHA-1/ {print $3; exit}' || true)"
 if [[ -n "$SIGN_HASH" ]]; then
     echo "==> Signing with \"$SIGN_NAME\""

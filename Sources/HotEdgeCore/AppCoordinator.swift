@@ -60,7 +60,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
 
         observers.append(
             NotificationCenter.default.addObserver(
-                forName: .slideSenseSettingsDidChange,
+                forName: .hotEdgeSettingsDidChange,
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
@@ -176,7 +176,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
 
     private func startMonitoring() {
         if !monitor.start() {
-            NSLog("SlideSense: no multitouch device found — will retry when the trackpad reconnects.")
+            NSLog("HotEdge: no multitouch device found — will retry when the trackpad reconnects.")
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
                 guard let self, self.store.settings.enabled, !self.monitor.isRunning else { return }
                 self.startMonitoring()

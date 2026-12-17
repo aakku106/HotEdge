@@ -1,17 +1,17 @@
 name: Bug report
-description: Something in SlideSense does not work as described
+description: Something in HotEdge does not work as described
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the report. The output of `swift run SlideSense --diagnose`
+        Thanks for the report. The output of `swift run HotEdge --diagnose`
         covers most of what is needed to reproduce a gesture or brightness
         problem.
   - type: input
     id: version
     attributes:
-      label: SlideSense version
+      label: HotEdge version
       placeholder: "0.1.0"
     validations:
       required: true
@@ -25,10 +25,10 @@ body:
   - type: textarea
     id: diagnose
     attributes:
-      label: Output of `swift run SlideSense --diagnose`
+      label: Output of `swift run HotEdge --diagnose`
       render: text
       placeholder: |
-        SlideSense 0.1.0 (0.1.0)
+        HotEdge 0.1.0 (0.1.0)
         macOS Version 26.1 ...
         MultitouchSupport framework : available
         ...

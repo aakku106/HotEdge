@@ -1,12 +1,12 @@
-# SwipePad
+# HotEdge
 
-<img src="Resources/SwipePad-icon-1024.png" alt="SwipePad icon" width="128">
+<img src="Resources/HotEdge-icon-1024.png" alt="HotEdge icon" width="128">
 
 **Control your Mac from the edges of the trackpad.** Slide up and down the sides to change
 volume and brightness, slide along the top to move through a video, swipe along the bottom
 to skip songs, and tap with three fingers to play or pause.
 
-SwipePad is a free menu bar app for MacBooks (macOS 13 or newer, built-in Force Touch
+HotEdge is a free menu bar app for MacBooks (macOS 13 or newer, built-in Force Touch
 trackpad). It is a customized version of [SlideSense](https://github.com/shashvat1965/slidesense)
 by shashvat1965.
 
@@ -37,13 +37,13 @@ Every feature can be turned on or off in **Settings**.
 
 ## Install
 
-1. Go to **[Releases](https://github.com/m-alixn/SwipePad/releases/latest)** and download `SwipePad-1.0.0.zip`.
-2. Unzip it and drag **SwipePad** into your **Applications** folder.
+1. Go to **[Releases](https://github.com/aakku106/HotEdge/releases/latest)** and download `HotEdge-1.0.1.zip`.
+2. Unzip it and drag **HotEdge** into your **Applications** folder.
 3. Open it. macOS will say it **can't check the app for malware**, because the app is not from the App Store or a paid Apple developer account. To open it anyway:
-   - Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to SwipePad.
-   - Then open SwipePad again and click **Open**.
-4. SwipePad appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
-5. For play/pause and next/previous, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **SwipePad** on. Volume, brightness and seeking work without it.
+   - Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to HotEdge.
+   - Then open HotEdge again and click **Open**.
+4. HotEdge appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
+5. For play/pause and next/previous, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, brightness and seeking work without it.
 
 **Tip:** to avoid accidental changes, open **Settings** from the menu bar icon and set **Require Modifier** to **Second Finger**.
 
@@ -52,9 +52,9 @@ Every feature can be turned on or off in **Settings**.
 You need a Mac with Xcode or the Command Line Tools (`xcode-select --install`).
 
 ```sh
-git clone https://github.com/m-alixn/SwipePad.git
-cd SwipePad
-./scripts/install.sh        # builds SwipePad.app and copies it to /Applications
+git clone git@github.com:aakku106/HotEdge.git
+cd HotEdge
+./scripts/install.sh        # builds HotEdge.app and copies it to /Applications
 ```
 
 If you only want the app bundle without installing it, run
@@ -63,7 +63,7 @@ install somewhere other than `/Applications`.
 
 ## Good to know
 
-- **Offline by design.** SwipePad makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything runs locally; new versions are installed manually.
+- **Offline by design.** HotEdge makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything runs locally; new versions are installed manually.
 - **Seeking** uses Apple's private "Now Playing" system. It works on current macOS, but a future macOS update could block it.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
 
@@ -71,13 +71,13 @@ install somewhere other than `/Applications`.
 
 A big thank you to **[shashvat1965](https://github.com/shashvat1965)** for creating
 [SlideSense](https://github.com/shashvat1965/slidesense) and sharing it as open source.
-SwipePad would not exist without it. If you like SwipePad, please give SlideSense a ⭐ too.
+HotEdge would not exist without it. If you like HotEdge, please give SlideSense a ⭐ too.
 
 ## Credits and license
 
-SwipePad is based on [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965,
+HotEdge is based on [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965,
 which did the hard work of reading the trackpad, the HUD and the volume and brightness control.
-SwipePad adds Second Finger mode, top-edge seeking, the three-finger tap, the new HUD and icon,
+HotEdge adds Second Finger mode, top-edge seeking, the three-finger tap, the new HUD and icon,
 and fixes for media keys and accidental triggers.
 
 MIT License. See [LICENSE](LICENSE).

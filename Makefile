@@ -1,4 +1,4 @@
-APP := SwipePad
+APP := HotEdge
 BUNDLE := $(APP).app
 INSTALL_DIR ?= /Applications
 
@@ -21,7 +21,7 @@ test:
 
 # Renders every UI state to ./Snapshots for visual review.
 snapshots:
-	SLIDESENSE_SNAPSHOT_DIR="$(CURDIR)/Snapshots" swift test --filter "HUDLayoutTests|SettingsWindowTests"
+	HOTEDGE_SNAPSHOT_DIR="$(CURDIR)/Snapshots" swift test --filter "HUDLayoutTests|SettingsWindowTests"
 	@echo "Snapshots written to $(CURDIR)/Snapshots"
 
 install:
@@ -35,4 +35,4 @@ clean:
 
 # Prints raw trackpad contacts — useful when tuning edge geometry.
 dump-touches:
-	swift run SlideSense --dump-touches
+	swift run HotEdge --dump-touches

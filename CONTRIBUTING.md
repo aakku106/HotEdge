@@ -1,4 +1,4 @@
-# Contributing to SlideSense
+# Contributing to HotEdge
 
 Thanks for taking a look. Bug reports, edge-case trackpad data and pull requests
 are all welcome.
@@ -13,38 +13,38 @@ are all welcome.
 
 ## Project rule: fully local
 
-SwipePad must not make network calls. No analytics, telemetry, update checks,
+HotEdge must not make network calls. No analytics, telemetry, update checks,
 cloud services or accounts. The app, build, tests and install script all run
 locally. Changes that add networking will be rejected.
 
 ## Getting set up
 
 ```bash
-git clone https://github.com/shashvat1965/slidesense.git
-cd slidesense
+git clone git@github.com:aakku106/HotEdge.git
+cd HotEdge
 swift build          # or: make build
 make test            # gesture engine, HUD layout, settings window, menu
-make run             # builds SwipePad.app and opens it
+make run             # builds HotEdge.app and opens it
 ./scripts/install.sh # builds and installs to /Applications
 ```
 
 You need macOS 13 or later and a Swift 6 toolchain (Xcode 16+ is easiest). There
 are no third-party dependencies.
 
-`make app` assembles `SwipePad.app` in the repository root and ad-hoc signs it.
+`make app` assembles `HotEdge.app` in the repository root and ad-hoc signs it.
 Because every rebuild replaces the binary and the signature, macOS may ask for
 Accessibility again — that is expected, not a bug.
 
 ## How the code is organised
 
 ```
-Sources/SlideSenseCore/
+Sources/HotEdgeCore/
   Model/       Settings, edge geometry, SlideEngine (pure, fully unit-tested)
   Multitouch/  dlopen bindings for MultitouchSupport + TrackpadMonitor
   System/      CoreAudio, DisplayServices, media keys, haptics, permissions
   UI/          Menu bar item, settings window, HUD
-Sources/SlideSense/     entry point, --dump-touches, --diagnose, --demo-hud
-Tests/SlideSenseCoreTests/
+Sources/HotEdge/     entry point, --dump-touches, --diagnose, --demo-hud
+Tests/HotEdgeCoreTests/
 ```
 
 Two rules keep this maintainable:
@@ -54,7 +54,7 @@ Two rules keep this maintainable:
    real hardware.
 2. **Gestures are data.** `SlideEngine` takes `TouchFrame`s and emits events; no
    AppKit, no I/O. If you add a gesture, add frames to
-   `Tests/SlideSenseCoreTests/SlideEngineTests.swift` instead of testing by hand.
+   `Tests/HotEdgeCoreTests/SlideEngineTests.swift` instead of testing by hand.
 
 ## Testing the UI
 
@@ -77,9 +77,9 @@ purpose, update `HUDMetrics`/`Layout` and the expectation together.
 ## Debugging on real hardware
 
 ```bash
-swift run SlideSense --diagnose      # framework, permission, volume/brightness state
-swift run SlideSense --dump-touches  # raw contacts: id, x, y, touch state
-swift run SlideSense --demo-hud      # cycles the HUD on screen
+swift run HotEdge --diagnose      # framework, permission, volume/brightness state
+swift run HotEdge --dump-touches  # raw contacts: id, x, y, touch state
+swift run HotEdge --demo-hud      # cycles the HUD on screen
 ```
 
 `--dump-touches` prints normalised coordinates with `y` pointing towards the
@@ -102,6 +102,6 @@ in the body if it is not obvious.
 
 ## Reporting a bug
 
-Use the bug report template and include the output of `swift run SlideSense
+Use the bug report template and include the output of `swift run HotEdge
 --diagnose`, your Mac model and macOS version. That covers most of what is needed
 to reproduce a gesture or brightness problem.

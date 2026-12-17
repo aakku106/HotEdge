@@ -16,7 +16,7 @@ public final class NowPlayingController {
 
     private typealias SetElapsedTimeFunction = @convention(c) (Double) -> Void
     private let setElapsedTime: SetElapsedTimeFunction?
-    private let queue = DispatchQueue(label: "io.github.slidesense.nowplaying")
+    private let queue = DispatchQueue(label: "io.github.aakku106.hotedge.nowplaying")
 
     private init() {
         let path = "/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote"

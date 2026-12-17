@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Builds SwipePad and installs it into /Applications.
+# Builds HotEdge and installs it into /Applications.
 #
 #   ./scripts/install.sh                              # build + install
 #   INSTALL_DIR="$HOME/Applications" ./scripts/install.sh
@@ -8,7 +8,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_NAME="SwipePad"
+APP_NAME="HotEdge"
 BUNDLE="$APP_NAME.app"
 INSTALL_DIR="${INSTALL_DIR:-/Applications}"
 

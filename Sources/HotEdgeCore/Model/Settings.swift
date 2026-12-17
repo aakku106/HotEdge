@@ -180,26 +180,46 @@ public struct Settings: Codable, Equatable, Sendable {
 public final class SettingsStore: ObservableObject {
     public static let shared = SettingsStore()
 
-    private static let key = "io.github.slidesense.settings.v1"
+    private static let key = "io.github.aakku106.hotedge.settings.v1"
+
+    /// Settings written by the old SwipePad app live in its own preferences
+    /// domain under the old SlideSense key.
+    private static let legacyKey = "io.github.slidesense.settings.v1"
+    private static let legacyDomain = "io.github.m-alixon.swipepad"
 
     @Published public var settings: Settings {
         didSet {
             guard settings != oldValue else { return }
             save()
-            NotificationCenter.default.post(name: .slideSenseSettingsDidChange, object: self)
+            NotificationCenter.default.post(name: .hotEdgeSettingsDidChange, object: self)
         }
     }
 
     private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    /// - Parameters:
+    ///   - defaults: Where HotEdge stores its settings.
+    ///   - legacyDefaults: Old SwipePad defaults to migrate from on first launch.
+    ///     Defaults to the old app's domain only for the real standard defaults,
+    ///     so tests and `--demo-hud` never read or write real preferences.
+    public init(defaults: UserDefaults = .standard, legacyDefaults: UserDefaults? = nil) {
         self.defaults = defaults
         if let data = defaults.data(forKey: Self.key),
            let decoded = try? JSONDecoder().decode(Settings.self, from: data) {
             settings = decoded
+        } else if let legacy = legacyDefaults ?? Self.defaultLegacyDefaults(for: defaults),
+                  let data = legacy.data(forKey: Self.legacyKey),
+                  let decoded = try? JSONDecoder().decode(Settings.self, from: data) {
+            settings = decoded
+            defaults.set(data, forKey: Self.key)
         } else {
             settings = Settings()
         }
+    }
+
+    private static func defaultLegacyDefaults(for defaults: UserDefaults) -> UserDefaults? {
+        guard defaults === UserDefaults.standard else { return nil }
+        return UserDefaults(suiteName: legacyDomain)
     }
 
     public func save() {
@@ -213,5 +233,5 @@ public final class SettingsStore: ObservableObject {
 }
 
 public extension Notification.Name {
-    static let slideSenseSettingsDidChange = Notification.Name("io.github.slidesense.settingsDidChange")
+    static let hotEdgeSettingsDidChange = Notification.Name("io.github.aakku106.hotedge.settingsDidChange")
 }

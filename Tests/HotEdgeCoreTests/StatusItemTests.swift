@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import SlideSenseCore
+@testable import HotEdgeCore
 
 final class StatusItemTests: XCTestCase {
     private final class StubSource: StatusItemDataSource {
@@ -20,7 +20,7 @@ final class StatusItemTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        let suiteName = "io.github.slidesense.statusitem.\(UUID().uuidString)"
+        let suiteName = "io.github.aakku106.hotedge.statusitem.\(UUID().uuidString)"
         store = SettingsStore(defaults: UserDefaults(suiteName: suiteName)!)
         source = StubSource()
     }
@@ -46,7 +46,7 @@ final class StatusItemTests: XCTestCase {
         XCTAssertEqual(items[3].title, "Enabled")
         XCTAssertEqual(items[4].title, "Settings…")
         XCTAssertTrue(items[5].isSeparatorItem)
-        XCTAssertEqual(items[6].title, "Quit SwipePad")
+        XCTAssertEqual(items[6].title, "Quit HotEdge")
     }
 
     func testReadoutItemsAreDisabledAndPlain() {
@@ -78,7 +78,7 @@ final class StatusItemTests: XCTestCase {
         let controller = makeController()
         let menuItems = items(controller)
         let settings = menuItems.first { $0.title == "Settings…" }
-        let quit = menuItems.first { $0.title == "Quit SwipePad" }
+        let quit = menuItems.first { $0.title == "Quit HotEdge" }
 
         XCTAssertEqual(settings?.keyEquivalent, ",")
         XCTAssertEqual(settings?.keyEquivalentModifierMask, .command)
@@ -139,7 +139,7 @@ final class StatusItemTests: XCTestCase {
         _ = settings?.target?.perform(settings?.action, with: settings)
         XCTAssertEqual(source.settingsRequests, 1)
 
-        let quit = menuItems.first { $0.title == "Quit SwipePad" }
+        let quit = menuItems.first { $0.title == "Quit HotEdge" }
         XCTAssertNotNil(quit?.target)
         _ = quit?.target?.perform(quit?.action, with: quit)
         XCTAssertEqual(source.quitRequests, 1)

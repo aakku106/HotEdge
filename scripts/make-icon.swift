@@ -1,6 +1,6 @@
 #!/usr/bin/env swift
 //
-// Draws the SlideSense app icon and writes Resources/AppIcon.icns.
+// Draws the HotEdge app icon and writes Resources/AppIcon.icns.
 //
 //   swift scripts/make-icon.swift
 //

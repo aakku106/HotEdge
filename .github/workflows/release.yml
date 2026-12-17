@@ -2,7 +2,7 @@ name: Release
 
 # Cloud release: push a tag, GitHub builds, signs (ad-hoc), zips and publishes.
 #
-#   git tag -a v1.0.1 -m "SwipePad 1.0.1" && git push origin v1.0.1
+#   git tag -a v1.0.1 -m "HotEdge 1.0.1" && git push origin v1.0.1
 #
 # Can also be run by hand, which builds the version already in VERSION.
 on:
@@ -38,23 +38,23 @@ jobs:
           set -euo pipefail
           version="${{ steps.version.outputs.version }}"
           make app
-          codesign --verify --deep --strict --verbose=2 SwipePad.app
-          zip -qry -X "SwipePad-${version}.zip" SwipePad.app
-          shasum -a 256 "SwipePad-${version}.zip" | tee checksums.txt
+          codesign --verify --deep --strict --verbose=2 HotEdge.app
+          zip -qry -X "HotEdge-${version}.zip" HotEdge.app
+          shasum -a 256 "HotEdge-${version}.zip" | tee checksums.txt
 
       - name: Compose release notes
         run: |
           set -euo pipefail
           version="${{ steps.version.outputs.version }}"
           {
-            echo "![SwipePad](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/docs/social-preview.png)"
+            echo "![HotEdge](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/docs/social-preview.png)"
             echo
             echo "## Install"
             echo
-            echo "1. Download \`SwipePad-${version}.zip\` and unzip it."
-            echo "2. Drag **SwipePad.app** into \`/Applications\`."
+            echo "1. Download \`HotEdge-${version}.zip\` and unzip it."
+            echo "2. Drag **HotEdge.app** into \`/Applications\`."
             echo "3. The build is ad-hoc signed but not notarised, so the first launch shows"
-            echo "   *\"Apple could not verify SwipePad is free of malware\"* → **Open**"
+            echo "   *\"Apple could not verify HotEdge is free of malware\"* → **Open**"
             echo "   (or System Settings → Privacy & Security → **Open Anyway**)."
             echo
             echo "Requires macOS 13 or later and a built-in Force Touch trackpad."
@@ -80,9 +80,9 @@ jobs:
           tag="v${version}"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --notes-file notes.md
-            gh release upload "$tag" "SwipePad-${version}.zip" --clobber
+            gh release upload "$tag" "HotEdge-${version}.zip" --clobber
           else
-            gh release create "$tag" "SwipePad-${version}.zip" \
-              --title "SwipePad ${version}" \
+            gh release create "$tag" "HotEdge-${version}.zip" \
+              --title "HotEdge ${version}" \
               --notes-file notes.md
           fi

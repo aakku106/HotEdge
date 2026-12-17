@@ -1,6 +1,6 @@
 import CoreGraphics
 import XCTest
-@testable import SlideSenseCore
+@testable import HotEdgeCore
 
 private final class Recorder: SlideEngineDelegate {
     var begins: [EdgeAction] = []
@@ -47,7 +47,7 @@ final class SlideEngineTests: XCTestCase {
         TouchFrame(timestamp: time, contacts: [TouchContact(id: 1, x: x, y: y, isTouching: touching)])
     }
 
-    func testRightSlideSenseChangesVolume() {
+    func testRightHotEdgeChangesVolume() {
         var config = EngineConfiguration()
         config.currentVolume = 0.5
         let (engine, recorder) = makeEngine { $0 = config }
@@ -61,7 +61,7 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertEqual(recorder.ends.count, 0) // still touching
     }
 
-    func testLeftSlideSenseChangesBrightness() {
+    func testLeftHotEdgeChangesBrightness() {
         var config = EngineConfiguration()
         config.currentBrightness = 0.5
         let (engine, recorder) = makeEngine { $0 = config }

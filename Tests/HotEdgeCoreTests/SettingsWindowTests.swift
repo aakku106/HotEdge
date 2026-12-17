@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 
-@testable import SlideSenseCore
+@testable import HotEdgeCore
 
 @MainActor
 final class SettingsWindowTests: XCTestCase {
@@ -15,7 +15,7 @@ final class SettingsWindowTests: XCTestCase {
     }
 
     private func makeFixture() -> Fixture {
-        let suiteName = "SlideSenseTests.\(UUID().uuidString)"
+        let suiteName = "HotEdgeTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         return Fixture(
@@ -25,7 +25,7 @@ final class SettingsWindowTests: XCTestCase {
         )
     }
 
-    private func persistedSettings(_ fixture: Fixture) -> SlideSenseCore.Settings? {
+    private func persistedSettings(_ fixture: Fixture) -> HotEdgeCore.Settings? {
         let domain = fixture.defaults.persistentDomain(forName: fixture.suiteName) ?? [:]
         for value in domain.values {
             guard let data = value as? Data else { continue }
@@ -48,7 +48,7 @@ final class SettingsWindowTests: XCTestCase {
         let controller = SettingsWindowController(store: fixture.store)
         let window = controller.prepareWindow()
 
-        XCTAssertEqual(window.title, "SwipePad Settings")
+        XCTAssertEqual(window.title, "HotEdge Settings")
         XCTAssertEqual(window.contentLayoutRect.size.width, SettingsWindowController.contentSize.width)
         XCTAssertGreaterThanOrEqual(window.contentLayoutRect.size.height, SettingsWindowController.contentSize.height)
 
@@ -126,7 +126,7 @@ final class SettingsWindowTests: XCTestCase {
     func testSettingsControlsWriteThroughToStore() throws {
         let fixture = makeFixture()
         let store = fixture.store
-        var changed = SlideSenseCore.Settings()
+        var changed = HotEdgeCore.Settings()
 
         changed.sensitivity = 2.35
         changed.swapped = true
@@ -169,8 +169,8 @@ final class SettingsWindowTests: XCTestCase {
     // MARK: - Snapshots
 
     func testWritesSnapshotsWhenRequested() throws {
-        guard let directory = ProcessInfo.processInfo.environment["SLIDESENSE_SNAPSHOT_DIR"] else {
-            throw XCTSkip("SLIDESENSE_SNAPSHOT_DIR is not set")
+        guard let directory = ProcessInfo.processInfo.environment["HOTEDGE_SNAPSHOT_DIR"] else {
+            throw XCTSkip("HOTEDGE_SNAPSHOT_DIR is not set")
         }
 
         let fixture = makeFixture()
@@ -238,8 +238,8 @@ final class SettingsWindowTests: XCTestCase {
     /// Renders the granted state of the General tab, which the normal pass
     /// cannot reach without Accessibility being granted on the test machine.
     func testWritesGrantedPermissionSnapshot() throws {
-        guard let directory = ProcessInfo.processInfo.environment["SLIDESENSE_SNAPSHOT_DIR"] else {
-            throw XCTSkip("SLIDESENSE_SNAPSHOT_DIR is not set")
+        guard let directory = ProcessInfo.processInfo.environment["HOTEDGE_SNAPSHOT_DIR"] else {
+            throw XCTSkip("HOTEDGE_SNAPSHOT_DIR is not set")
         }
 
         let fixture = makeFixture()

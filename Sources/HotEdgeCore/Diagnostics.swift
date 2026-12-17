@@ -1,13 +1,13 @@
 import CoreGraphics
 import Foundation
 
-/// `SlideSense --diagnose` prints everything needed to triage a bug report.
+/// `HotEdge --diagnose` prints everything needed to triage a bug report.
 public enum Diagnostics {
     public static func printReport() {
         let audio = AudioController.shared
         let brightness = BrightnessController.shared
 
-        print("SlideSense \(SlideSenseVersion.marketing) (\(SlideSenseVersion.build))")
+        print("HotEdge \(HotEdgeVersion.marketing) (\(HotEdgeVersion.build))")
         print("macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
         print("")
         print("MultitouchSupport framework : \(TrackpadMonitor.isAvailable ? "available" : "MISSING")")

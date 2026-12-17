@@ -1,5 +1,5 @@
 import XCTest
-@testable import SlideSenseCore
+@testable import HotEdgeCore
 
 final class SettingsTests: XCTestCase {
     func testRoundTrip() throws {
@@ -57,7 +57,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testStorePersistsAcrossInstances() throws {
-        let suiteName = "io.github.slidesense.tests.\(UUID().uuidString)"
+        let suiteName = "io.github.aakku106.hotedge.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer {
             defaults.removePersistentDomain(forName: suiteName)
@@ -72,8 +72,37 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(reloaded.settings.mediaStripEnabled)
     }
 
+    func testMigratesLegacySwipePadSettingsOnce() throws {
+        let legacySuite = "io.github.aakku106.hotedge.legacy.\(UUID().uuidString)"
+        let suiteName = "io.github.aakku106.hotedge.tests.\(UUID().uuidString)"
+        let legacy = try XCTUnwrap(UserDefaults(suiteName: legacySuite))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer {
+            legacy.removePersistentDomain(forName: legacySuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        var old = Settings()
+        old.sensitivity = 1.9
+        old.mediaStripEnabled = false
+        legacy.set(
+            try JSONEncoder().encode(old),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+
+        let store = SettingsStore(defaults: defaults, legacyDefaults: legacy)
+        XCTAssertEqual(store.settings.sensitivity, 1.9)
+        XCTAssertFalse(store.settings.mediaStripEnabled)
+        XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+
+        // Once migrated, the new copy wins over the old settings.
+        store.settings.sensitivity = 0.5
+        let reloaded = SettingsStore(defaults: defaults, legacyDefaults: legacy)
+        XCTAssertEqual(reloaded.settings.sensitivity, 0.5)
+    }
+
     func testResetToDefaults() throws {
-        let suiteName = "io.github.slidesense.tests.\(UUID().uuidString)"
+        let suiteName = "io.github.aakku106.hotedge.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer {
             defaults.removePersistentDomain(forName: suiteName)
@@ -87,14 +116,14 @@ final class SettingsTests: XCTestCase {
     }
 
     func testSettingsChangePostsNotification() throws {
-        let suiteName = "io.github.slidesense.tests.\(UUID().uuidString)"
+        let suiteName = "io.github.aakku106.hotedge.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer {
             defaults.removePersistentDomain(forName: suiteName)
         }
 
         let store = SettingsStore(defaults: defaults)
-        let expectation = expectation(forNotification: .slideSenseSettingsDidChange, object: store)
+        let expectation = expectation(forNotification: .hotEdgeSettingsDidChange, object: store)
         store.settings.sensitivity = 1.2
         wait(for: [expectation], timeout: 1)
     }

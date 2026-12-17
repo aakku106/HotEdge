@@ -1,13 +1,13 @@
-// SwipePad
+// HotEdge
 //
 // Built on SlideSense by shashvat1965: https://github.com/shashvat1965/slidesense
 // Thank you, Shashvat, for making SlideSense open source. Reading the trackpad,
 // the HUD, and the volume and brightness control all come from your work.
-// SwipePad adds Second Finger mode, top-edge seeking, the three-finger tap,
+// HotEdge adds Second Finger mode, top-edge seeking, the three-finger tap,
 // a new HUD and icon, and a few fixes on top of it.
 
 import AppKit
-import SlideSenseCore
+import HotEdgeCore
 
 // Diagnostic mode: stream raw trackpad contacts to stdout.
 if CommandLine.arguments.contains("--dump-touches") {
@@ -24,7 +24,7 @@ if CommandLine.arguments.contains("--diagnose") {
 if CommandLine.arguments.contains("--demo-hud") {
     let demoApp = NSApplication.shared
     demoApp.setActivationPolicy(.accessory)
-    let defaults = UserDefaults(suiteName: "io.github.slidesense.demo") ?? .standard
+    let defaults = UserDefaults(suiteName: "io.github.aakku106.hotedge.demo") ?? .standard
     let store = SettingsStore(defaults: defaults)
     let hud = HUDController(store: store)
     hud.show(edge: .volume, level: 0.64, muted: false)

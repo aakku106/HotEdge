@@ -279,11 +279,11 @@ struct SettingsTabContent: View {
                 Text("Startup")
             } footer: {
                 if LoginItem.isSupported {
-                    Text("Launches SwipePad when you log in.")
+                    Text("Launches HotEdge when you log in.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("Available when SwipePad runs from an app bundle.")
+                    Text("Available when HotEdge runs from an app bundle.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -317,7 +317,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Permissions")
             } footer: {
-                Text("Accessibility access lets SwipePad send the media keys used by the three-finger tap and the bottom-edge media strip. Volume and brightness work without it.")
+                Text("Accessibility access lets HotEdge send the media keys used by the three-finger tap and the bottom-edge media strip. Volume and brightness work without it.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -351,7 +351,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Reset")
             } footer: {
-                Text("SwipePad \(Self.appVersion) · based on SlideSense by shashvat1965, thank you! · MIT licensed")
+                Text("HotEdge \(Self.appVersion) · based on SlideSense by shashvat1965, thank you! · MIT licensed")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -420,7 +420,7 @@ struct SettingsTabContent: View {
     }
 
     private static var appVersion: String {
-        SlideSenseVersion.marketing
+        HotEdgeVersion.marketing
     }
 }
 

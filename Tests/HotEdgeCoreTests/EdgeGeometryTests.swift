@@ -1,6 +1,6 @@
 import CoreGraphics
 import XCTest
-@testable import SlideSenseCore
+@testable import HotEdgeCore
 
 final class EdgeGeometryTests: XCTestCase {
     func testDetectsEachEdge() {

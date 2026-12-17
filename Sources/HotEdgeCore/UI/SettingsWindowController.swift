@@ -39,7 +39,7 @@ public final class SettingsWindowController {
         /// startup 344, general 426 — so 515 is the max.
         static let height: CGFloat = 515
 
-        static let autosaveName = "SlideSenseSettingsWindow"
+        static let autosaveName = "HotEdgeSettingsWindow"
     }
 
     /// The documented, fixed content size of the settings window.
@@ -112,7 +112,7 @@ public final class SettingsWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "SwipePad Settings"
+        window.title = "HotEdge Settings"
         window.isReleasedWhenClosed = false
         window.contentViewController = hosting
         window.setContentSize(size)

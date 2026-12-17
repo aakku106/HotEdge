@@ -25,17 +25,17 @@ jobs:
 
       - name: Verify the signature
         run: |
-          codesign --verify --deep --strict --verbose=2 SwipePad.app
-          codesign -dv SwipePad.app 2>&1 | grep -E "Identifier|Signature|flags"
+          codesign --verify --deep --strict --verbose=2 HotEdge.app
+          codesign -dv HotEdge.app 2>&1 | grep -E "Identifier|Signature|flags"
 
       - name: Zip the app
         if: github.event_name == 'push'
-        run: zip -qry -X "SwipePad-${GITHUB_SHA::7}.zip" SwipePad.app
+        run: zip -qry -X "HotEdge-${GITHUB_SHA::7}.zip" HotEdge.app
 
       - name: Upload a runnable app
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
-          name: SwipePad-${{ github.sha }}
-          path: SwipePad-*.zip
+          name: HotEdge-${{ github.sha }}
+          path: HotEdge-*.zip
           retention-days: 14

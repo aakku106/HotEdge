@@ -2,14 +2,17 @@
 
 ## Supported versions
 
-SlideSense is a local macOS app with no network access. Only the latest release
+HotEdge is a local macOS app with no network access. Only the latest release
 is supported.
 
 ## Reporting a vulnerability
 
-Please email **68941739+shashvat1965@users.noreply.github.com** with:
+Please report it privately to the maintainer through GitHub's private
+vulnerability reporting on
+[the security page](https://github.com/aakku106/HotEdge/security/advisories/new)
+with:
 
-- the SlideSense version (`swift run SlideSense --diagnose` prints it),
+- the HotEdge version (`swift run HotEdge --diagnose` prints it),
 - your macOS version and Mac model,
 - what the issue lets an attacker do, and the steps to reproduce it.
 

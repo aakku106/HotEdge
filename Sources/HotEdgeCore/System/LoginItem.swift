@@ -23,7 +23,7 @@ public enum LoginItem {
             }
             return true
         } catch {
-            NSLog("SlideSense: could not update login item: \(error.localizedDescription)")
+            NSLog("HotEdge: could not update login item: \(error.localizedDescription)")
             return false
         }
     }
