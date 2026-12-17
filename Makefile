@@ -2,12 +2,17 @@ APP := HotEdge
 BUNDLE := $(APP).app
 INSTALL_DIR ?= /Applications
 
+# Keep the linked SDK version accurate so SwiftUI/AppKit adopt modern system
+# design (Liquid Glass on macOS 26+) while still running on macOS 13+.
+SDK_VERSION := $(shell xcrun --sdk macosx --show-sdk-version 2>/dev/null || echo 26.0)
+LINKER_FLAGS := -Xlinker -platform_version -Xlinker macos -Xlinker 13.0 -Xlinker $(SDK_VERSION)
+
 .PHONY: all build app run test snapshots install uninstall clean dump-touches
 
 all: app
 
 build:
-	swift build
+	swift build $(LINKER_FLAGS)
 
 # Builds $(APP).app in the repository root.
 app:
@@ -17,11 +22,11 @@ run: app
 	open "$(BUNDLE)"
 
 test:
-	swift test
+	swift test $(LINKER_FLAGS)
 
 # Renders every UI state to ./Snapshots for visual review.
 snapshots:
-	HOTEDGE_SNAPSHOT_DIR="$(CURDIR)/Snapshots" swift test --filter "HUDLayoutTests|SettingsWindowTests"
+	HOTEDGE_SNAPSHOT_DIR="$(CURDIR)/Snapshots" swift test $(LINKER_FLAGS) --filter "HUDLayoutTests|SettingsWindowTests"
 	@echo "Snapshots written to $(CURDIR)/Snapshots"
 
 install:
@@ -35,4 +40,4 @@ clean:
 
 # Prints raw trackpad contacts — useful when tuning edge geometry.
 dump-touches:
-	swift run HotEdge --dump-touches
+	swift run $(LINKER_FLAGS) HotEdge --dump-touches

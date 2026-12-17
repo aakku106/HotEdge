@@ -312,6 +312,7 @@ struct SettingsTabContent: View {
                             AccessibilityPermission.openSystemSettings()
                             permissionState.refresh()
                         }
+                        .hotEdgeGlassButton()
                     }
                 }
             } header: {
@@ -347,7 +348,7 @@ struct SettingsTabContent: View {
                 Button("Restore Defaults…") {
                     restoreAlert.isShown = true
                 }
-                .buttonStyle(.bordered)
+                .hotEdgeGlassButton()
             } header: {
                 Text("Reset")
             } footer: {
@@ -427,4 +428,29 @@ struct SettingsTabContent: View {
 /// Whether the "Restore default settings?" alert is showing.
 final class RestoreAlertState: ObservableObject {
     @Published var isShown = false
+}
+
+/// Liquid Glass buttons on macOS 26+, standard bordered buttons before that.
+///
+/// `GlassButtonStyle` only exists in the macOS 26 SDK, so the typed code is
+/// compiled out when building with an older toolchain, matching the HUD's
+/// `NSGlassEffectView` fallback.
+private struct HotEdgeGlassButtonModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            content.buttonStyle(.glass)
+        } else {
+            content.buttonStyle(.bordered)
+        }
+        #else
+        content.buttonStyle(.bordered)
+        #endif
+    }
+}
+
+private extension View {
+    func hotEdgeGlassButton() -> some View {
+        modifier(HotEdgeGlassButtonModifier())
+    }
 }

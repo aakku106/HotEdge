@@ -20,8 +20,18 @@ APP_NAME="HotEdge"
 APP="$ROOT/$APP_NAME.app"
 BUNDLE_ID="io.github.aakku106.hotedge"
 
+# SwiftPM's Swift Build backend can record the deployment target (13.0) as the
+# SDK version in LC_BUILD_VERSION, which makes macOS treat the app as built
+# with an old SDK and opt out of the modern system design (Liquid Glass on
+# macOS 26+). Pass the real SDK version so the bundle opts in while still
+# supporting macOS 13+.
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version 2>/dev/null || echo "26.0")"
+LINKER_FLAGS=(
+    -Xlinker -platform_version -Xlinker macos -Xlinker 13.0 -Xlinker "$SDK_VERSION"
+)
+
 echo "==> Building ($CONFIG)"
-swift build -c "$CONFIG" --product HotEdge
+swift build -c "$CONFIG" --product HotEdge "${LINKER_FLAGS[@]}"
 
 BIN_PATH="$(swift build -c "$CONFIG" --show-bin-path)/HotEdge"
 if [[ ! -x "$BIN_PATH" ]]; then
