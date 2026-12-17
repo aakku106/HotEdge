@@ -37,7 +37,7 @@ Every feature can be turned on or off in **Settings**.
 
 ## Install
 
-1. Go to **[Releases](https://github.com/m-alixon/SwipePad/releases/latest)** and download `SwipePad-1.0.0.zip`.
+1. Go to **[Releases](https://github.com/m-alixn/SwipePad/releases/latest)** and download `SwipePad-1.0.0.zip`.
 2. Unzip it and drag **SwipePad** into your **Applications** folder.
 3. Open it. macOS will say it **can't check the app for malware**, because the app is not from the App Store or a paid Apple developer account. To open it anyway:
    - Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to SwipePad.
@@ -52,7 +52,7 @@ Every feature can be turned on or off in **Settings**.
 You need a Mac with Xcode or the Command Line Tools (`xcode-select --install`).
 
 ```sh
-git clone https://github.com/m-alixon/SwipePad.git
+git clone https://github.com/m-alixn/SwipePad.git
 cd SwipePad
 ./scripts/build-app.sh      # creates SwipePad.app in this folder
 cp -R SwipePad.app /Applications/

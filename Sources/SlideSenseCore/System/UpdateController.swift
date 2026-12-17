@@ -77,7 +77,7 @@ public enum UpdateError: LocalizedError, Equatable {
 public final class UpdateController {
     public static let shared = UpdateController()
 
-    private let repository = "m-alixon/SwipePad"
+    private let repository = "m-alixn/SwipePad"
     private let session: URLSession
 
     public init() {
