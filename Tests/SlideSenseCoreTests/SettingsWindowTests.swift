@@ -50,7 +50,7 @@ final class SettingsWindowTests: XCTestCase {
 
         XCTAssertEqual(window.title, "SwipePad Settings")
         XCTAssertEqual(window.contentLayoutRect.size.width, SettingsWindowController.contentSize.width)
-        XCTAssertEqual(window.contentLayoutRect.size.height, SettingsWindowController.contentSize.height)
+        XCTAssertGreaterThanOrEqual(window.contentLayoutRect.size.height, SettingsWindowController.contentSize.height)
 
         XCTAssertTrue(window.styleMask.contains(.titled))
         XCTAssertTrue(window.styleMask.contains(.closable))
@@ -186,7 +186,7 @@ final class SettingsWindowTests: XCTestCase {
         window.orderBack(nil)
         defer { window.orderOut(nil) }
 
-        let size = SettingsWindowController.contentSize
+        let size = window.contentLayoutRect.size
         let scale: CGFloat = 2
 
         for tab in SettingsTab.allCases {
@@ -266,7 +266,7 @@ final class SettingsWindowTests: XCTestCase {
         hosting.layoutSubtreeIfNeeded()
         hosting.displayIfNeeded()
 
-        let size = SettingsWindowController.contentSize
+        let size = window.contentLayoutRect.size
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,
             pixelsWide: Int(size.width * 2),

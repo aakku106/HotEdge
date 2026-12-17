@@ -301,8 +301,8 @@ final class HUDView: NSView {
 
     // MARK: - Layout
 
-    /// Level bar in view coordinates: 48 ... 196 at the default 210 pt width,
-    /// vertically centred in the 60 pt pill.
+    /// Level bar in view coordinates: 70 ... 278 at the default 300 pt width,
+    /// vertically centred in the 64 pt pill.
     var barRect: CGRect {
         let x = HUDMetrics.barOriginX
         var width = max(0, bounds.width - x - HUDMetrics.contentInset)

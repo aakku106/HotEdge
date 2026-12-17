@@ -2,7 +2,7 @@
 #
 # Builds SlideSense and assembles a proper .app bundle.
 #
-#   ./scripts/build-app.sh            # release build into ./SlideSense.app
+#   ./scripts/build-app.sh            # release build into ./SwipePad.app
 #   ./scripts/build-app.sh --debug    # debug build
 #
 set -euo pipefail
@@ -81,7 +81,7 @@ PLIST
 # The same certificate every time means macOS keeps the Accessibility
 # permission after a rebuild. Without it, fall back to ad-hoc signing.
 SIGN_NAME="SwipePad Local Signing"
-SIGN_HASH="$(security find-certificate -c "$SIGN_NAME" -Z 2>/dev/null | awk '/SHA-1/ {print $3; exit}')"
+SIGN_HASH="$(security find-certificate -c "$SIGN_NAME" -Z 2>/dev/null | awk '/SHA-1/ {print $3; exit}' || true)"
 if [[ -n "$SIGN_HASH" ]]; then
     echo "==> Signing with \"$SIGN_NAME\""
     codesign --force --sign "$SIGN_HASH" --timestamp=none "$APP"

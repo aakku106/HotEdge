@@ -25,17 +25,17 @@ jobs:
 
       - name: Verify the signature
         run: |
-          codesign --verify --deep --strict --verbose=2 SlideSense.app
-          codesign -dv SlideSense.app 2>&1 | grep -E "Identifier|Signature|flags"
+          codesign --verify --deep --strict --verbose=2 SwipePad.app
+          codesign -dv SwipePad.app 2>&1 | grep -E "Identifier|Signature|flags"
 
       - name: Zip the app
         if: github.event_name == 'push'
-        run: zip -qry -X "SlideSense-${GITHUB_SHA::7}.zip" SlideSense.app
+        run: zip -qry -X "SwipePad-${GITHUB_SHA::7}.zip" SwipePad.app
 
       - name: Upload a runnable app
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
-          name: SlideSense-${{ github.sha }}
-          path: SlideSense-*.zip
+          name: SwipePad-${{ github.sha }}
+          path: SwipePad-*.zip
           retention-days: 14

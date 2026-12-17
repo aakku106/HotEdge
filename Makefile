@@ -24,10 +24,8 @@ snapshots:
 	SLIDESENSE_SNAPSHOT_DIR="$(CURDIR)/Snapshots" swift test --filter "HUDLayoutTests|SettingsWindowTests"
 	@echo "Snapshots written to $(CURDIR)/Snapshots"
 
-install: app
-	rm -rf "$(INSTALL_DIR)/$(BUNDLE)"
-	cp -R "$(BUNDLE)" "$(INSTALL_DIR)/"
-	@echo "Installed to $(INSTALL_DIR)/$(BUNDLE)"
+install:
+	INSTALL_DIR="$(INSTALL_DIR)" ./scripts/install.sh
 
 uninstall:
 	rm -rf "$(INSTALL_DIR)/$(BUNDLE)"

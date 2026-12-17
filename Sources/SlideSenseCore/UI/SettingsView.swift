@@ -289,25 +289,6 @@ struct SettingsTabContent: View {
                 }
             }
 
-            Section {
-                Toggle("Check for Updates Automatically", isOn: $store.settings.automaticallyChecksForUpdates)
-                    .toggleStyle(.switch)
-                LabeledContent("Version") {
-                    Text(Self.appVersion)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                Button("Check Now…") {
-                    NotificationCenter.default.post(name: .slideSenseCheckForUpdates, object: nil)
-                }
-            } header: {
-                Text("Updates")
-            } footer: {
-                Text("Updates come from GitHub releases and are verified against the published SHA-256 before they are installed.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-
         }
         .formStyle(.grouped)
     }

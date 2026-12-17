@@ -54,12 +54,16 @@ You need a Mac with Xcode or the Command Line Tools (`xcode-select --install`).
 ```sh
 git clone https://github.com/m-alixn/SwipePad.git
 cd SwipePad
-./scripts/build-app.sh      # creates SwipePad.app in this folder
-cp -R SwipePad.app /Applications/
+./scripts/install.sh        # builds SwipePad.app and copies it to /Applications
 ```
+
+If you only want the app bundle without installing it, run
+`./scripts/build-app.sh` (or `make app`). Set `INSTALL_DIR=~/Applications` to
+install somewhere other than `/Applications`.
 
 ## Good to know
 
+- **Offline by design.** SwipePad makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything runs locally; new versions are installed manually.
 - **Seeking** uses Apple's private "Now Playing" system. It works on current macOS, but a future macOS update could block it.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
 

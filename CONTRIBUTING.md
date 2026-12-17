@@ -11,6 +11,12 @@ are all welcome.
   device; the missing piece is choosing the right edge geometry per device.
 - Copy review of the settings footnotes and the README.
 
+## Project rule: fully local
+
+SwipePad must not make network calls. No analytics, telemetry, update checks,
+cloud services or accounts. The app, build, tests and install script all run
+locally. Changes that add networking will be rejected.
+
 ## Getting set up
 
 ```bash
@@ -18,13 +24,14 @@ git clone https://github.com/shashvat1965/slidesense.git
 cd slidesense
 swift build          # or: make build
 make test            # gesture engine, HUD layout, settings window, menu
-make run             # builds SlideSense.app and opens it
+make run             # builds SwipePad.app and opens it
+./scripts/install.sh # builds and installs to /Applications
 ```
 
 You need macOS 13 or later and a Swift 6 toolchain (Xcode 16+ is easiest). There
 are no third-party dependencies.
 
-`make app` assembles `SlideSense.app` in the repository root and ad-hoc signs it.
+`make app` assembles `SwipePad.app` in the repository root and ad-hoc signs it.
 Because every rebuild replaces the binary and the signature, macOS may ask for
 Accessibility again — that is expected, not a bug.
 
@@ -62,10 +69,10 @@ That renders, at 2×, the HUD in nine states (0 %, 1 %, 50 %, 100 %, muted,
 brightness and the three media glyphs, light and dark) plus all four settings
 tabs in both appearances. Review the images, then commit only what changed.
 
-There are exact layout assertions too — panel 210 × 60, bar at (48, 26, 148 × 8),
-settings content 540 × 546, every control on the same trailing edge. If you
-change a metric on purpose, update `HUDMetrics`/`Layout` and the expectation
-together.
+There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),
+settings content 540 wide with a 515 pt base height (measured height can grow on
+newer macOS), every control on the same trailing edge. If you change a metric on
+purpose, update `HUDMetrics`/`Layout` and the expectation together.
 
 ## Debugging on real hardware
 
@@ -85,8 +92,8 @@ in the issue — it usually means the vertical axis needs flipping.
 - `make test` must pass; add a test for behaviour that is not already covered.
 - Match the surrounding style: 4-space indent, `// MARK:` sections, doc comments
   on types, no force-unwraps on user-facing data, no third-party packages.
-- Do not add network calls, analytics or telemetry. The app is deliberately
-  offline.
+- Keep the app fully local: no network calls, analytics or telemetry. See the
+  project rule above.
 - UI changes should keep the native macOS look: system fonts and colours, no
   custom chrome, no tick marks under sliders.
 

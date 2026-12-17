@@ -132,7 +132,7 @@ final class HUDLayoutTests: XCTestCase {
         hud.configure(media: .playPause, appearance: .dark)
         laidOut(hud)
 
-        let expected = CGRect(x: 85, y: 15, width: 40, height: 30)
+        let expected = CGRect(x: 130, y: 17, width: 40, height: 30)
         XCTAssertEqual(hud.iconFrame, expected)
         XCTAssertEqual(hud.iconView.frame, expected)
         XCTAssertTrue(hud.trackLayer.isHidden)
