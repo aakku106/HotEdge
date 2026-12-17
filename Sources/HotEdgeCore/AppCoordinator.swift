@@ -232,6 +232,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         } else {
             monitor.stop()
             engine.reset()
+            frozen = false
+            freezer.end()
         }
 
         if settings.mediaStripEnabled {
