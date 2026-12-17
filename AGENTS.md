@@ -31,7 +31,7 @@ no third-party dependencies.
   root `VERSION` file into `Info.plist`, and signs with a local `"HotEdge Local Signing"`
   cert when present, otherwise ad-hoc. `make run` builds and opens it; `make install`
   (or `./scripts/install.sh`) builds and copies it to `/Applications`. `INSTALL_DIR`
-  overrides the destination. Works offline; no certificates required.
+  overrides the destination. No certificates required.
 - Hardware diagnostics: `swift run HotEdge --dump-touches` (30 s of raw contacts),
   `--diagnose`, `--demo-hud`. The full app needs a real trackpad; `--dump-touches` prints
   normalized coords where y grows toward the screen.
@@ -54,8 +54,9 @@ no third-party dependencies.
 - `Sources/HotEdgeCore/System/`: CoreAudio volume, private `DisplayServices` brightness
   (key-event fallback), private `MediaRemote` plus `/usr/bin/osascript` JXA for Now Playing
   read/seek, media keys via CGEvent, Accessibility, cursor freezing, `SMAppService` login
-  item, haptics. **No networking**: the app is deliberately offline — do not add network
-  calls, analytics or telemetry (the GitHub updater was removed).
+  item, haptics. **No networking in the app**: HotEdge is deliberately local and
+  private — do not add network calls, analytics or telemetry (the GitHub updater
+  was removed).
 - `Sources/HotEdgeCore/UI/`: HUD (`HUDMetrics`: 300×64, 16 segments, exact layout
   assertions), status item (`StatusItemDataSource` protocol), SwiftUI settings window
   (base content 540×515; `measuredHeight()` may grow if a tab needs more).
@@ -76,5 +77,7 @@ no third-party dependencies.
   it. Don't trigger permission prompts in tests.
 - `CONTRIBUTING.md` has the style/PR rules and current UI numbers; some links still point
   at the upstream HotEdge project. CI/release workflows build and package `HotEdge.app`.
-- Everything (build, tests, bundle, icon script) runs locally with no network access; keep
-  it that way (no SwiftPM dependencies, no update checker, no telemetry).
+- The shipped app must stay fully local and private: no network calls, update checker,
+  analytics or telemetry. This applies to the app/binary, not development or
+  distribution — git, GitHub, tooling checks and Homebrew/release downloads can use
+  the network normally. Keep the package free of third-party Swift dependencies.

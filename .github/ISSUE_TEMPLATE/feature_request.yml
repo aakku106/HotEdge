@@ -23,6 +23,6 @@ body:
     attributes:
       label: Scope check
       options:
-        - label: This works without network access or telemetry.
+        - label: The app feature works without network access or telemetry.
           required: true
         - label: This keeps the menu bar menu minimal (settings go in the Settings window).

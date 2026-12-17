@@ -63,7 +63,7 @@ install somewhere other than `/Applications`.
 
 ## Good to know
 
-- **Offline by design.** HotEdge makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything runs locally; new versions are installed manually.
+- **Local and private by design.** The HotEdge app makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything it does runs locally on your Mac; new versions are installed manually or through your package manager.
 - **Seeking** uses Apple's private "Now Playing" system. It works on current macOS, but a future macOS update could block it.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
 

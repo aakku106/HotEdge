@@ -11,11 +11,16 @@ are all welcome.
   device; the missing piece is choosing the right edge geometry per device.
 - Copy review of the settings footnotes and the README.
 
-## Project rule: fully local
+## Project rule: the app is fully local
 
-HotEdge must not make network calls. No analytics, telemetry, update checks,
-cloud services or accounts. The app, build, tests and install script all run
-locally. Changes that add networking will be rejected.
+The HotEdge app itself must not make network calls. No analytics, telemetry,
+update checks, cloud services or accounts; everything the app does runs locally
+and privately. Changes that add networking to the app will be rejected.
+
+This rule is about the shipped app, not development or distribution. Git,
+GitHub, Xcode/Swift tooling checks and future distribution such as Homebrew can
+use the network normally. The app itself builds with only macOS and the Swift
+toolchain, with no third-party Swift packages.
 
 ## Getting set up
 
@@ -92,8 +97,8 @@ in the issue — it usually means the vertical axis needs flipping.
 - `make test` must pass; add a test for behaviour that is not already covered.
 - Match the surrounding style: 4-space indent, `// MARK:` sections, doc comments
   on types, no force-unwraps on user-facing data, no third-party packages.
-- Keep the app fully local: no network calls, analytics or telemetry. See the
-  project rule above.
+- Keep the app itself fully local: no network calls, analytics or telemetry. See
+  the project rule above.
 - UI changes should keep the native macOS look: system fonts and colours, no
   custom chrome, no tick marks under sliders.
 

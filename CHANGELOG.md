@@ -14,9 +14,9 @@ project and the SwipePad fork that HotEdge continues.
   `io.github.aakku106.hotedge`; Swift modules are `HotEdge` / `HotEdgeCore`.
   Existing SwipePad settings are migrated once on first launch; macOS will ask
   for Accessibility again because the bundle id changed.
-- HotEdge is fully offline: the GitHub update checker, its Startup settings,
-  the `--update-check`/`--update-install` flags and their tests were removed.
-  New versions are installed manually.
+- The HotEdge app is fully local and private: the GitHub update checker, its
+  Startup settings, the `--update-check`/`--update-install` flags and their tests
+  were removed. New versions are installed manually or via a package manager.
 - `scripts/install.sh` builds and installs the app to `/Applications`
   (`INSTALL_DIR` overrides the destination).
 
