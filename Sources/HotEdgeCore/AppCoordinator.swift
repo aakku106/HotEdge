@@ -369,7 +369,11 @@ extension AppCoordinator: SlideEngineDelegate {
             // Reading the position takes a moment, so the finger may already
             // have moved (or even lifted) by the time the answer comes back.
             NowPlayingController.shared.fetchPosition { [weak self] position in
-                guard let self, session == self.scrubSession, let position else { return }
+                guard let self, session == self.scrubSession else { return }
+                guard let position else {
+                    self.hud.showMessage("Nothing playing")
+                    return
+                }
                 self.scrubStart = position
                 self.applyScrub(final: self.scrubFinished)
             }

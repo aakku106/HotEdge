@@ -76,6 +76,15 @@ public final class HUDController {
         }
     }
 
+    /// A short status message, e.g. "Nothing playing" when a top-edge seek
+    /// has nothing to control.
+    public func showMessage(_ text: String) {
+        onMain { [weak self] in
+            guard let self else { return }
+            self.presentMessage(text)
+        }
+    }
+
     public func dismiss() {
         onMain { [weak self] in
             self?.hidePanel(immediately: true)
@@ -141,6 +150,23 @@ public final class HUDController {
         applyAppearance(to: panel)
 
         hudView?.configure(media: symbol, appearance: store.settings.appearance)
+        hudView?.layoutSubtreeIfNeeded()
+
+        position(panel)
+        fadeIn(panel)
+        scheduleAutoHide()
+    }
+
+    private func presentMessage(_ text: String) {
+        guard store.settings.showHUD else {
+            hidePanel(immediately: true)
+            return
+        }
+
+        let panel = ensurePanel()
+        applyAppearance(to: panel)
+
+        hudView?.configure(message: text, appearance: store.settings.appearance)
         hudView?.layoutSubtreeIfNeeded()
 
         position(panel)

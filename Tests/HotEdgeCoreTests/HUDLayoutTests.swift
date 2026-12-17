@@ -139,6 +139,34 @@ final class HUDLayoutTests: XCTestCase {
         XCTAssertTrue(hud.fillLayer.isHidden)
     }
 
+    // MARK: - Message state
+
+    func testMessageHidesBarAndCentresText() {
+        let hud = laidOut(makeHUD())
+        hud.configure(message: "Nothing playing", appearance: .dark)
+        laidOut(hud)
+
+        XCTAssertEqual(hud.messageLabel.stringValue, "Nothing playing")
+        XCTAssertFalse(hud.messageLabel.isHidden)
+        XCTAssertTrue(hud.iconView.isHidden)
+        XCTAssertTrue(hud.trackLayer.isHidden)
+        XCTAssertTrue(hud.fillLayer.isHidden)
+        XCTAssertEqual(hud.messageLabel.frame, CGRect(x: 22, y: 22, width: 256, height: 20))
+    }
+
+    func testMessageDoesNotLeakIntoLevelHUD() {
+        let hud = laidOut(makeHUD())
+        hud.configure(message: "Nothing playing", appearance: .dark)
+        laidOut(hud)
+
+        hud.configure(edge: .volume, level: 0.5, muted: false, appearance: .dark, animated: false)
+        laidOut(hud)
+
+        XCTAssertTrue(hud.messageLabel.isHidden)
+        XCTAssertFalse(hud.iconView.isHidden)
+        XCTAssertFalse(hud.trackLayer.isHidden)
+    }
+
     // MARK: - Muted state
 
     func testMutedStateUsesSlashSymbolAndDimmedFill() {
@@ -186,6 +214,7 @@ final class HUDLayoutTests: XCTestCase {
     private enum SnapshotState {
         case level(EdgeAction, Double, Bool)
         case media(MediaSymbol)
+        case message(String)
 
         var name: String {
             switch self {
@@ -200,6 +229,8 @@ final class HUDLayoutTests: XCTestCase {
                 case .next: return "media-next"
                 case .previous: return "media-previous"
                 }
+            case .message:
+                return "message-nothing-playing"
             }
         }
     }
@@ -213,7 +244,8 @@ final class HUDLayoutTests: XCTestCase {
         .level(.brightness, 0.86, false),
         .media(.playPause),
         .media(.next),
-        .media(.previous)
+        .media(.previous),
+        .message("Nothing playing")
     ]
 
     func testSnapshotRendersEveryState() throws {
@@ -246,6 +278,8 @@ final class HUDLayoutTests: XCTestCase {
                     )
                 case let .media(symbol):
                     hud.configure(media: symbol, appearance: appearance)
+                case let .message(text):
+                    hud.configure(message: text, appearance: appearance)
                 }
 
                 hud.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)
