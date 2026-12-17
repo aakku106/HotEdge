@@ -7,10 +7,7 @@ is supported.
 
 ## Reporting a vulnerability
 
-Please report it privately to the maintainer through GitHub's private
-vulnerability reporting on
-[the security page](https://github.com/aakku106/HotEdge/security/advisories/new)
-with:
+Please email **aakku@adarashagaihre.com.np** with:
 
 - the HotEdge version (`swift run HotEdge --diagnose` prints it),
 - your macOS version and Mac model,

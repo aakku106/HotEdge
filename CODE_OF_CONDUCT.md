@@ -38,8 +38,8 @@ Examples of unacceptable behaviour:
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behaviour may be
-reported privately to the maintainer via GitHub. All complaints will be
-reviewed and investigated promptly and fairly. The maintainer is obligated to
+reported privately to the maintainer at **aakku@adarashagaihre.com.np**. All
+complaints will be reviewed and investigated promptly and fairly. The maintainer is obligated to
 respect the privacy and security of the reporter of any incident.
 
 ## Attribution
