@@ -37,7 +37,7 @@ Every feature can be turned on or off in **Settings**.
 
 ## Install
 
-1. Go to **[Releases](https://github.com/aakku106/HotEdge/releases/latest)** and download `HotEdge-1.0.1.zip`.
+1. Go to **[Releases](https://github.com/aakku106/HotEdge/releases/latest)** and download `HotEdge-0.0.1.zip`.
 2. Unzip it and drag **HotEdge** into your **Applications** folder.
 3. Open it. macOS will say it **can't check the app for malware**, because the app is not from the App Store or a paid Apple developer account. To open it anyway:
    - Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to HotEdge.

@@ -2,7 +2,7 @@ name: Release
 
 # Cloud release: push a tag, GitHub builds, signs (ad-hoc), zips and publishes.
 #
-#   git tag -a v1.0.1 -m "HotEdge 1.0.1" && git push origin v1.0.1
+#   git tag -a v0.0.1 -m "HotEdge 0.0.1" && git push origin v0.0.1
 #
 # Can also be run by hand, which builds the version already in VERSION.
 on:
