@@ -36,18 +36,19 @@ public final class SettingsWindowController {
     enum Layout {
         static let width: CGFloat = 540
 
-        /// The fixed content size shared by every tab, measured from the
-        /// tallest tab at `width`. A window that changes size when the user
-        /// switches tabs is the Apple anti-pattern; this one never moves.
+        /// The base content height, and the fixed height shared by every tab
+        /// once `measuredHeight()` fits the tallest tab at `width`. A window
+        /// that changes size when the user switches tabs is the Apple
+        /// anti-pattern; this one never moves.
         ///
         /// These are content heights only: the tab strip lives in the window's
         /// titlebar (52 pt), not in the content view. Measured at 540 pt wide
-        /// with the footnotes wrapped: edges 515 is the tallest tab, so 515 is
-        /// the shared base.
+        /// with the footnotes wrapped; 515 is the floor, and taller tabs grow
+        /// the fixed window at creation.
         static let height: CGFloat = 515
 
-        /// Dynamic lists (the paused-apps tab) scroll inside the form instead
-        /// of stretching the fixed window past the screen.
+        /// Dynamic lists (the Paused Apps section) scroll inside the form
+        /// instead of stretching the fixed window past the screen.
         static let maximumHeight: CGFloat = 720
 
         static let autosaveName = "HotEdgeSettingsWindow"

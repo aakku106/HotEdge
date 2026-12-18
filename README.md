@@ -59,7 +59,7 @@ Update later with `brew upgrade --cask hotedge`.
 4. HotEdge appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
 5. For play/pause and next/previous, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, brightness and seeking work without it.
 
-**Tip:** Second Finger mode is on by default to avoid accidental changes. You can change **Require Modifier** in Settings, or add games and drawing apps to **Settings → Apps → Paused Apps**.
+**Tip:** Second Finger mode is on by default to avoid accidental changes. You can change **Require Modifier** in Settings, or add games and drawing apps to **Settings → General → Paused Apps**.
 
 Prebuilt releases are for Apple silicon Macs. On an Intel Mac, build from source below.
 

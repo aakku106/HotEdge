@@ -43,6 +43,13 @@ release section below names the project and author responsible for its changes.
   active tabs, toggles, pickers and sliders. The titlebar tab strip is custom
   drawn so the active tab follows that accent while keeping the same window
   layout and fixed size. The HUD is unchanged.
+- **Reorganized Settings into four focused tabs** instead of six sparse ones:
+  - **Edges** groups edge actions, gesture area and sensitivity/modifier controls.
+  - **Media** groups the bottom media strip, top-edge seek and both tap gestures
+    (three-finger play/pause and double-tap top-right mute).
+  - **Feel** groups sliding behavior, Haptics and the HUD (moved from General).
+  - **General** now holds Permissions, Paused Apps (moved from Apps), Startup &
+    Menu Bar (Open at Login moved from Startup), and Application actions.
 
 ## [0.0.1] — 2026-12-18
 

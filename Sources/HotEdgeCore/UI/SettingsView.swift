@@ -34,10 +34,8 @@ final class PermissionState: ObservableObject {
 /// drive the window programmatically.
 public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
     case edges
+    case media
     case feel
-    case extras
-    case apps
-    case startup
     case general
 
     public var id: String { rawValue }
@@ -45,10 +43,8 @@ public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
     public var title: String {
         switch self {
         case .edges: return "Edges"
+        case .media: return "Media"
         case .feel: return "Feel"
-        case .extras: return "Media"
-        case .apps: return "Apps"
-        case .startup: return "Startup"
         case .general: return "General"
         }
     }
@@ -135,10 +131,8 @@ struct SettingsTabContent: View {
         Group {
             switch tab {
             case .edges: edgesForm
+            case .media: mediaForm
             case .feel: feelForm
-            case .extras: extrasForm
-            case .apps: appsForm
-            case .startup: startupForm
             case .general: generalForm
             }
         }
@@ -159,6 +153,15 @@ struct SettingsTabContent: View {
                 }
                 Toggle("Swap Sides", isOn: swappedBinding)
                     .toggleStyle(.switch)
+            } header: {
+                Text("Edge Actions")
+            } footer: {
+                Text("Drag along an edge of the trackpad to change its level.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 LabeledContent("Edge Width") {
                     slider($store.settings.edgeWidth, in: 0.05...0.45, step: 0.01) {
                         Text(percent(store.settings.edgeWidth))
@@ -169,9 +172,9 @@ struct SettingsTabContent: View {
                 Toggle("Flip Vertical Edges", isOn: $store.settings.flipVerticalEdges)
                     .toggleStyle(.switch)
             } header: {
-                Text("Edges")
+                Text("Gesture Area")
             } footer: {
-                Text("Drag along an edge of the trackpad to change its level. Bottom Quarter Only restricts gestures to the lower quarter, and Flip Vertical Edges fixes a trackpad that reports the axis backwards.")
+                Text("Edge Width controls how much of the trackpad counts as an edge. Bottom Quarter Only restricts gestures to the lower quarter, and Flip Vertical Edges fixes a trackpad that reports the axis backwards.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -193,7 +196,7 @@ struct SettingsTabContent: View {
                     .fixedSize()
                 }
             } header: {
-                Text("Sensitivity")
+                Text("Sensitivity & Modifier")
             } footer: {
                 Text("Sensitivity controls how far a slide has to travel to cover the full range. Require Modifier prevents accidental slides. With Second Finger, rest one finger on the trackpad and slide on an edge with another.")
                     .font(.footnote)
@@ -243,25 +246,35 @@ struct SettingsTabContent: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+
+            Section {
+                Toggle("Show HUD", isOn: $store.settings.showHUD)
+                    .toggleStyle(.switch)
+                LabeledContent("Appearance") {
+                    Picker("Appearance", selection: $store.settings.appearance) {
+                        ForEach(AppearanceMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+            } header: {
+                Text("HUD")
+            } footer: {
+                Text("The HUD appears while you slide an edge or use a media gesture.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
     }
 
-    // MARK: - Extras
+    // MARK: - Media
 
-    private var extrasForm: some View {
+    private var mediaForm: some View {
         Form {
-            Section {
-                Toggle("Double-Tap Top Right", isOn: $store.settings.quickMuteEnabled)
-                    .toggleStyle(.switch)
-            } header: {
-                Text("Quick Mute")
-            } footer: {
-                Text("Mutes or unmutes when you double-tap the top-right corner of the trackpad.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-
             Section {
                 Toggle("Show Media Strip", isOn: $store.settings.mediaStripEnabled)
                     .toggleStyle(.switch)
@@ -295,10 +308,12 @@ struct SettingsTabContent: View {
             Section {
                 Toggle("Three-Finger Tap to Play/Pause", isOn: $store.settings.tripleTapPlayPause)
                     .toggleStyle(.switch)
+                Toggle("Double-Tap Top Right to Mute", isOn: $store.settings.quickMuteEnabled)
+                    .toggleStyle(.switch)
             } header: {
-                Text("Three-Finger Tap")
+                Text("Tap Gestures")
             } footer: {
-                Text("Tap once with three fingers anywhere on the trackpad to play or pause.")
+                Text("Tap once with three fingers anywhere on the trackpad to play or pause. Double-tap the top-right corner to mute or unmute.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -306,10 +321,36 @@ struct SettingsTabContent: View {
         .formStyle(.grouped)
     }
 
-    // MARK: - Apps
+    // MARK: - General
 
-    private var appsForm: some View {
+    private var generalForm: some View {
         Form {
+            Section {
+                LabeledContent("Accessibility") {
+                    if permissionState.isTrusted {
+                        HStack(spacing: 6) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            Text("Granted")
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Button("Open System Settings…") {
+                            AccessibilityPermission.requestIfNeeded()
+                            AccessibilityPermission.openSystemSettings()
+                            permissionState.refresh()
+                        }
+                        .hotEdgeGlassButton()
+                    }
+                }
+            } header: {
+                Text("Permissions")
+            } footer: {
+                Text("Accessibility access lets HotEdge send the media keys used by the three-finger tap and the bottom-edge media strip. Volume and brightness work without it.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
             Section {
                 if store.settings.pausedApps.isEmpty {
                     Text("No paused apps. HotEdge stays active in every app.")
@@ -353,112 +394,20 @@ struct SettingsTabContent: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-        }
-        .formStyle(.grouped)
-        .alert("Couldn’t Add App", isPresented: $appPickerState.isFailureShown) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(appPickerState.failureMessage)
-        }
-    }
 
-    // MARK: - Startup
-
-    private var startupForm: some View {
-        Form {
             Section {
                 Toggle("Open at Login", isOn: $store.settings.openAtLogin)
                     .toggleStyle(.switch)
                     .disabled(!LoginItem.isSupported || store.isDeveloperBuild)
-            } header: {
-                Text("Startup")
-            } footer: {
-                if store.isDeveloperBuild {
-                    Text("XHotEdge is a local developer test build; it never opens at login.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } else if LoginItem.isSupported {
-                    Text("Launches HotEdge when you log in.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Available when HotEdge runs from an app bundle.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-        }
-        .formStyle(.grouped)
-    }
-
-    // MARK: - General
-
-    private var generalForm: some View {
-        Form {
-            Section {
-                LabeledContent("Accessibility") {
-                    if permissionState.isTrusted {
-                        HStack(spacing: 6) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                            Text("Granted")
-                                .foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Button("Open System Settings…") {
-                            AccessibilityPermission.requestIfNeeded()
-                            AccessibilityPermission.openSystemSettings()
-                            permissionState.refresh()
-                        }
-                        .hotEdgeGlassButton()
-                    }
-                }
-            } header: {
-                Text("Permissions")
-            } footer: {
-                Text("Accessibility access lets HotEdge send the media keys used by the three-finger tap and the bottom-edge media strip. Volume and brightness work without it.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Toggle("Show HUD", isOn: $store.settings.showHUD)
-                    .toggleStyle(.switch)
-                LabeledContent("Appearance") {
-                    Picker("Appearance", selection: $store.settings.appearance) {
-                        ForEach(AppearanceMode.allCases) { mode in
-                            Text(mode.label).tag(mode)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
-                }
-            } header: {
-                Text("HUD")
-            } footer: {
-                Text("The HUD appears while you slide an edge.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
                 Toggle("Show Menu Bar Icon", isOn: $store.settings.showMenuBarIcon)
                     .toggleStyle(.switch)
                     .disabled(store.isDeveloperBuild)
             } header: {
-                Text("Menu Bar")
+                Text("Startup & Menu Bar")
             } footer: {
-                if store.isDeveloperBuild {
-                    Text("XHotEdge is a local developer test build; the menu bar icon always stays visible.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("With the icon hidden, HotEdge keeps working. Open HotEdge again from Finder, Spotlight, or Launchpad to get back to these settings.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                Text(startupAndMenuBarFootnote)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -487,8 +436,24 @@ struct SettingsTabContent: View {
                 store.resetToDefaults()
             }
         } message: {
-            Text("All edge, feel, extra, and appearance settings will return to their defaults.")
+            Text("All settings will return to their defaults.")
         }
+        .alert("Couldn’t Add App", isPresented: $appPickerState.isFailureShown) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(appPickerState.failureMessage)
+        }
+    }
+
+    private var startupAndMenuBarFootnote: String {
+        if store.isDeveloperBuild {
+            return "XHotEdge is a local developer test build; it never opens at login and always keeps its menu bar icon visible."
+        }
+        let menuBar = "With the menu bar icon hidden, HotEdge keeps working; open HotEdge again from Finder, Spotlight, or Launchpad to get back to these settings."
+        if LoginItem.isSupported {
+            return "Open at Login launches HotEdge when you log in. " + menuBar
+        }
+        return "Open at Login is available when HotEdge runs from an app bundle. " + menuBar
     }
 
     // MARK: - Controls
@@ -591,7 +556,7 @@ final class RestoreAlertState: ObservableObject {
     @Published var isShown = false
 }
 
-/// Whether the Apps tab's "couldn't add app" alert is showing.
+/// Whether the Paused Apps section's "couldn't add app" alert is showing.
 final class AppPickerState: ObservableObject {
     @Published var isFailureShown = false
     @Published var failureMessage = ""

@@ -119,7 +119,7 @@ final class SettingsWindowTests: XCTestCase {
             controller.selectTab(tab)
             XCTAssertEqual(controller.selectedTab, tab)
         }
-        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Edges", "Feel", "Media", "Apps", "Startup", "General"])
+        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Edges", "Media", "Feel", "General"])
     }
 
     func testLongPausedAppsListDoesNotGrowWindowPastCap() {
@@ -276,7 +276,7 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
-    /// Renders the Apps tab with entries, which the empty fixture cannot show.
+    /// Renders the General tab with paused apps, which the empty fixture cannot show.
     func testWritesPausedAppsSnapshot() throws {
         guard let directory = ProcessInfo.processInfo.environment["HOTEDGE_SNAPSHOT_DIR"] else {
             throw XCTSkip("HOTEDGE_SNAPSHOT_DIR is not set")
@@ -298,13 +298,13 @@ final class SettingsWindowTests: XCTestCase {
         window.orderBack(nil)
         defer { window.orderOut(nil) }
 
-        controller.selectTab(.apps)
+        controller.selectTab(.general)
         for (appearance, suffix) in [
             (NSAppearance.Name.aqua, "light"),
             (NSAppearance.Name.darkAqua, "dark")
         ] {
             window.appearance = NSAppearance(named: appearance)
-            try writeSnapshot(of: window, to: base, named: "settings-apps-paused-\(suffix).png")
+            try writeSnapshot(of: window, to: base, named: "settings-general-paused-\(suffix).png")
         }
     }
 
