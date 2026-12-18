@@ -7,8 +7,8 @@ volume and brightness, slide along the top to move through a video, swipe along 
 to skip songs, and tap with three fingers to play or pause.
 
 HotEdge is a free menu bar app for MacBooks (macOS 13 or newer, built-in Force Touch
-trackpad). It is a customized version of [SlideSense](https://github.com/shashvat1965/slidesense)
-by shashvat1965.
+trackpad). It is a customized version of [SwipePad](https://github.com/m-alixn/SwipePad),
+which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965.
 
 ```
             ┌──────── top: seek in the video / song ────────┐
@@ -90,9 +90,12 @@ HotEdge would not exist without it. If you like HotEdge, please give SlideSense 
 
 ## Credits and license
 
-HotEdge is based on [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965,
-which did the hard work of reading the trackpad, the HUD and the volume and brightness control.
-HotEdge adds Second Finger mode, top-edge seeking, the three-finger tap, the new HUD and icon,
-and fixes for media keys and accidental triggers.
+HotEdge is the third fork of [SlideSense](https://github.com/shashvat1965/slidesense) by
+shashvat1965, which did the hard work of reading the trackpad, the HUD and the volume and
+brightness control. [m-alixn](https://github.com/m-alixn) forked it into SwipePad, adding Second
+Finger mode, top-edge seeking, the three-finger tap, the segmented HUD and new icons, direction
+locks, media-key fixes and reconnect after wake. HotEdge, forked from SwipePad by
+[aakku106](https://github.com/aakku106), adds the new name and logo, local-only distribution,
+Homebrew cask releases, pause in chosen apps, menu-bar pause and the HUD and seek fixes.
 
 MIT License. See [LICENSE](LICENSE).
