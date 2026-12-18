@@ -12,6 +12,7 @@ final class SettingsTests: XCTestCase {
         settings.hapticsEnabled = false
         settings.hapticStrength = .strong
         settings.mediaStripReverse = true
+        settings.showMenuBarIcon = false
         settings.appearance = .dark
 
         let data = try JSONEncoder().encode(settings)
@@ -30,6 +31,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(decoded.leftEdge, defaults.leftEdge)
         XCTAssertEqual(decoded.rightEdge, defaults.rightEdge)
         XCTAssertEqual(decoded.hapticsEnabled, defaults.hapticsEnabled)
+        XCTAssertTrue(decoded.showMenuBarIcon, "settings saved before the option keep the icon")
         XCTAssertTrue(decoded.pausedApps.isEmpty)
         XCTAssertFalse(decoded.pausedUntilResumed)
         XCTAssertNil(decoded.pausedUntil)

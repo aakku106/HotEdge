@@ -32,6 +32,10 @@ _No changes yet._
 *HotEdge fork — changes by [aakku106](https://github.com/aakku106).*
 
 ### Added
+- **Hide the menu bar icon.** Settings → General → Menu Bar has a **Show Menu
+  Bar Icon** switch. When off, HotEdge keeps running without taking up menu bar
+  space; opening HotEdge again from Finder, Spotlight or Launchpad shows
+  Settings to turn it back on.
 - **Menu-bar pause.** The menu bar menu now has **Resume**, **Pause for 1 Hour**
   and **Pause Until Resumed**. A timed pause ends automatically and its
   remaining time survives relaunching; the active option is checkmarked.

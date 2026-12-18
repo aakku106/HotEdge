@@ -411,6 +411,17 @@ struct SettingsTabContent: View {
             }
 
             Section {
+                Toggle("Show Menu Bar Icon", isOn: $store.settings.showMenuBarIcon)
+                    .toggleStyle(.switch)
+            } header: {
+                Text("Menu Bar")
+            } footer: {
+                Text("With the icon hidden, HotEdge keeps working. Open HotEdge again from Finder, Spotlight, or Launchpad to get back to these settings.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Button("Restore Defaults…") {
                     restoreAlert.isShown = true
                 }

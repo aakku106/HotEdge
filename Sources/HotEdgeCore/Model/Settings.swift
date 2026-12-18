@@ -159,6 +159,9 @@ public struct Settings: Codable, Equatable, Sendable {
 
     // Appearance
     public var showHUD: Bool = true
+    /// When off, the app keeps running without a menu bar item; opening the
+    /// app again shows Settings.
+    public var showMenuBarIcon: Bool = true
     public var appearance: AppearanceMode = .system
     public var openAtLogin: Bool = false
 
@@ -203,6 +206,7 @@ public struct Settings: Codable, Equatable, Sendable {
         topScrubEnabled = try c.decodeIfPresent(Bool.self, forKey: .topScrubEnabled) ?? d.topScrubEnabled
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
+        showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon
         appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
         openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? d.openAtLogin
         if let entries = try? c.decodeIfPresent([LossyDecodable<PausedApp>].self, forKey: .pausedApps) {

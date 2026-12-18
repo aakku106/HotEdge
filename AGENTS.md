@@ -38,7 +38,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 73 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
+`swift test` passes: 74 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -59,9 +59,12 @@ no third-party dependencies.
   private — do not add network calls, analytics or telemetry (the GitHub updater
   was removed).
 - `Sources/HotEdgeCore/UI/`: HUD (`HUDMetrics`: 300×64, 16 segments, exact layout
-  assertions), status item (`StatusItemDataSource` protocol), SwiftUI settings window
-  (base content 540×515; `measuredHeight()` may grow if a tab needs more, capped at 720
-  so long paused-app lists scroll instead of stretching the window).
+  assertions), status item (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
+  hides the item with `NSStatusItem.isVisible` while the app keeps running, and
+  `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
+  SwiftUI settings window (base content 540×515; `measuredHeight()` may grow if a tab
+  needs more, capped at 720 so long paused-app lists scroll instead of stretching the
+  window).
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
   `NSWorkspace.didActivateApplicationNotification` and sets `EngineConfiguration.paused`
