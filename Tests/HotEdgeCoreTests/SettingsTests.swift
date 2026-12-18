@@ -20,6 +20,20 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(decoded, settings)
     }
 
+    func testDefaultSettingsMatchTunedPreset() {
+        let settings = Settings()
+
+        XCTAssertEqual(settings.edgeWidth, 0.05)
+        XCTAssertEqual(settings.sensitivity, 1.1)
+        XCTAssertEqual(settings.requireModifier, .secondFinger)
+        XCTAssertEqual(settings.hapticStrength, .light)
+        XCTAssertTrue(settings.tapToPlayEnabled)
+        XCTAssertTrue(settings.openAtLogin)
+        XCTAssertTrue(settings.enabled)
+        XCTAssertTrue(settings.showMenuBarIcon)
+        XCTAssertFalse(settings.hasCompletedSetup)
+    }
+
     /// Old settings files must keep working: unknown future keys are ignored and
     /// missing keys fall back to defaults instead of failing to decode.
     func testForgivingDecoding() throws {

@@ -65,6 +65,9 @@ _No changes yet._
   Existing SwipePad or SlideSense settings are migrated once on first launch
   (SwipePad wins if both exist); macOS will ask for Accessibility again because
   the bundle id changed.
+- Fresh settings (and **Restore Defaults**) now use a narrower 5% edge width,
+  1.1× sensitivity, Second Finger as the required modifier, light haptics,
+  Tap to Play/Pause on, and Open at Login on.
 - The HotEdge app is fully local and private: the GitHub update checker, its
   Startup settings, the `--update-check`/`--update-install` flags and their tests
   were removed. New versions are installed manually or via a package manager.

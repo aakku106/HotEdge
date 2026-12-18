@@ -127,13 +127,13 @@ public struct Settings: Codable, Equatable, Sendable {
     public var leftEdge: EdgeAction = .brightness
     public var rightEdge: EdgeAction = .volume
     /// How far in from the edge, as a fraction of the trackpad width/height.
-    public var edgeWidth: Double = 0.18
+    public var edgeWidth: Double = 0.05
     /// Only react in the lower quarter of the left/right edges.
     public var bottomQuarterOnly: Bool = false
     /// Multiplies how far a slide has to travel to cover the full range.
-    public var sensitivity: Double = 1.0
+    public var sensitivity: Double = 1.1
     /// Require a modifier key to be held before an edge starts responding.
-    public var requireModifier: ModifierRequirement = .none
+    public var requireModifier: ModifierRequirement = .secondFinger
     /// Some trackpads report the vertical axis the other way round.
     public var flipVerticalEdges: Bool = false
 
@@ -142,13 +142,13 @@ public struct Settings: Codable, Equatable, Sendable {
     public var preciseSliding: Bool = false
     public var fineControlWithModifiers: Bool = true
     public var hapticsEnabled: Bool = true
-    public var hapticStrength: HapticStrength = .medium
+    public var hapticStrength: HapticStrength = .light
 
     // Extras
     public var quickMuteEnabled: Bool = true
     public var mediaStripEnabled: Bool = true
     public var mediaStripReverse: Bool = false
-    public var tapToPlayEnabled: Bool = false
+    public var tapToPlayEnabled: Bool = true
     /// In Second Finger mode, also let one finger swipe the very bottom edge.
     public var mediaStripOneFinger: Bool = false
     /// Slide sideways along the top edge to move through the current media.
@@ -163,7 +163,7 @@ public struct Settings: Codable, Equatable, Sendable {
     /// app again shows Settings.
     public var showMenuBarIcon: Bool = true
     public var appearance: AppearanceMode = .system
-    public var openAtLogin: Bool = false
+    public var openAtLogin: Bool = true
 
     // Apps
     /// Apps where gestures are paused while they are in front.

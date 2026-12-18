@@ -211,6 +211,9 @@ final class AppCoordinatorTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         let store = SettingsStore(defaults: defaults)
+        // These tests drive single-finger frames; keep the gesture recognizer
+        // neutral so they exercise pause/scrub/cancellation, not the preset.
+        store.settings.requireModifier = .none
         configure(store)
 
         let audio = StubAudio(level: 0.5)

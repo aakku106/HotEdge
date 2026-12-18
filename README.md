@@ -29,7 +29,7 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
 | **Top edge → seek** | Slide sideways to move backward or forward in the song or video that is playing. The screen shows the time, like `1:50 / 6:04`. |
 | **Bottom edge → next / previous** | One sideways swipe skips one song. |
 | **Three-finger tap → play / pause** | One tap with three fingers, anywhere on the trackpad. |
-| **Second Finger mode** | Rest one finger on the trackpad and slide with another. Nothing happens by accident while you use the trackpad normally. |
+| **Second Finger mode** | On by default: rest one finger on the trackpad and slide with another. Nothing happens by accident while you use the trackpad normally. |
 | **Pause in chosen apps** | Turn every gesture off automatically while a game or drawing app is in front. |
 | **Menu-bar pause** | Pause all gestures for 1 hour or until you choose Resume. |
 | **Hide the menu bar icon** | Keep gestures working without using menu bar space; open HotEdge again to show Settings. |
@@ -59,7 +59,7 @@ Update later with `brew upgrade --cask hotedge`.
 4. HotEdge appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
 5. For play/pause and next/previous, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, brightness and seeking work without it.
 
-**Tip:** to avoid accidental changes, open **Settings** from the menu bar icon and set **Require Modifier** to **Second Finger**, or add games and drawing apps to **Settings → Apps → Paused Apps**.
+**Tip:** Second Finger mode is on by default to avoid accidental changes. You can change **Require Modifier** in Settings, or add games and drawing apps to **Settings → Apps → Paused Apps**.
 
 Prebuilt releases are for Apple silicon Macs. On an Intel Mac, build from source below.
 
