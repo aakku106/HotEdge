@@ -567,7 +567,7 @@ private struct TrackpadRegionInspector: View {
     }
 
     private var sensitivityRow: some View {
-        settingRow("Sensitivity") {
+        settingRow(region.supportsSensitivity ? "Global Sensitivity" : "Sensitivity") {
             if let binding = sensitivityBinding {
                 HStack(spacing: 8) {
                     Slider(value: snapped(binding), in: 0.5...2.5)
@@ -647,25 +647,11 @@ private struct TrackpadRegionInspector: View {
     }
 
     private var sensitivityBinding: Binding<Double>? {
-        switch region {
-        case .leftEdge, .rightEdge:
-            return Binding(
-                get: { store.settings.sensitivity },
-                set: { store.settings.sensitivity = $0 }
-            )
-        case .topEdge:
-            return Binding(
-                get: { store.settings.topScrubSensitivity },
-                set: { store.settings.topScrubSensitivity = $0 }
-            )
-        case .bottomEdge:
-            return Binding(
-                get: { store.settings.mediaStripSensitivity },
-                set: { store.settings.mediaStripSensitivity = $0 }
-            )
-        default:
-            return nil
-        }
+        guard region.supportsSensitivity else { return nil }
+        return Binding(
+            get: { store.settings.sensitivity },
+            set: { store.settings.sensitivity = $0 }
+        )
     }
 
     private func snapped(_ binding: Binding<Double>) -> Binding<Double> {
@@ -683,12 +669,8 @@ private struct TrackpadRegionInspector: View {
 
     private var footnote: String {
         switch region {
-        case .leftEdge, .rightEdge:
-            return "Sensitivity is shared by both side edges. More gesture types and custom actions are coming later."
-        case .topEdge:
-            return "Higher sensitivity seeks further for the same sideways slide. More actions are coming later."
-        case .bottomEdge:
-            return "Higher sensitivity skips tracks with a shorter swipe. More actions are coming later."
+        case .leftEdge, .rightEdge, .topEdge, .bottomEdge:
+            return "One global sensitivity applies to every edge slide, seek and media swipe. More gesture types and custom actions are coming later."
         case .topRightCorner, .centerTap:
             return "Tap gestures do not use sensitivity. More actions are coming later."
         }

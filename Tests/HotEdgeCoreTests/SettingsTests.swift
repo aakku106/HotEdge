@@ -10,8 +10,6 @@ final class SettingsTests: XCTestCase {
         settings.rightEdgeEnabled = false
         settings.edgeWidth = 0.24
         settings.sensitivity = 1.75
-        settings.topScrubSensitivity = 1.4
-        settings.mediaStripSensitivity = 1.3
         settings.requireModifier = .option
         settings.hapticsEnabled = false
         settings.hapticStrength = .strong
@@ -31,8 +29,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(settings.sensitivity, 1.1)
         XCTAssertTrue(settings.leftEdgeEnabled)
         XCTAssertTrue(settings.rightEdgeEnabled)
-        XCTAssertEqual(settings.topScrubSensitivity, 1.0)
-        XCTAssertEqual(settings.mediaStripSensitivity, 1.0)
         XCTAssertEqual(settings.requireModifier, .secondFinger)
         XCTAssertEqual(settings.hapticStrength, .light)
         XCTAssertTrue(settings.tapToPlayEnabled)
@@ -54,8 +50,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(decoded.rightEdge, defaults.rightEdge)
         XCTAssertEqual(decoded.leftEdgeEnabled, defaults.leftEdgeEnabled)
         XCTAssertEqual(decoded.rightEdgeEnabled, defaults.rightEdgeEnabled)
-        XCTAssertEqual(decoded.topScrubSensitivity, defaults.topScrubSensitivity)
-        XCTAssertEqual(decoded.mediaStripSensitivity, defaults.mediaStripSensitivity)
+        XCTAssertEqual(decoded.sensitivity, defaults.sensitivity)
         XCTAssertEqual(decoded.hapticsEnabled, defaults.hapticsEnabled)
         XCTAssertTrue(decoded.showMenuBarIcon, "settings saved before the option keep the icon")
         XCTAssertTrue(decoded.pausedApps.isEmpty)
@@ -238,8 +233,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(store.settings.tripleTapPlayPause)
         XCTAssertTrue(store.settings.leftEdgeEnabled)
         XCTAssertTrue(store.settings.rightEdgeEnabled)
-        XCTAssertEqual(store.settings.topScrubSensitivity, 1.0)
-        XCTAssertEqual(store.settings.mediaStripSensitivity, 1.0)
         XCTAssertTrue(store.settings.showMenuBarIcon)
         XCTAssertTrue(store.settings.pausedApps.isEmpty)
         XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
@@ -464,6 +457,17 @@ final class SettingsTests: XCTestCase {
         )
         XCTAssertEqual(HotEdgeBuild.developerBundleIdentifier, "io.github.aakku106.xhotedge")
         XCTAssertFalse(HotEdgeBuild.isDeveloper(identifier: HotEdgeBuild.productionBundleIdentifier))
+    }
+
+    func testPerRegionSensitivityKeysAreIgnoredInFavorOfGlobalSensitivity() throws {
+        let json = #"{"sensitivity": 1.6, "topScrubSensitivity": 2.4, "mediaStripSensitivity": 0.5}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.sensitivity, 1.6)
+
+        let encoded = try JSONEncoder().encode(decoded)
+        let text = String(decoding: encoded, as: UTF8.self)
+        XCTAssertFalse(text.contains("topScrubSensitivity"))
+        XCTAssertFalse(text.contains("mediaStripSensitivity"))
     }
 
     func testSettingsChangePostsNotification() throws {

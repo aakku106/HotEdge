@@ -133,7 +133,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var edgeWidth: Double = 0.05
     /// Only react in the lower quarter of the left/right edges.
     public var bottomQuarterOnly: Bool = false
-    /// Multiplies how far a slide has to travel to cover the full range.
+    /// Global sensitivity multiplier shared by all edge slides, top seeking
+    /// and bottom media-strip swipes.
     public var sensitivity: Double = 1.1
     /// Require a modifier key to be held before an edge starts responding.
     public var requireModifier: ModifierRequirement = .secondFinger
@@ -154,12 +155,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var tapToPlayEnabled: Bool = true
     /// In Second Finger mode, also let one finger swipe the very bottom edge.
     public var mediaStripOneFinger: Bool = false
-    /// Multiplies how far a bottom-edge swipe has to travel to skip a track.
-    public var mediaStripSensitivity: Double = 1.0
     /// Slide sideways along the top edge to move through the current media.
     public var topScrubEnabled: Bool = true
-    /// Multiplies how far a top-edge slide has to travel to seek.
-    public var topScrubSensitivity: Double = 1.0
     /// Tap once with three fingers anywhere to play or pause.
     /// (The name is kept so saved settings still load.)
     public var tripleTapPlayPause: Bool = true
@@ -212,9 +209,7 @@ public struct Settings: Codable, Equatable, Sendable {
         mediaStripReverse = try c.decodeIfPresent(Bool.self, forKey: .mediaStripReverse) ?? d.mediaStripReverse
         tapToPlayEnabled = try c.decodeIfPresent(Bool.self, forKey: .tapToPlayEnabled) ?? d.tapToPlayEnabled
         mediaStripOneFinger = try c.decodeIfPresent(Bool.self, forKey: .mediaStripOneFinger) ?? d.mediaStripOneFinger
-        mediaStripSensitivity = try c.decodeIfPresent(Double.self, forKey: .mediaStripSensitivity) ?? d.mediaStripSensitivity
         topScrubEnabled = try c.decodeIfPresent(Bool.self, forKey: .topScrubEnabled) ?? d.topScrubEnabled
-        topScrubSensitivity = try c.decodeIfPresent(Double.self, forKey: .topScrubSensitivity) ?? d.topScrubSensitivity
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon

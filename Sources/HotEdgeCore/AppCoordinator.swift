@@ -282,11 +282,9 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         new.currentVolume = audio.level
         new.mediaStripEnabled = settings.mediaStripEnabled
         new.mediaStripReverse = settings.mediaStripReverse
-        new.mediaStripSensitivity = settings.mediaStripSensitivity
         new.quickMuteEnabled = settings.quickMuteEnabled
         new.tapToPlayEnabled = settings.tapToPlayEnabled
         new.topScrubEnabled = settings.topScrubEnabled
-        new.topScrubSensitivity = settings.topScrubSensitivity
         new.mediaStripOneFinger = settings.mediaStripOneFinger
         new.tripleTapEnabled = settings.tripleTapPlayPause
         new.requireModifier = settings.requireModifier

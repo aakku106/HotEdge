@@ -14,14 +14,12 @@ public struct EngineConfiguration: Equatable, Sendable {
     public var currentVolume: Double = 0.5
     public var mediaStripEnabled: Bool = true
     public var mediaStripReverse: Bool = false
-    public var mediaStripSensitivity: Double = 1.0
     public var quickMuteEnabled: Bool = true
     public var tapToPlayEnabled: Bool = false
     public var requireModifier: ModifierRequirement = .none
     public var fineControlWithModifiers: Bool = true
     public var preciseSliding: Bool = false
     public var topScrubEnabled: Bool = true
-    public var topScrubSensitivity: Double = 1.0
     public var tripleTapEnabled: Bool = true
     public var mediaStripOneFinger: Bool = false
     /// True while the frontmost app is in the user's pause list.
@@ -421,8 +419,9 @@ public final class SlideEngine {
                 return
             }
             if abs(dx) > 0.02 { gesture.moved = true }
-            // About 6% of the trackpad width is enough for a skip.
-            let threshold = 0.06 / max(config.mediaStripSensitivity, 0.1)
+            // About 6% of the trackpad width is enough for a skip at 1×
+            // sensitivity; the global sensitivity scales that distance.
+            let threshold = 0.06 / max(config.sensitivity, 0.1)
             guard abs(dx) > threshold, !gesture.consumed else { return }
             gesture.consumed = true
             log?(String(format: "bottom strip swipe dx=%.3f", dx))
@@ -442,7 +441,7 @@ public final class SlideEngine {
                 gesture.moved = true
                 delegate?.slideEngineDidBeginScrub(self)
             }
-            let offset = dx / Self.scrubSpan * config.topScrubSensitivity
+            let offset = dx / Self.scrubSpan * config.sensitivity
             delegate?.slideEngine(self, didUpdateScrub: offset)
 
         case .corner, .ignored:
@@ -483,7 +482,7 @@ public final class SlideEngine {
 
         case .scrub:
             if gesture.moved {
-                let offset = (gesture.lastX - gesture.startX) / Self.scrubSpan * config.topScrubSensitivity
+                let offset = (gesture.lastX - gesture.startX) / Self.scrubSpan * config.sensitivity
                 delegate?.slideEngine(self, didEndScrub: offset)
             }
 

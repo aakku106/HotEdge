@@ -419,11 +419,13 @@ final class AppCoordinatorTests: XCTestCase {
         drainMainQueue()
 
         XCTAssertEqual(harness.hud.scrubs.count, 1)
-        XCTAssertEqual(harness.hud.scrubs.last?.position ?? -1, 84, accuracy: 0.001)
+        // 0.1 of the width over the 0.75 scrub span, scaled by the default
+        // 1.1× global sensitivity, maps to 26.4 s inside the 180 s window.
+        XCTAssertEqual(harness.hud.scrubs.last?.position ?? -1, 86.4, accuracy: 0.001)
         XCTAssertEqual(harness.hud.scrubs.last?.duration ?? -1, 240, accuracy: 0.001)
         XCTAssertEqual(harness.hud.scrubs.last?.forward, true)
         XCTAssertEqual(nowPlaying.seeks.count, 1)
-        XCTAssertEqual(nowPlaying.seeks.last ?? -1, 84, accuracy: 0.001)
+        XCTAssertEqual(nowPlaying.seeks.last ?? -1, 86.4, accuracy: 0.001)
     }
 
     func testCompletedScrubShowsNothingPlayingWhenLookupReturnsNil() {
@@ -605,6 +607,74 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertTrue(harness.hud.levels.isEmpty)
         XCTAssertEqual(harness.freezer.beginCount, 1)
         XCTAssertEqual(harness.freezer.endCount, 1)
+    }
+
+    // MARK: - Region configuration
+
+    func testChangingEdgeActionsRewiresLiveGestures() {
+        let harness = makeHarness()
+        let coordinator = harness.coordinator
+        let store = harness.store
+
+        // Both edges set to Volume: the left edge must no longer touch brightness.
+        store.settings.leftEdge = .volume
+        store.settings.rightEdge = .volume
+        coordinator.settingsDidChange()
+
+        coordinator.handle(frame(at: 0.0, x: 0.05, y: 0.8))
+        coordinator.handle(frame(at: 0.02, x: 0.05, y: 0.6))
+        drainMainQueue()
+
+        XCTAssertFalse(harness.audio.setLevels.isEmpty)
+        XCTAssertTrue(harness.brightness.setLevels.isEmpty)
+        XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+        coordinator.handle(lift(at: 0.3))
+        drainMainQueue()
+
+        // Both edges set to Brightness: neither edge may change volume.
+        store.settings.leftEdge = .brightness
+        store.settings.rightEdge = .brightness
+        coordinator.settingsDidChange()
+        let audioCalls = harness.audio.setLevels.count
+
+        coordinator.handle(frame(at: 1.0, x: 0.05, y: 0.8))
+        coordinator.handle(frame(at: 1.02, x: 0.05, y: 0.6))
+        drainMainQueue()
+        XCTAssertFalse(harness.brightness.setLevels.isEmpty)
+        XCTAssertEqual(harness.audio.setLevels.count, audioCalls)
+        coordinator.handle(lift(at: 1.3))
+        drainMainQueue()
+
+        let brightnessCalls = harness.brightness.setLevels.count
+        coordinator.handle(frame(at: 2.0, x: 0.95, y: 0.2))
+        coordinator.handle(frame(at: 2.02, x: 0.95, y: 0.6))
+        drainMainQueue()
+        XCTAssertGreaterThan(harness.brightness.setLevels.count, brightnessCalls)
+        XCTAssertEqual(harness.audio.setLevels.count, audioCalls)
+        XCTAssertEqual(harness.hud.levels.last?.edge, .brightness)
+    }
+
+    func testDisablingEdgeRegionRewiresLiveGestures() {
+        let harness = makeHarness()
+        let coordinator = harness.coordinator
+        let store = harness.store
+
+        store.settings.leftEdgeEnabled = false
+        coordinator.settingsDidChange()
+
+        coordinator.handle(frame(at: 0.0, x: 0.05, y: 0.8))
+        coordinator.handle(frame(at: 0.02, x: 0.05, y: 0.6))
+        drainMainQueue()
+        XCTAssertTrue(harness.brightness.setLevels.isEmpty)
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+        coordinator.handle(lift(at: 0.1))
+        drainMainQueue()
+
+        coordinator.handle(frame(at: 1.0, x: 0.95, y: 0.2))
+        coordinator.handle(frame(at: 1.02, x: 0.95, y: 0.6))
+        drainMainQueue()
+        XCTAssertFalse(harness.audio.setLevels.isEmpty)
+        XCTAssertTrue(harness.brightness.setLevels.isEmpty)
     }
 
     // MARK: - Threading

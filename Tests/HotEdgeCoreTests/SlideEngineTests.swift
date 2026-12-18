@@ -438,8 +438,8 @@ final class SlideEngineTests: XCTestCase {
 
     // MARK: - Region sensitivity
 
-    func testTopScrubSensitivityScalesUpdateAndEnd() {
-        let (engine, recorder) = makeEngine { $0.topScrubSensitivity = 2.0 }
+    func testTopScrubUsesGlobalSensitivityForUpdateAndEnd() {
+        let (engine, recorder) = makeEngine { $0.sensitivity = 2.0 }
 
         engine.process(frame(at: 0.0, x: 0.4, y: 0.95))
         engine.process(frame(at: 0.02, x: 0.55, y: 0.95))
@@ -450,8 +450,8 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertEqual(recorder.scrubEnds.last ?? 0, expected, accuracy: 0.0001)
     }
 
-    func testMediaStripSensitivityShortensSkipThreshold() {
-        let (fastEngine, fastRecorder) = makeEngine { $0.mediaStripSensitivity = 2.0 }
+    func testMediaStripUsesGlobalSensitivityToShortenSkipThreshold() {
+        let (fastEngine, fastRecorder) = makeEngine { $0.sensitivity = 2.0 }
         fastEngine.process(frame(at: 0.0, x: 0.5, y: 0.05))
         fastEngine.process(frame(at: 0.02, x: 0.46, y: 0.05))
         XCTAssertEqual(fastRecorder.commands, [.next])
@@ -462,8 +462,8 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertTrue(defaultRecorder.commands.isEmpty)
     }
 
-    func testLowerMediaStripSensitivityRequiresLongerSwipe() {
-        let (engine, recorder) = makeEngine { $0.mediaStripSensitivity = 0.5 }
+    func testLowerGlobalSensitivityRequiresLongerMediaSwipe() {
+        let (engine, recorder) = makeEngine { $0.sensitivity = 0.5 }
 
         engine.process(frame(at: 0.0, x: 0.7, y: 0.05))
         engine.process(frame(at: 0.02, x: 0.6, y: 0.05))
@@ -471,5 +471,25 @@ final class SlideEngineTests: XCTestCase {
 
         engine.process(frame(at: 0.04, x: 0.55, y: 0.05))
         XCTAssertEqual(recorder.commands, [.next])
+    }
+
+    func testGlobalSensitivityScalesSideEdgeSlides() {
+        let (slowEngine, slowRecorder) = makeEngine {
+            $0.currentVolume = 0.5
+            $0.sensitivity = 0.5
+        }
+        slowEngine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        slowEngine.process(frame(at: 0.02, x: 0.95, y: 0.6))
+        let slowLevel = slowRecorder.updates.last?.1 ?? 0
+
+        let (fastEngine, fastRecorder) = makeEngine {
+            $0.currentVolume = 0.5
+            $0.sensitivity = 2.0
+        }
+        fastEngine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        fastEngine.process(frame(at: 0.02, x: 0.95, y: 0.6))
+        let fastLevel = fastRecorder.updates.last?.1 ?? 0
+
+        XCTAssertGreaterThan(fastLevel, slowLevel)
     }
 }
