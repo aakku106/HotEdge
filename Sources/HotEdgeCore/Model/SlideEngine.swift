@@ -20,6 +20,8 @@ public struct EngineConfiguration: Equatable, Sendable {
     public var topScrubEnabled: Bool = true
     public var tripleTapEnabled: Bool = true
     public var mediaStripOneFinger: Bool = false
+    /// True while the frontmost app is in the user's pause list.
+    public var paused: Bool = false
 
     public init() {}
 }
@@ -125,6 +127,13 @@ public final class SlideEngine {
     public func process(_ frame: TouchFrame) {
         let config = configuration()
 
+        // While paused (the frontmost app is in the pause list), drop every
+        // touch and abandon any gesture already in progress.
+        guard !config.paused else {
+            reset()
+            return
+        }
+
         // The three-finger tap works in every mode, so it is checked first.
         trackTaps(frame, config: config)
 
@@ -168,12 +177,17 @@ public final class SlideEngine {
         begin(point: CGPoint(x: point.x, y: point.y), now: frame.timestamp, config: config)
     }
 
-    /// Drops any in-flight gesture (e.g. the app was disabled).
+    /// Drops any in-flight gesture (e.g. the app was disabled or paused).
     public func reset() {
         if let current = gesture { cancel(current) }
         gesture = nil
         slidingID = nil
         holdStart = nil
+        tapStart = nil
+        tapMaxFingers = 0
+        tapStartPoints.removeAll()
+        tapSpoiled = false
+        tapMaxMove = 0
     }
 
     // MARK: - Second finger mode

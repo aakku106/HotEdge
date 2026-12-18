@@ -35,9 +35,13 @@ public final class SettingsWindowController {
         ///
         /// These are content heights only: the tab strip lives in the window's
         /// titlebar (52 pt), not in the content view. Measured at 540 pt wide
-        /// with the footnotes wrapped: edges 515, feel 387, media 332,
-        /// startup 344, general 426 — so 515 is the max.
+        /// with the footnotes wrapped: edges 515 is the tallest tab, so 515 is
+        /// the shared base.
         static let height: CGFloat = 515
+
+        /// Dynamic lists (the paused-apps tab) scroll inside the form instead
+        /// of stretching the fixed window past the screen.
+        static let maximumHeight: CGFloat = 720
 
         static let autosaveName = "HotEdgeSettingsWindow"
     }
@@ -164,12 +168,13 @@ public final class SettingsWindowController {
     }
 
     /// The window height: the tallest tab, but never below the documented
-    /// size, so the window only ever grows if a tab outgrows its budget.
+    /// size, so the window only ever grows if a tab outgrows its budget, and
+    /// never beyond `maximumHeight` so long app lists stay scrollable.
     private func measuredHeight() -> CGFloat {
         let tallest = Self.measuredHeights(store: store, permissionState: permissionState)
             .map(\.height)
             .max() ?? Layout.height
-        return max(Layout.height, tallest.rounded(.up))
+        return max(Layout.height, min(tallest.rounded(.up), Layout.maximumHeight))
     }
 
     // MARK: - Testing hooks

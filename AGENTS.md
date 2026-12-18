@@ -38,7 +38,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 60 tests, 3 skipped. The 3 skipped are opt-in snapshot tests gated on
+`swift test` passes: 69 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -46,8 +46,9 @@ no third-party dependencies.
 - `Sources/HotEdge/main.swift`: entrypoint only (CLI flags, then `AppDelegate`/`AppCoordinator`).
 - `Sources/HotEdgeCore/Model/`: pure, testable logic — `SlideEngine` (consumes
   `TouchFrame`s and emits delegate events; no AppKit/I/O), `EdgeGeometry`, `Settings`
-  (JSON in UserDefaults; forgiving decoding: missing keys default, unknown keys ignored).
-  Add gesture tests to `SlideEngineTests` instead of testing by hand.
+  (JSON in UserDefaults; forgiving decoding: missing keys default, unknown keys ignored,
+  malformed paused-app entries skipped). Add gesture tests to `SlideEngineTests`
+  instead of testing by hand.
 - `Sources/HotEdgeCore/Multitouch/`: `dlopen`s private `MultitouchSupport.framework`;
   hardcoded 96-byte `MTTouch` layout; normalized 0…1 coords with y toward the screen;
   `flipVertical` handles inverted pads.
@@ -59,11 +60,15 @@ no third-party dependencies.
   was removed).
 - `Sources/HotEdgeCore/UI/`: HUD (`HUDMetrics`: 300×64, 16 segments, exact layout
   assertions), status item (`StatusItemDataSource` protocol), SwiftUI settings window
-  (base content 540×515; `measuredHeight()` may grow if a tab needs more).
+  (base content 540×515; `measuredHeight()` may grow if a tab needs more, capped at 720
+  so long paused-app lists scroll instead of stretching the window).
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
-  arrive on the framework's touch thread; UI/audio work is hopped to main. Hardware/system
-  access sits behind protocols or injection points (`LevelController`, `StatusItemDataSource`,
-  `PermissionState`) so tests never touch real hardware or trigger permission prompts.
+  arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
+  `NSWorkspace.didActivateApplicationNotification` and sets `EngineConfiguration.paused`
+  while the frontmost app is in `Settings.pausedApps`, dropping gestures and releasing the
+  frozen cursor. Hardware/system access sits behind protocols or injection points
+  (`LevelController`, `StatusItemDataSource`, `PermissionState`) so tests never touch real
+  hardware or trigger permission prompts.
 
 ## Conventions and constraints
 

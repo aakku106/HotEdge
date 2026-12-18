@@ -240,6 +240,52 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertTrue(recorder.begins.isEmpty)
     }
 
+    // MARK: - Paused apps
+
+    func testPausedConfigurationIgnoresGestures() {
+        let (engine, recorder) = makeEngine { $0.paused = true }
+
+        engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.6))
+        engine.process(frame(at: 0.04, x: 0.8, y: 0.05))
+        engine.process(frame(at: 0.06, x: 0.4, y: 0.05))
+        for index in 0..<2 {
+            let base = Double(index) * 0.2
+            engine.process(frame(at: base + 0.00, x: 0.95, y: 0.95))
+            engine.process(frame(at: base + 0.05, x: 0.95, y: 0.95))
+            engine.process(frame(at: base + 0.08, x: 0.95, y: 0.95, touching: false))
+        }
+
+        XCTAssertTrue(recorder.begins.isEmpty)
+        XCTAssertTrue(recorder.updates.isEmpty)
+        XCTAssertTrue(recorder.commands.isEmpty)
+        XCTAssertFalse(engine.isTrackingSlide)
+    }
+
+    func testPausingMidSlideCancelsGestureAndDropsFurtherFrames() {
+        let engine = SlideEngine()
+        var config = EngineConfiguration()
+        config.currentVolume = 0.5
+        engine.configuration = { config }
+        engine.modifiers = { [] }
+        let recorder = Recorder()
+        engine.delegate = recorder
+
+        engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.4))
+        XCTAssertTrue(engine.isTrackingSlide)
+        let updatesBeforePause = recorder.updates.count
+
+        config.paused = true
+        engine.process(frame(at: 0.04, x: 0.95, y: 0.6))
+        XCTAssertFalse(engine.isTrackingSlide)
+        XCTAssertEqual(recorder.ends.count, 1)
+        XCTAssertEqual(recorder.updates.count, updatesBeforePause)
+
+        engine.process(frame(at: 0.06, x: 0.95, y: 0.8))
+        XCTAssertEqual(recorder.updates.count, updatesBeforePause)
+    }
+
     func testSecondFingerModeIgnoresTwoFingerSwipe() {
         let (engine, recorder) = makeEngine { $0.requireModifier = .secondFinger }
 

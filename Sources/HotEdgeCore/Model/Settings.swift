@@ -78,6 +78,37 @@ public enum AppearanceMode: String, Codable, CaseIterable, Sendable, Identifiabl
     }
 }
 
+/// An app where HotEdge pauses automatically while it is frontmost.
+public struct PausedApp: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public var bundleIdentifier: String
+    public var name: String
+
+    public var id: String { bundleIdentifier }
+
+    public init(bundleIdentifier: String, name: String) {
+        self.bundleIdentifier = bundleIdentifier
+        self.name = name
+    }
+}
+
+public extension PausedApp {
+    /// Builds an entry from a picked `.app` bundle, or returns `nil` when the
+    /// bundle has no usable identifier.
+    init?(applicationURL url: URL) {
+        guard let bundle = Bundle(url: url),
+              let identifier = bundle.bundleIdentifier,
+              !identifier.isEmpty else {
+            return nil
+        }
+        let fallback = url.deletingPathExtension().lastPathComponent
+        let candidate = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? fallback
+        let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.init(bundleIdentifier: identifier, name: trimmed.isEmpty ? fallback : trimmed)
+    }
+}
+
 /// Everything the user can change. Persisted as JSON in `UserDefaults`.
 public struct Settings: Codable, Equatable, Sendable {
     /// Master switch – stops the touch pipeline when off.
@@ -122,6 +153,10 @@ public struct Settings: Codable, Equatable, Sendable {
     public var appearance: AppearanceMode = .system
     public var openAtLogin: Bool = false
 
+    // Apps
+    /// Apps where gestures are paused while they are in front.
+    public var pausedApps: [PausedApp] = []
+
     /// Set once the onboarding assistant has been shown.
     public var hasCompletedSetup: Bool = false
 
@@ -155,7 +190,43 @@ public struct Settings: Codable, Equatable, Sendable {
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
         appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
         openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? d.openAtLogin
+        if let entries = try? c.decodeIfPresent([LossyDecodable<PausedApp>].self, forKey: .pausedApps) {
+            var apps: [PausedApp] = []
+            for entry in entries {
+                guard let app = entry.value,
+                      !app.bundleIdentifier.isEmpty,
+                      !apps.contains(where: { $0.bundleIdentifier == app.bundleIdentifier }) else {
+                    continue
+                }
+                apps.append(app)
+            }
+            pausedApps = apps
+        } else {
+            pausedApps = d.pausedApps
+        }
         hasCompletedSetup = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedSetup) ?? d.hasCompletedSetup
+    }
+
+    /// Whether gestures are paused in the app with this bundle identifier.
+    public func isPaused(bundleIdentifier: String?) -> Bool {
+        guard let bundleIdentifier, !bundleIdentifier.isEmpty else { return false }
+        return pausedApps.contains { $0.bundleIdentifier == bundleIdentifier }
+    }
+
+    /// Adds an app to the pause list, replacing an existing entry with the same
+    /// bundle identifier so its display name can update.
+    public mutating func addPausedApp(_ app: PausedApp) {
+        guard !app.bundleIdentifier.isEmpty else { return }
+        if let index = pausedApps.firstIndex(where: { $0.bundleIdentifier == app.bundleIdentifier }) {
+            pausedApps[index] = app
+        } else {
+            pausedApps.append(app)
+        }
+    }
+
+    /// Removes the app with this bundle identifier from the pause list.
+    public mutating func removePausedApp(bundleIdentifier: String) {
+        pausedApps.removeAll { $0.bundleIdentifier == bundleIdentifier }
     }
 
     /// The action configured for a given edge.
@@ -234,4 +305,14 @@ public final class SettingsStore: ObservableObject {
 
 public extension Notification.Name {
     static let hotEdgeSettingsDidChange = Notification.Name("io.github.aakku106.hotedge.settingsDidChange")
+}
+
+/// Decodes a value when possible and yields `nil` otherwise, so one bad entry
+/// in an array does not discard the rest or the whole settings file.
+private struct LossyDecodable<Value: Decodable>: Decodable {
+    let value: Value?
+
+    init(from decoder: Decoder) throws {
+        value = try? Value(from: decoder)
+    }
 }

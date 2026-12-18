@@ -30,6 +30,7 @@ by shashvat1965.
 | **Bottom edge → next / previous** | One sideways swipe skips one song. |
 | **Three-finger tap → play / pause** | One tap with three fingers, anywhere on the trackpad. |
 | **Second Finger mode** | Rest one finger on the trackpad and slide with another. Nothing happens by accident while you use the trackpad normally. |
+| **Pause in chosen apps** | Turn every gesture off automatically while a game or drawing app is in front. |
 | **macOS-style HUD** | The on-screen display looks like the real macOS volume control. |
 | **Smart gestures** | Normal two-finger scrolling and swiping are ignored, so they never change your volume. |
 
@@ -56,7 +57,7 @@ Update later with `brew upgrade --cask hotedge`.
 4. HotEdge appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
 5. For play/pause and next/previous, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, brightness and seeking work without it.
 
-**Tip:** to avoid accidental changes, open **Settings** from the menu bar icon and set **Require Modifier** to **Second Finger**.
+**Tip:** to avoid accidental changes, open **Settings** from the menu bar icon and set **Require Modifier** to **Second Finger**, or add games and drawing apps to **Settings → Apps → Paused Apps**.
 
 Prebuilt releases are for Apple silicon Macs. On an Intel Mac, build from source below.
 

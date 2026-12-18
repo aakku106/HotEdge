@@ -20,6 +20,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private var observers: [NSObjectProtocol] = []
     private var lastTouchRefresh: TimeInterval = 0
     private var frozen = false
+    /// True while the frontmost app is in the user's pause list.
+    private var paused = false
     private var freezeCursorEnabled = true
     private var hapticsEnabled = true
     private var hapticStrength: HapticStrength = .medium
@@ -88,7 +90,21 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             )
         }
 
+        observers.append(
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                self?.refreshPausedState(
+                    for: app?.bundleIdentifier ?? NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                )
+            }
+        )
+
         refreshSnapshot()
+        refreshPausedState()
         if store.settings.enabled {
             startMonitoring()
         }
@@ -127,24 +143,31 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         monitor.stop()
         engine.reset()
         freezer.end()
-        observers.forEach(NotificationCenter.default.removeObserver)
+        observers.forEach {
+            NotificationCenter.default.removeObserver($0)
+            NSWorkspace.shared.notificationCenter.removeObserver($0)
+        }
         observers.removeAll()
     }
 
     // MARK: - Touch pipeline
 
     private func handle(_ frame: TouchFrame) {
+        let paused = currentSnapshot().paused
+
         // A slide starts from the live system level. Levels are cached and kept
         // fresh by the CoreAudio/DisplayServices callbacks, but re-read once when
         // a finger lands so a change made without a notification cannot make the
-        // slide jump. Nothing here runs while the pad is untouched.
-        if !engine.isTrackingSlide, frame.activeContacts.count == 1,
+        // slide jump. Nothing here runs while the pad is untouched or paused.
+        if !paused, !engine.isTrackingSlide, frame.activeContacts.count == 1,
            frame.timestamp - lastTouchRefresh > 0.25 {
             lastTouchRefresh = frame.timestamp
             brightness.refresh()
             refreshSnapshot()
         }
 
+        // While paused the engine drops every frame and abandons any in-flight
+        // gesture; the usual path below then releases the frozen cursor.
         engine.process(frame)
 
         if engine.isTrackingSlide {
@@ -162,6 +185,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     /// Restarts the trackpad monitor a few times after wake, because the
     /// trackpad is not always ready right away.
     private func reconnectTrackpadAfterWake() {
+        refreshPausedState()
         let delays: [Double] = [1.5, 5, 15]
         for delay in delays {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
@@ -208,6 +232,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         new.preciseSliding = settings.preciseSliding
 
         snapshotLock.lock()
+        new.paused = paused
         snapshot = new
         snapshotLock.unlock()
 
@@ -223,8 +248,32 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         return snapshot
     }
 
+    /// Turns gestures off while the frontmost app is in the user's pause list.
+    private func refreshPausedState(
+        for bundleIdentifier: String? = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    ) {
+        let pausedNow = store.settings.isPaused(bundleIdentifier: bundleIdentifier)
+
+        snapshotLock.lock()
+        let changed = paused != pausedNow
+        paused = pausedNow
+        snapshot.paused = pausedNow
+        snapshotLock.unlock()
+
+        guard pausedNow, changed else { return }
+
+        // Drop an in-flight gesture and let go of a frozen cursor right away;
+        // no further frames may arrive if the user has lifted their finger.
+        engine.reset()
+        if frozen {
+            frozen = false
+            freezer.end()
+        }
+    }
+
     private func settingsDidChange() {
         refreshSnapshot()
+        refreshPausedState()
 
         let settings = store.settings
         if settings.enabled {

@@ -9,6 +9,19 @@ project and the SwipePad fork that HotEdge continues.
 
 ## [Unreleased]
 
+### Added
+- **Pause in chosen apps.** Settings → Apps lets you pick games or drawing apps
+  where HotEdge turns every gesture off automatically while that app is in
+  front. Entries are stored by bundle identifier, survive relaunches and can be
+  removed at any time.
+- The top-edge seek now shows a short **"Nothing playing"** HUD message when
+  nothing is playing or macOS blocks the Now Playing lookup, instead of doing
+  nothing.
+
+### Fixed
+- Disabling HotEdge in the middle of a slide now releases the frozen cursor
+  immediately instead of leaving it hidden until the next gesture or relaunch.
+
 ### Changed
 - **Renamed to HotEdge.** The app bundle is now `HotEdge.app` with bundle id
   `io.github.aakku106.hotedge`; Swift modules are `HotEdge` / `HotEdgeCore`.

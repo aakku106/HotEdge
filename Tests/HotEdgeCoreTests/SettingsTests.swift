@@ -30,6 +30,59 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(decoded.leftEdge, defaults.leftEdge)
         XCTAssertEqual(decoded.rightEdge, defaults.rightEdge)
         XCTAssertEqual(decoded.hapticsEnabled, defaults.hapticsEnabled)
+        XCTAssertTrue(decoded.pausedApps.isEmpty)
+    }
+
+    func testPausedAppsRoundTripAndHelpers() throws {
+        var settings = Settings()
+        settings.addPausedApp(PausedApp(bundleIdentifier: "com.apple.Preview", name: "Preview"))
+        settings.addPausedApp(PausedApp(bundleIdentifier: "com.example.Sketch", name: "Sketch"))
+        settings.addPausedApp(PausedApp(bundleIdentifier: "com.apple.Preview", name: "Preview (Updated)"))
+
+        XCTAssertEqual(settings.pausedApps, [
+            PausedApp(bundleIdentifier: "com.apple.Preview", name: "Preview (Updated)"),
+            PausedApp(bundleIdentifier: "com.example.Sketch", name: "Sketch")
+        ])
+        XCTAssertTrue(settings.isPaused(bundleIdentifier: "com.example.Sketch"))
+        XCTAssertFalse(settings.isPaused(bundleIdentifier: "com.apple.Safari"))
+        XCTAssertFalse(settings.isPaused(bundleIdentifier: nil))
+
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(Settings.self, from: data)
+        XCTAssertEqual(decoded, settings)
+
+        settings.removePausedApp(bundleIdentifier: "com.example.Sketch")
+        XCTAssertEqual(settings.pausedApps.map(\.bundleIdentifier), ["com.apple.Preview"])
+        XCTAssertFalse(settings.isPaused(bundleIdentifier: "com.example.Sketch"))
+    }
+
+    func testForgivingPausedAppsDecodingSkipsBadEntries() throws {
+        let json = #"{"pausedApps": [{"bundleIdentifier": "com.example.Game", "name": "Game"}, {"name": "Missing ID"}, 42, {"bundleIdentifier": "com.example.Game", "name": "Duplicate"}, {"bundleIdentifier": "", "name": "Empty"}]}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.pausedApps, [
+            PausedApp(bundleIdentifier: "com.example.Game", name: "Game")
+        ])
+    }
+
+    func testPausedAppFromApplicationBundle() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HotEdgeTests-\(UUID().uuidString)", isDirectory: true)
+        let appURL = root.appendingPathComponent("Example Game.app", isDirectory: true)
+        let contents = appURL.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let plist: [String: Any] = [
+            "CFBundleIdentifier": "com.example.ExampleGame",
+            "CFBundleName": "Example Game"
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try data.write(to: contents.appendingPathComponent("Info.plist"))
+
+        let app = try XCTUnwrap(PausedApp(applicationURL: appURL))
+        XCTAssertEqual(app.bundleIdentifier, "com.example.ExampleGame")
+        XCTAssertEqual(app.name, "Example Game")
+        XCTAssertNil(PausedApp(applicationURL: root.appendingPathComponent("Missing.app")))
     }
 
     func testSwappedReadsAndWritesBothEdges() {
@@ -66,10 +119,14 @@ final class SettingsTests: XCTestCase {
         let store = SettingsStore(defaults: defaults)
         store.settings.sensitivity = 2.1
         store.settings.mediaStripEnabled = false
+        store.settings.addPausedApp(PausedApp(bundleIdentifier: "com.example.Game", name: "Game"))
 
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertEqual(reloaded.settings.sensitivity, 2.1)
         XCTAssertFalse(reloaded.settings.mediaStripEnabled)
+        XCTAssertEqual(reloaded.settings.pausedApps, [
+            PausedApp(bundleIdentifier: "com.example.Game", name: "Game")
+        ])
     }
 
     func testMigratesLegacySwipePadSettingsOnce() throws {
