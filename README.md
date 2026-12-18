@@ -77,6 +77,18 @@ If you only want the app bundle without installing it, run
 `./scripts/build-app.sh` (or `make app`). Set `INSTALL_DIR=~/Applications` to
 install somewhere other than `/Applications`.
 
+### Developer test build
+
+To test local changes against your own settings without replacing HotEdge, run
+`./scripts/dev-app.sh` (or `make dev`). It builds a separate `XHotEdge.app`
+with its own bundle id, stops any running HotEdge, SwipePad or SlideSense,
+copies their latest settings into XHotEdge, and opens its Settings window.
+
+**XHotEdge is a local developer test build only — not for daily use.** It may
+contain breaking changes or serious bugs. Your installed `HotEdge.app` is left
+intact (it is quit while you test), and macOS asks for Accessibility permission
+for XHotEdge separately. XHotEdge never registers itself to open at login.
+
 ## Good to know
 
 - **Upgrading from SlideSense or SwipePad?** HotEdge copies your saved settings the first time it opens (SwipePad's settings first if both were used). macOS will ask for Accessibility again because the app has a new bundle id.

@@ -369,11 +369,15 @@ struct SettingsTabContent: View {
             Section {
                 Toggle("Open at Login", isOn: $store.settings.openAtLogin)
                     .toggleStyle(.switch)
-                    .disabled(!LoginItem.isSupported)
+                    .disabled(!LoginItem.isSupported || LoginItem.isDeveloperBuild)
             } header: {
                 Text("Startup")
             } footer: {
-                if LoginItem.isSupported {
+                if LoginItem.isDeveloperBuild {
+                    Text("XHotEdge is a local developer test build; it does not open at login.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else if LoginItem.isSupported {
                     Text("Launches HotEdge when you log in.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

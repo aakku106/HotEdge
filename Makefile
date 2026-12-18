@@ -1,5 +1,7 @@
 APP := HotEdge
 BUNDLE := $(APP).app
+DEV_APP := XHotEdge
+DEV_BUNDLE := $(DEV_APP).app
 INSTALL_DIR ?= /Applications
 
 # Keep the linked SDK version accurate so SwiftUI/AppKit adopt modern system
@@ -7,7 +9,7 @@ INSTALL_DIR ?= /Applications
 SDK_VERSION := $(shell xcrun --sdk macosx --show-sdk-version 2>/dev/null || echo 26.0)
 LINKER_FLAGS := -Xlinker -platform_version -Xlinker macos -Xlinker 13.0 -Xlinker $(SDK_VERSION)
 
-.PHONY: all build app run test snapshots install uninstall clean dump-touches
+.PHONY: all build app run dev test snapshots install uninstall clean dump-touches
 
 all: app
 
@@ -20,6 +22,10 @@ app:
 
 run: app
 	open "$(BUNDLE)"
+
+# Builds $(DEV_BUNDLE) (local developer test build only), copies settings and opens it.
+dev:
+	./scripts/dev-app.sh
 
 test:
 	swift test $(LINKER_FLAGS)
@@ -36,7 +42,7 @@ uninstall:
 	rm -rf "$(INSTALL_DIR)/$(BUNDLE)"
 
 clean:
-	rm -rf .build "$(BUNDLE)"
+	rm -rf .build "$(BUNDLE)" "$(DEV_BUNDLE)"
 
 # Prints raw trackpad contacts — useful when tuning edge geometry.
 dump-touches:

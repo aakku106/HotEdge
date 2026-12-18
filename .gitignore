@@ -3,6 +3,7 @@
 *.xcodeproj
 *.xcworkspace
 HotEdge.app/
+XHotEdge.app/
 .DS_Store
 Snapshots/
 dist/

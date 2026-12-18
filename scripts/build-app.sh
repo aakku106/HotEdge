@@ -4,6 +4,13 @@
 #
 #   ./scripts/build-app.sh            # release build into ./HotEdge.app
 #   ./scripts/build-app.sh --debug    # debug build
+#   ./scripts/build-app.sh --dev      # local dev build into ./XHotEdge.app
+#   ./scripts/build-app.sh --dev --debug
+#
+# --dev builds a separate local-only test app with its own bundle id and
+# executable name so it can sit next to an installed HotEdge.app. Use
+# ./scripts/dev-app.sh (or make dev) to also stop old apps, copy settings and
+# open Settings.
 #
 set -euo pipefail
 
@@ -11,14 +18,27 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 CONFIG="release"
-if [[ "${1:-}" == "--debug" ]]; then
-    CONFIG="debug"
-fi
+DEV_BUILD=0
+for arg in "$@"; do
+    case "$arg" in
+        --debug) CONFIG="debug" ;;
+        --dev) DEV_BUILD=1 ;;
+        *)
+            echo "error: unknown option: $arg" >&2
+            echo "usage: $0 [--debug] [--dev]" >&2
+            exit 2
+            ;;
+    esac
+done
 
 VERSION="$(cat "$ROOT/VERSION" 2>/dev/null || echo "0.1.0")"
 APP_NAME="HotEdge"
-APP="$ROOT/$APP_NAME.app"
 BUNDLE_ID="io.github.aakku106.hotedge"
+if [[ "$DEV_BUILD" == "1" ]]; then
+    APP_NAME="XHotEdge"
+    BUNDLE_ID="io.github.aakku106.xhotedge"
+fi
+APP="$ROOT/$APP_NAME.app"
 
 # SwiftPM's Swift Build backend can record the deployment target (13.0) as the
 # SDK version in LC_BUILD_VERSION, which makes macOS treat the app as built
@@ -30,7 +50,11 @@ LINKER_FLAGS=(
     -Xlinker -platform_version -Xlinker macos -Xlinker 13.0 -Xlinker "$SDK_VERSION"
 )
 
-echo "==> Building ($CONFIG)"
+if [[ "$DEV_BUILD" == "1" ]]; then
+    echo "==> Building XHotEdge ($CONFIG, local dev build)"
+else
+    echo "==> Building ($CONFIG)"
+fi
 swift build -c "$CONFIG" --product HotEdge "${LINKER_FLAGS[@]}"
 
 BIN_PATH="$(swift build -c "$CONFIG" --show-bin-path)/HotEdge"
@@ -89,7 +113,9 @@ PLIST
 
 # Sign with the local "HotEdge Local Signing" certificate when it exists.
 # The same certificate every time means macOS keeps the Accessibility
-# permission after a rebuild. Without it, fall back to ad-hoc signing.
+# permission after a rebuild. XHotEdge uses the same identity but its own
+# bundle id, so macOS asks for its Accessibility permission separately.
+# Without a certificate, fall back to ad-hoc signing.
 SIGN_NAME="HotEdge Local Signing"
 SIGN_HASH="$(security find-certificate -c "$SIGN_NAME" -Z 2>/dev/null | awk '/SHA-1/ {print $3; exit}' || true)"
 if [[ -n "$SIGN_HASH" ]]; then
@@ -103,5 +129,10 @@ else
 fi
 
 echo "==> Done: $APP"
-echo "    Open it with: open \"$APP\""
-echo "    Install with: make install"
+if [[ "$DEV_BUILD" == "1" ]]; then
+    echo "    XHotEdge is a local developer test build (not for daily use)."
+    echo "    Copy settings and open it with: ./scripts/dev-app.sh or make dev"
+else
+    echo "    Open it with: open \"$APP\""
+    echo "    Install with: make install"
+fi

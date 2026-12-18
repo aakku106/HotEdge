@@ -37,6 +37,12 @@ no third-party dependencies.
 - Hardware diagnostics: `swift run HotEdge --dump-touches` (30 s of raw contacts),
   `--diagnose`, `--demo-hud`. The full app needs a real trackpad; `--dump-touches` prints
   normalized coords where y grows toward the screen.
+- Dev test build: `make dev` or `./scripts/dev-app.sh [--debug]` builds
+  `XHotEdge.app` with bundle id `io.github.aakku106.xhotedge` (local
+  development/testing only — not for daily use; may have breaking changes or
+  serious bugs). It quits running XHotEdge/HotEdge/SwipePad/SlideSense, copies
+  their settings into XHotEdge and opens Settings. `XHotEdge.app` is gitignored;
+  `LoginItem` skips the dev bundle so it never registers at login.
 
 ## Test status
 

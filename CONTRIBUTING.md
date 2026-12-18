@@ -81,6 +81,28 @@ settings content 540 wide with a 515 pt base height (measured height can grow on
 newer macOS), every control on the same trailing edge. If you change a metric on
 purpose, update `HUDMetrics`/`Layout` and the expectation together.
 
+## Testing the XHotEdge developer build
+
+To test local changes on your Mac without replacing your installed HotEdge app:
+
+```bash
+make dev                        # or: ./scripts/dev-app.sh
+./scripts/dev-app.sh --debug    # faster debug build
+```
+
+The script builds `XHotEdge.app` in the repository root with its own bundle id
+(`io.github.aakku106.xhotedge`), stops running XHotEdge, HotEdge, SwipePad and
+SlideSense processes, copies the latest settings into XHotEdge (HotEdge first,
+then SwipePad, then SlideSense), and launches XHotEdge with Settings in front.
+Each run refreshes XHotEdge's settings from the source app; `XHotEdge.app` is
+gitignored and never part of a release.
+
+XHotEdge is for local development and testing only — not daily use. It may
+contain breaking changes or serious bugs. It never registers itself to open at
+login, and because it has a separate bundle id macOS asks for Accessibility for
+XHotEdge separately (using the local signing certificate keeps that permission
+across dev rebuilds).
+
 ## Debugging on real hardware
 
 ```bash
