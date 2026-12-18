@@ -31,6 +31,41 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(decoded.rightEdge, defaults.rightEdge)
         XCTAssertEqual(decoded.hapticsEnabled, defaults.hapticsEnabled)
         XCTAssertTrue(decoded.pausedApps.isEmpty)
+        XCTAssertFalse(decoded.pausedUntilResumed)
+        XCTAssertNil(decoded.pausedUntil)
+    }
+
+    func testPauseStateTimedAndIndefinite() throws {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var settings = Settings()
+
+        XCTAssertEqual(settings.pauseOption, .none)
+        XCTAssertFalse(settings.isPaused(at: start))
+
+        settings.pause(for: 3600, from: start)
+        XCTAssertEqual(settings.pauseOption, .timed(until: start.addingTimeInterval(3600)))
+        XCTAssertTrue(settings.isPaused(at: start))
+        XCTAssertTrue(settings.isPaused(at: start.addingTimeInterval(3599)))
+        XCTAssertFalse(settings.isPaused(at: start.addingTimeInterval(3600)))
+        XCTAssertFalse(settings.clearExpiredPause(at: start.addingTimeInterval(3599)))
+        XCTAssertTrue(settings.clearExpiredPause(at: start.addingTimeInterval(3600)))
+        XCTAssertEqual(settings.pauseOption, .none)
+
+        settings.pauseIndefinitely()
+        XCTAssertEqual(settings.pauseOption, .untilResumed)
+        XCTAssertTrue(settings.isPaused(at: start.addingTimeInterval(1_000_000)))
+        XCTAssertNil(settings.pausedUntil)
+        XCTAssertFalse(settings.clearExpiredPause(at: start.addingTimeInterval(1_000_000)))
+
+        settings.resume()
+        XCTAssertEqual(settings.pauseOption, .none)
+        XCTAssertFalse(settings.isPaused(at: start))
+
+        settings.pause(for: 3600, from: start)
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(Settings.self, from: data)
+        XCTAssertEqual(decoded.pausedUntil?.timeIntervalSince1970 ?? 0, 1_003_600, accuracy: 0.001)
+        XCTAssertFalse(decoded.pausedUntilResumed)
     }
 
     func testPausedAppsRoundTripAndHelpers() throws {

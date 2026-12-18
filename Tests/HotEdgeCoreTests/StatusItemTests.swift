@@ -39,14 +39,18 @@ final class StatusItemTests: XCTestCase {
         let controller = makeController()
         let items = items(controller)
 
-        XCTAssertEqual(items.count, 7)
+        XCTAssertEqual(items.count, 11)
         XCTAssertTrue(items[0].title.hasPrefix("Volume"))
         XCTAssertTrue(items[1].title.hasPrefix("Brightness"))
         XCTAssertTrue(items[2].isSeparatorItem)
-        XCTAssertEqual(items[3].title, "Enabled")
-        XCTAssertEqual(items[4].title, "Settings…")
-        XCTAssertTrue(items[5].isSeparatorItem)
-        XCTAssertEqual(items[6].title, "Quit HotEdge")
+        XCTAssertEqual(items[3].title, "Resume")
+        XCTAssertEqual(items[4].title, "Pause for 1 Hour")
+        XCTAssertEqual(items[5].title, "Pause Until Resumed")
+        XCTAssertTrue(items[6].isSeparatorItem)
+        XCTAssertEqual(items[7].title, "Enabled")
+        XCTAssertEqual(items[8].title, "Settings…")
+        XCTAssertTrue(items[9].isSeparatorItem)
+        XCTAssertEqual(items[10].title, "Quit HotEdge")
     }
 
     func testReadoutItemsAreDisabledAndPlain() {
@@ -128,6 +132,47 @@ final class StatusItemTests: XCTestCase {
         XCTAssertTrue(controller.menu === first, "refresh must not rebuild the menu")
     }
 
+    func testPauseMenuStatesFollowSettings() {
+        let controller = makeController()
+        let menuItems = items(controller)
+        let resume = menuItems.first { $0.title == "Resume" }
+        let oneHour = menuItems.first { $0.title == "Pause for 1 Hour" }
+        let untilResumed = menuItems.first { $0.title == "Pause Until Resumed" }
+
+        XCTAssertEqual(resume?.isEnabled, false)
+        XCTAssertEqual(oneHour?.state, .off)
+        XCTAssertEqual(untilResumed?.state, .off)
+
+        store.settings.pause(for: 3600)
+        controller.refresh()
+        XCTAssertEqual(resume?.isEnabled, true)
+        XCTAssertEqual(oneHour?.state, .on)
+        XCTAssertEqual(untilResumed?.state, .off)
+
+        store.settings.pauseIndefinitely()
+        controller.refresh()
+        XCTAssertEqual(resume?.isEnabled, true)
+        XCTAssertEqual(oneHour?.state, .off)
+        XCTAssertEqual(untilResumed?.state, .on)
+
+        store.settings.resume()
+        controller.refresh()
+        XCTAssertEqual(resume?.isEnabled, false)
+        XCTAssertEqual(oneHour?.state, .off)
+        XCTAssertEqual(untilResumed?.state, .off)
+    }
+
+    func testExpiredTimedPauseShowsAsResumed() {
+        let controller = makeController()
+        store.settings.pausedUntil = Date().addingTimeInterval(-5)
+        controller.refresh()
+
+        let resume = items(controller).first { $0.title == "Resume" }
+        let oneHour = items(controller).first { $0.title == "Pause for 1 Hour" }
+        XCTAssertEqual(resume?.isEnabled, false)
+        XCTAssertEqual(oneHour?.state, .off)
+    }
+
     // MARK: - Actions
 
     func testSettingsAndQuitRouteToTheDataSource() {
@@ -143,5 +188,42 @@ final class StatusItemTests: XCTestCase {
         XCTAssertNotNil(quit?.target)
         _ = quit?.target?.perform(quit?.action, with: quit)
         XCTAssertEqual(source.quitRequests, 1)
+    }
+
+    func testPauseActionsUpdateStoreAndMenu() {
+        let controller = makeController()
+        let menuItems = items(controller)
+        let resume = menuItems.first { $0.title == "Resume" }
+        let oneHour = menuItems.first { $0.title == "Pause for 1 Hour" }
+        let untilResumed = menuItems.first { $0.title == "Pause Until Resumed" }
+
+        // Pause for 1 Hour.
+        let beforePause = Date()
+        _ = oneHour?.target?.perform(oneHour?.action, with: oneHour)
+        let afterPause = Date()
+        let pausedUntil = store.settings.pausedUntil
+        XCTAssertNotNil(pausedUntil)
+        XCTAssertGreaterThanOrEqual(pausedUntil ?? .distantPast, beforePause.addingTimeInterval(3600))
+        XCTAssertLessThanOrEqual(pausedUntil ?? .distantFuture, afterPause.addingTimeInterval(3600))
+        XCTAssertFalse(store.settings.pausedUntilResumed)
+        XCTAssertEqual(resume?.isEnabled, true)
+        XCTAssertEqual(oneHour?.state, .on)
+        XCTAssertEqual(untilResumed?.state, .off)
+
+        // Pause Until Resumed.
+        _ = untilResumed?.target?.perform(untilResumed?.action, with: untilResumed)
+        XCTAssertTrue(store.settings.pausedUntilResumed)
+        XCTAssertNil(store.settings.pausedUntil)
+        XCTAssertEqual(resume?.isEnabled, true)
+        XCTAssertEqual(oneHour?.state, .off)
+        XCTAssertEqual(untilResumed?.state, .on)
+
+        // Resume.
+        _ = resume?.target?.perform(resume?.action, with: resume)
+        XCTAssertFalse(store.settings.pausedUntilResumed)
+        XCTAssertNil(store.settings.pausedUntil)
+        XCTAssertEqual(resume?.isEnabled, false)
+        XCTAssertEqual(oneHour?.state, .off)
+        XCTAssertEqual(untilResumed?.state, .off)
     }
 }

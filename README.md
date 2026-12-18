@@ -31,6 +31,7 @@ by shashvat1965.
 | **Three-finger tap → play / pause** | One tap with three fingers, anywhere on the trackpad. |
 | **Second Finger mode** | Rest one finger on the trackpad and slide with another. Nothing happens by accident while you use the trackpad normally. |
 | **Pause in chosen apps** | Turn every gesture off automatically while a game or drawing app is in front. |
+| **Menu-bar pause** | Pause all gestures for 1 hour or until you choose Resume. |
 | **macOS-style HUD** | The on-screen display looks like the real macOS volume control. |
 | **Smart gestures** | Normal two-finger scrolling and swiping are ignored, so they never change your volume. |
 

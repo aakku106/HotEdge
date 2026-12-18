@@ -109,6 +109,15 @@ public extension PausedApp {
     }
 }
 
+/// The menu-bar pause that is currently configured, if any.
+public enum PauseOption: Equatable, Sendable {
+    case none
+    /// "Pause for 1 Hour": active until the stored date.
+    case timed(until: Date)
+    /// "Pause Until Resumed".
+    case untilResumed
+}
+
 /// Everything the user can change. Persisted as JSON in `UserDefaults`.
 public struct Settings: Codable, Equatable, Sendable {
     /// Master switch – stops the touch pipeline when off.
@@ -157,6 +166,12 @@ public struct Settings: Codable, Equatable, Sendable {
     /// Apps where gestures are paused while they are in front.
     public var pausedApps: [PausedApp] = []
 
+    // Pause
+    /// True when the user chose "Pause Until Resumed" from the menu bar.
+    public var pausedUntilResumed: Bool = false
+    /// End date of a "Pause for 1 Hour" chosen from the menu bar.
+    public var pausedUntil: Date? = nil
+
     /// Set once the onboarding assistant has been shown.
     public var hasCompletedSetup: Bool = false
 
@@ -204,7 +219,57 @@ public struct Settings: Codable, Equatable, Sendable {
         } else {
             pausedApps = d.pausedApps
         }
+        pausedUntilResumed = try c.decodeIfPresent(Bool.self, forKey: .pausedUntilResumed) ?? d.pausedUntilResumed
+        pausedUntil = try c.decodeIfPresent(Date.self, forKey: .pausedUntil) ?? d.pausedUntil
         hasCompletedSetup = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedSetup) ?? d.hasCompletedSetup
+    }
+
+    // MARK: - Pause
+
+    /// The pause configured in the menu bar, ignoring whether a timed pause
+    /// has already expired.
+    public var pauseOption: PauseOption {
+        if pausedUntilResumed { return .untilResumed }
+        if let pausedUntil { return .timed(until: pausedUntil) }
+        return .none
+    }
+
+    /// Whether gestures are paused by the menu-bar pause right now.
+    public func isPaused(at date: Date = Date()) -> Bool {
+        switch pauseOption {
+        case .none:
+            return false
+        case .untilResumed:
+            return true
+        case let .timed(until):
+            return until > date
+        }
+    }
+
+    /// Starts a timed menu-bar pause (one hour in the UI).
+    public mutating func pause(for duration: TimeInterval, from date: Date = Date()) {
+        pausedUntilResumed = false
+        pausedUntil = date.addingTimeInterval(duration)
+    }
+
+    /// Pauses until the user chooses Resume.
+    public mutating func pauseIndefinitely() {
+        pausedUntilResumed = true
+        pausedUntil = nil
+    }
+
+    /// Ends any menu-bar pause and resumes gestures.
+    public mutating func resume() {
+        pausedUntilResumed = false
+        pausedUntil = nil
+    }
+
+    /// Clears a timed pause once its time is up. Returns whether anything changed.
+    @discardableResult
+    public mutating func clearExpiredPause(at date: Date = Date()) -> Bool {
+        guard !pausedUntilResumed, let pausedUntil, pausedUntil <= date else { return false }
+        self.pausedUntil = nil
+        return true
     }
 
     /// Whether gestures are paused in the app with this bundle identifier.

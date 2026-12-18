@@ -10,6 +10,9 @@ project and the SwipePad fork that HotEdge continues.
 ## [Unreleased]
 
 ### Added
+- **Menu-bar pause.** The menu bar menu now has **Resume**, **Pause for 1 Hour**
+  and **Pause Until Resumed**. A timed pause ends automatically and its
+  remaining time survives relaunching; the active option is checkmarked.
 - **Pause in chosen apps.** Settings → Apps lets you pick games or drawing apps
   where HotEdge turns every gesture off automatically while that app is in
   front. Entries are stored by bundle identifier, survive relaunches and can be

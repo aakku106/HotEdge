@@ -38,7 +38,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 69 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
+`swift test` passes: 73 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -65,10 +65,11 @@ no third-party dependencies.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
   `NSWorkspace.didActivateApplicationNotification` and sets `EngineConfiguration.paused`
-  while the frontmost app is in `Settings.pausedApps`, dropping gestures and releasing the
-  frozen cursor. Hardware/system access sits behind protocols or injection points
-  (`LevelController`, `StatusItemDataSource`, `PermissionState`) so tests never touch real
-  hardware or trigger permission prompts.
+  while the frontmost app is in `Settings.pausedApps` or the menu-bar pause is active
+  (`pausedUntilResumed` / `pausedUntil`, with a one-shot timer to expire the timed pause),
+  dropping gestures and releasing the frozen cursor. Hardware/system access sits behind
+  protocols or injection points (`LevelController`, `StatusItemDataSource`,
+  `PermissionState`) so tests never touch real hardware or trigger permission prompts.
 
 ## Conventions and constraints
 

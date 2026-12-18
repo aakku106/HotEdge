@@ -20,8 +20,9 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private var observers: [NSObjectProtocol] = []
     private var lastTouchRefresh: TimeInterval = 0
     private var frozen = false
-    /// True while the frontmost app is in the user's pause list.
+    /// True while gestures are paused by the frontmost app or the menu bar.
     private var paused = false
+    private var pauseTimer: Timer?
     private var freezeCursorEnabled = true
     private var hapticsEnabled = true
     private var hapticStrength: HapticStrength = .medium
@@ -105,6 +106,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
 
         refreshSnapshot()
         refreshPausedState()
+        schedulePauseExpiry()
         if store.settings.enabled {
             startMonitoring()
         }
@@ -140,6 +142,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         audio.onChange = nil
         audio.stopObserving()
         statusItem?.willOpen = nil
+        pauseTimer?.invalidate()
+        pauseTimer = nil
         monitor.stop()
         engine.reset()
         freezer.end()
@@ -186,6 +190,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     /// trackpad is not always ready right away.
     private func reconnectTrackpadAfterWake() {
         refreshPausedState()
+        schedulePauseExpiry()
         let delays: [Double] = [1.5, 5, 15]
         for delay in delays {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
@@ -248,11 +253,14 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         return snapshot
     }
 
-    /// Turns gestures off while the frontmost app is in the user's pause list.
+    /// Turns gestures off while the frontmost app is in the user's pause list
+    /// or the menu-bar pause is active.
     private func refreshPausedState(
         for bundleIdentifier: String? = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     ) {
-        let pausedNow = store.settings.isPaused(bundleIdentifier: bundleIdentifier)
+        let settings = store.settings
+        let pausedNow = settings.isPaused(bundleIdentifier: bundleIdentifier)
+            || settings.isPaused(at: Date())
 
         snapshotLock.lock()
         let changed = paused != pausedNow
@@ -271,9 +279,45 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         }
     }
 
+    /// Makes sure "Pause for 1 Hour" ends on time even if the menu stays closed.
+    private func schedulePauseExpiry() {
+        pauseTimer?.invalidate()
+        pauseTimer = nil
+
+        let settings = store.settings
+        guard !settings.pausedUntilResumed, let until = settings.pausedUntil else { return }
+        let remaining = until.timeIntervalSinceNow
+        guard remaining > 0 else {
+            // Already expired: clear it once the current settings notification
+            // has finished so we do not mutate the store re-entrantly.
+            DispatchQueue.main.async { [weak self] in
+                self?.expireTimedPauseIfNeeded()
+            }
+            return
+        }
+
+        let timer = Timer(timeInterval: remaining + 0.05, repeats: false) { [weak self] _ in
+            self?.expireTimedPauseIfNeeded()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        pauseTimer = timer
+    }
+
+    private func expireTimedPauseIfNeeded() {
+        var settings = store.settings
+        if settings.clearExpiredPause(at: Date()) {
+            store.settings = settings
+        } else {
+            refreshPausedState()
+            schedulePauseExpiry()
+            statusItem?.refresh()
+        }
+    }
+
     private func settingsDidChange() {
         refreshSnapshot()
         refreshPausedState()
+        schedulePauseExpiry()
 
         let settings = store.settings
         if settings.enabled {
@@ -312,11 +356,14 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         statusItem?.refresh()
     }
 
-    /// Called just before the menu is displayed, so the readouts are exact.
+    /// Called just before the menu is displayed, so the readouts and pause
+    /// states are exact.
     private func refreshLevelsNow() {
         audio.refresh()
         brightness.refresh()
         refreshSnapshot()
+        refreshPausedState()
+        schedulePauseExpiry()
         statusItem?.refresh()
     }
 
