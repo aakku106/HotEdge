@@ -12,11 +12,26 @@ final class SettingsTests: XCTestCase {
         settings.hapticsEnabled = false
         settings.hapticStrength = .strong
         settings.mediaStripReverse = true
+        settings.showMenuBarIcon = false
         settings.appearance = .dark
 
         let data = try JSONEncoder().encode(settings)
         let decoded = try JSONDecoder().decode(Settings.self, from: data)
         XCTAssertEqual(decoded, settings)
+    }
+
+    func testDefaultSettingsMatchTunedPreset() {
+        let settings = Settings()
+
+        XCTAssertEqual(settings.edgeWidth, 0.05)
+        XCTAssertEqual(settings.sensitivity, 1.1)
+        XCTAssertEqual(settings.requireModifier, .secondFinger)
+        XCTAssertEqual(settings.hapticStrength, .light)
+        XCTAssertTrue(settings.tapToPlayEnabled)
+        XCTAssertTrue(settings.openAtLogin)
+        XCTAssertTrue(settings.enabled)
+        XCTAssertTrue(settings.showMenuBarIcon)
+        XCTAssertFalse(settings.hasCompletedSetup)
     }
 
     /// Old settings files must keep working: unknown future keys are ignored and
@@ -30,6 +45,95 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(decoded.leftEdge, defaults.leftEdge)
         XCTAssertEqual(decoded.rightEdge, defaults.rightEdge)
         XCTAssertEqual(decoded.hapticsEnabled, defaults.hapticsEnabled)
+        XCTAssertTrue(decoded.showMenuBarIcon, "settings saved before the option keep the icon")
+        XCTAssertTrue(decoded.pausedApps.isEmpty)
+        XCTAssertFalse(decoded.pausedUntilResumed)
+        XCTAssertNil(decoded.pausedUntil)
+    }
+
+    func testPauseStateTimedAndIndefinite() throws {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var settings = Settings()
+
+        XCTAssertEqual(settings.pauseOption, .none)
+        XCTAssertFalse(settings.isPaused(at: start))
+
+        settings.pause(for: 3600, from: start)
+        XCTAssertEqual(settings.pauseOption, .timed(until: start.addingTimeInterval(3600)))
+        XCTAssertTrue(settings.isPaused(at: start))
+        XCTAssertTrue(settings.isPaused(at: start.addingTimeInterval(3599)))
+        XCTAssertFalse(settings.isPaused(at: start.addingTimeInterval(3600)))
+        XCTAssertFalse(settings.clearExpiredPause(at: start.addingTimeInterval(3599)))
+        XCTAssertTrue(settings.clearExpiredPause(at: start.addingTimeInterval(3600)))
+        XCTAssertEqual(settings.pauseOption, .none)
+
+        settings.pauseIndefinitely()
+        XCTAssertEqual(settings.pauseOption, .untilResumed)
+        XCTAssertTrue(settings.isPaused(at: start.addingTimeInterval(1_000_000)))
+        XCTAssertNil(settings.pausedUntil)
+        XCTAssertFalse(settings.clearExpiredPause(at: start.addingTimeInterval(1_000_000)))
+
+        settings.resume()
+        XCTAssertEqual(settings.pauseOption, .none)
+        XCTAssertFalse(settings.isPaused(at: start))
+
+        settings.pause(for: 3600, from: start)
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(Settings.self, from: data)
+        XCTAssertEqual(decoded.pausedUntil?.timeIntervalSince1970 ?? 0, 1_003_600, accuracy: 0.001)
+        XCTAssertFalse(decoded.pausedUntilResumed)
+    }
+
+    func testPausedAppsRoundTripAndHelpers() throws {
+        var settings = Settings()
+        settings.addPausedApp(PausedApp(bundleIdentifier: "com.apple.Preview", name: "Preview"))
+        settings.addPausedApp(PausedApp(bundleIdentifier: "com.example.Sketch", name: "Sketch"))
+        settings.addPausedApp(PausedApp(bundleIdentifier: "com.apple.Preview", name: "Preview (Updated)"))
+
+        XCTAssertEqual(settings.pausedApps, [
+            PausedApp(bundleIdentifier: "com.apple.Preview", name: "Preview (Updated)"),
+            PausedApp(bundleIdentifier: "com.example.Sketch", name: "Sketch")
+        ])
+        XCTAssertTrue(settings.isPaused(bundleIdentifier: "com.example.Sketch"))
+        XCTAssertFalse(settings.isPaused(bundleIdentifier: "com.apple.Safari"))
+        XCTAssertFalse(settings.isPaused(bundleIdentifier: nil))
+
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(Settings.self, from: data)
+        XCTAssertEqual(decoded, settings)
+
+        settings.removePausedApp(bundleIdentifier: "com.example.Sketch")
+        XCTAssertEqual(settings.pausedApps.map(\.bundleIdentifier), ["com.apple.Preview"])
+        XCTAssertFalse(settings.isPaused(bundleIdentifier: "com.example.Sketch"))
+    }
+
+    func testForgivingPausedAppsDecodingSkipsBadEntries() throws {
+        let json = #"{"pausedApps": [{"bundleIdentifier": "com.example.Game", "name": "Game"}, {"name": "Missing ID"}, 42, {"bundleIdentifier": "com.example.Game", "name": "Duplicate"}, {"bundleIdentifier": "", "name": "Empty"}]}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.pausedApps, [
+            PausedApp(bundleIdentifier: "com.example.Game", name: "Game")
+        ])
+    }
+
+    func testPausedAppFromApplicationBundle() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HotEdgeTests-\(UUID().uuidString)", isDirectory: true)
+        let appURL = root.appendingPathComponent("Example Game.app", isDirectory: true)
+        let contents = appURL.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let plist: [String: Any] = [
+            "CFBundleIdentifier": "com.example.ExampleGame",
+            "CFBundleName": "Example Game"
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try data.write(to: contents.appendingPathComponent("Info.plist"))
+
+        let app = try XCTUnwrap(PausedApp(applicationURL: appURL))
+        XCTAssertEqual(app.bundleIdentifier, "com.example.ExampleGame")
+        XCTAssertEqual(app.name, "Example Game")
+        XCTAssertNil(PausedApp(applicationURL: root.appendingPathComponent("Missing.app")))
     }
 
     func testSwappedReadsAndWritesBothEdges() {
@@ -66,10 +170,14 @@ final class SettingsTests: XCTestCase {
         let store = SettingsStore(defaults: defaults)
         store.settings.sensitivity = 2.1
         store.settings.mediaStripEnabled = false
+        store.settings.addPausedApp(PausedApp(bundleIdentifier: "com.example.Game", name: "Game"))
 
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertEqual(reloaded.settings.sensitivity, 2.1)
         XCTAssertFalse(reloaded.settings.mediaStripEnabled)
+        XCTAssertEqual(reloaded.settings.pausedApps, [
+            PausedApp(bundleIdentifier: "com.example.Game", name: "Game")
+        ])
     }
 
     func testMigratesLegacySwipePadSettingsOnce() throws {
@@ -82,23 +190,143 @@ final class SettingsTests: XCTestCase {
             defaults.removePersistentDomain(forName: suiteName)
         }
 
-        var old = Settings()
-        old.sensitivity = 1.9
-        old.mediaStripEnabled = false
-        legacy.set(
-            try JSONEncoder().encode(old),
-            forKey: "io.github.slidesense.settings.v1"
-        )
+        // SwipePad 1.0.1's format, including its later-removed update key.
+        let oldJSON = #"{"leftEdge": "volume", "rightEdge": "brightness", "sensitivity": 1.9, "mediaStripEnabled": false, "mediaStripOneFinger": true, "tripleTapPlayPause": false, "openAtLogin": true, "hasCompletedSetup": true, "automaticallyChecksForUpdates": false}"#
+        legacy.set(Data(oldJSON.utf8), forKey: "io.github.slidesense.settings.v1")
 
-        let store = SettingsStore(defaults: defaults, legacyDefaults: legacy)
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [legacy])
+        XCTAssertEqual(store.settings.leftEdge, .volume)
+        XCTAssertEqual(store.settings.rightEdge, .brightness)
         XCTAssertEqual(store.settings.sensitivity, 1.9)
         XCTAssertFalse(store.settings.mediaStripEnabled)
+        XCTAssertTrue(store.settings.mediaStripOneFinger)
+        XCTAssertFalse(store.settings.tripleTapPlayPause)
+        XCTAssertTrue(store.settings.openAtLogin)
+        XCTAssertTrue(store.settings.hasCompletedSetup)
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertTrue(store.settings.pausedApps.isEmpty)
         XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
 
         // Once migrated, the new copy wins over the old settings.
         store.settings.sensitivity = 0.5
-        let reloaded = SettingsStore(defaults: defaults, legacyDefaults: legacy)
+        let reloaded = SettingsStore(defaults: defaults, legacyDefaults: [legacy])
         XCTAssertEqual(reloaded.settings.sensitivity, 0.5)
+    }
+
+    func testMigratesLegacySlideSenseSettings() throws {
+        let (legacySuite, legacy) = try makeDefaults("legacy")
+        let (suiteName, defaults) = try makeDefaults("tests")
+        defer {
+            legacy.removePersistentDomain(forName: legacySuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        // SlideSense 0.1.x's format, before SwipePad added its newer keys.
+        let oldJSON = #"{"leftEdge": "volume", "rightEdge": "brightness", "edgeWidth": 0.27, "sensitivity": 1.6, "requireModifier": "option", "mediaStripEnabled": false, "appearance": "dark", "openAtLogin": true}"#
+        legacy.set(Data(oldJSON.utf8), forKey: "io.github.slidesense.settings.v1")
+
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [legacy])
+        XCTAssertEqual(store.settings.leftEdge, .volume)
+        XCTAssertEqual(store.settings.rightEdge, .brightness)
+        XCTAssertEqual(store.settings.edgeWidth, 0.27)
+        XCTAssertEqual(store.settings.sensitivity, 1.6)
+        XCTAssertEqual(store.settings.requireModifier, .option)
+        XCTAssertFalse(store.settings.mediaStripEnabled)
+        XCTAssertEqual(store.settings.appearance, .dark)
+        XCTAssertTrue(store.settings.openAtLogin)
+        // Options that only arrived in later forks use their defaults.
+        XCTAssertFalse(store.settings.mediaStripOneFinger)
+        XCTAssertTrue(store.settings.topScrubEnabled)
+        XCTAssertTrue(store.settings.tripleTapPlayPause)
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertTrue(store.settings.pausedApps.isEmpty)
+        XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+
+        let reloaded = SettingsStore(defaults: defaults, legacyDefaults: [])
+        XCTAssertEqual(reloaded.settings, store.settings)
+    }
+
+    func testSwipePadSettingsTakePriorityOverSlideSense() throws {
+        let (swipePadSuite, swipePad) = try makeDefaults("swipepad")
+        let (slideSenseSuite, slideSense) = try makeDefaults("slidesense")
+        let (suiteName, defaults) = try makeDefaults("tests")
+        defer {
+            swipePad.removePersistentDomain(forName: swipePadSuite)
+            slideSense.removePersistentDomain(forName: slideSenseSuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        swipePad.set(
+            Data(#"{"sensitivity": 1.9, "mediaStripEnabled": false}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+        slideSense.set(
+            Data(#"{"sensitivity": 1.2, "mediaStripEnabled": true}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [swipePad, slideSense])
+        XCTAssertEqual(store.settings.sensitivity, 1.9)
+        XCTAssertFalse(store.settings.mediaStripEnabled)
+    }
+
+    func testMigrationSkipsMalformedLegacyDataAndFallsBack() throws {
+        let (swipePadSuite, swipePad) = try makeDefaults("swipepad")
+        let (slideSenseSuite, slideSense) = try makeDefaults("slidesense")
+        let (suiteName, defaults) = try makeDefaults("tests")
+        defer {
+            swipePad.removePersistentDomain(forName: swipePadSuite)
+            slideSense.removePersistentDomain(forName: slideSenseSuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        swipePad.set(
+            Data("{not json".utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+        slideSense.set(
+            Data(#"{"sensitivity": 1.4, "topScrubEnabled": false}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [swipePad, slideSense])
+        XCTAssertEqual(store.settings.sensitivity, 1.4)
+        XCTAssertFalse(store.settings.topScrubEnabled)
+        XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+    }
+
+    func testExistingHotEdgeSettingsWinOverLegacySettings() throws {
+        let (swipePadSuite, swipePad) = try makeDefaults("swipepad")
+        let (slideSenseSuite, slideSense) = try makeDefaults("slidesense")
+        let (suiteName, defaults) = try makeDefaults("tests")
+        defer {
+            swipePad.removePersistentDomain(forName: swipePadSuite)
+            slideSense.removePersistentDomain(forName: slideSenseSuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        var current = Settings()
+        current.sensitivity = 0.65
+        current.mediaStripEnabled = false
+        defaults.set(
+            try JSONEncoder().encode(current),
+            forKey: "io.github.aakku106.hotedge.settings.v1"
+        )
+        swipePad.set(
+            Data(#"{"sensitivity": 1.9, "mediaStripEnabled": true}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+        slideSense.set(
+            Data(#"{"sensitivity": 1.2, "mediaStripEnabled": true}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [swipePad, slideSense])
+        XCTAssertEqual(store.settings.sensitivity, 0.65)
+        XCTAssertFalse(store.settings.mediaStripEnabled)
+
+        let storedData = try XCTUnwrap(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: storedData).sensitivity, 0.65)
     }
 
     func testResetToDefaults() throws {
@@ -126,5 +354,11 @@ final class SettingsTests: XCTestCase {
         let expectation = expectation(forNotification: .hotEdgeSettingsDidChange, object: store)
         store.settings.sensitivity = 1.2
         wait(for: [expectation], timeout: 1)
+    }
+
+    private func makeDefaults(_ label: String) throws -> (suiteName: String, defaults: UserDefaults) {
+        let suiteName = "io.github.aakku106.hotedge.\(label).\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        return (suiteName, defaults)
     }
 }

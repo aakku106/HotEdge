@@ -2,6 +2,11 @@ import AppKit
 import CoreGraphics
 import Foundation
 
+/// Media-key surface used by `AppCoordinator`; tests inject a recorder.
+protocol MediaKeySending: AnyObject {
+    func send(_ command: MediaKeyController.Command)
+}
+
 /// Posts the same system-defined key events the media keys on a keyboard send.
 public final class MediaKeyController {
     public static let shared = MediaKeyController()
@@ -72,3 +77,5 @@ public final class MediaKeyController {
         cgEvent.post(tap: .cghidEventTap)
     }
 }
+
+extension MediaKeyController: MediaKeySending {}

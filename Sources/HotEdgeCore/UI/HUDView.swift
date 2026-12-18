@@ -54,6 +54,11 @@ enum HUDMetrics {
     static let mediaIconWidth: CGFloat = 40
     static let mediaIconHeight: CGFloat = 30
 
+    // Message (e.g. "Nothing playing")
+
+    static let messageLabelHeight: CGFloat = 20
+    static let messagePointSize: CGFloat = 15
+
     // Symbols
 
     static let levelSymbolPointSize: CGFloat = 28
@@ -92,8 +97,11 @@ final class HUDView: NSView {
     private let fillMask = CAShapeLayer()
     let iconView = NSImageView(frame: .zero)
     let timeLabel = NSTextField(labelWithString: "")
+    let messageLabel = NSTextField(labelWithString: "")
     /// True while scrubbing: the bar gets shorter to make room for the time.
     private(set) var showsTime = false
+    /// True while showing a short status message instead of a level/media HUD.
+    private(set) var showsMessage = false
 
     private(set) var showsLevel = true
     private(set) var level: Double = 0
@@ -190,6 +198,13 @@ final class HUDView: NSView {
         timeLabel.setAccessibilityElement(false)
         overlay.addSubview(timeLabel)
 
+        messageLabel.font = .systemFont(ofSize: HUDMetrics.messagePointSize, weight: .semibold)
+        messageLabel.alignment = .center
+        messageLabel.lineBreakMode = .byTruncatingTail
+        messageLabel.isHidden = true
+        messageLabel.setAccessibilityElement(false)
+        overlay.addSubview(messageLabel)
+
         setAccessibilityElement(false)
         updateContentsScale()
     }
@@ -201,6 +216,9 @@ final class HUDView: NSView {
 
         showsLevel = true
         showsTime = false
+        showsMessage = false
+        messageLabel.isHidden = true
+        iconView.isHidden = false
         self.level = level
         isMuted = muted
 
@@ -226,6 +244,9 @@ final class HUDView: NSView {
 
         showsLevel = false
         showsTime = false
+        showsMessage = false
+        messageLabel.isHidden = true
+        iconView.isHidden = false
 
         let color = resolvedContentColor()
         applyColors(color: color)
@@ -249,6 +270,9 @@ final class HUDView: NSView {
 
         showsLevel = true
         showsTime = true
+        showsMessage = false
+        messageLabel.isHidden = true
+        iconView.isHidden = false
         level = duration > 0 ? scrubPosition / duration : 0
         isMuted = false
 
@@ -269,6 +293,31 @@ final class HUDView: NSView {
         }
 
         applyFill(animated: animated)
+        needsLayout = true
+    }
+
+    /// A short status message, e.g. "Nothing playing" when a top-edge seek
+    /// has no media to control.
+    func configure(message: String, appearance: AppearanceMode) {
+        applyAppearance(appearance)
+
+        showsLevel = false
+        showsTime = false
+        showsMessage = true
+        level = 0
+        isMuted = false
+
+        let color = resolvedContentColor()
+        applyColors(color: color)
+        messageLabel.stringValue = message
+        messageLabel.textColor = color
+        iconView.isHidden = true
+
+        withoutAnimations {
+            trackLayer.isHidden = true
+            fillLayer.isHidden = true
+        }
+
         needsLayout = true
     }
 
@@ -369,6 +418,14 @@ final class HUDView: NSView {
                 y: (bounds.height - HUDMetrics.timeLabelHeight) / 2,
                 width: HUDMetrics.timeLabelWidth,
                 height: HUDMetrics.timeLabelHeight
+            )
+
+            messageLabel.isHidden = !showsMessage
+            messageLabel.frame = CGRect(
+                x: HUDMetrics.contentInset,
+                y: (bounds.height - HUDMetrics.messageLabelHeight) / 2,
+                width: bounds.width - HUDMetrics.contentInset * 2,
+                height: HUDMetrics.messageLabelHeight
             )
         }
     }

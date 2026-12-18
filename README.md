@@ -7,8 +7,8 @@ volume and brightness, slide along the top to move through a video, swipe along 
 to skip songs, and tap with three fingers to play or pause.
 
 HotEdge is a free menu bar app for MacBooks (macOS 13 or newer, built-in Force Touch
-trackpad). It is a customized version of [SlideSense](https://github.com/shashvat1965/slidesense)
-by shashvat1965.
+trackpad). It is a customized version of [SwipePad](https://github.com/m-alixn/SwipePad),
+which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965.
 
 ```
             ┌──────── top: seek in the video / song ────────┐
@@ -29,7 +29,10 @@ by shashvat1965.
 | **Top edge → seek** | Slide sideways to move backward or forward in the song or video that is playing. The screen shows the time, like `1:50 / 6:04`. |
 | **Bottom edge → next / previous** | One sideways swipe skips one song. |
 | **Three-finger tap → play / pause** | One tap with three fingers, anywhere on the trackpad. |
-| **Second Finger mode** | Rest one finger on the trackpad and slide with another. Nothing happens by accident while you use the trackpad normally. |
+| **Second Finger mode** | On by default: rest one finger on the trackpad and slide with another. Nothing happens by accident while you use the trackpad normally. |
+| **Pause in chosen apps** | Turn every gesture off automatically while a game or drawing app is in front. |
+| **Menu-bar pause** | Pause all gestures for 1 hour or until you choose Resume. |
+| **Hide the menu bar icon** | Keep gestures working without using menu bar space; open HotEdge again to show Settings. |
 | **macOS-style HUD** | The on-screen display looks like the real macOS volume control. |
 | **Smart gestures** | Normal two-finger scrolling and swiping are ignored, so they never change your volume. |
 
@@ -56,7 +59,7 @@ Update later with `brew upgrade --cask hotedge`.
 4. HotEdge appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
 5. For play/pause and next/previous, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, brightness and seeking work without it.
 
-**Tip:** to avoid accidental changes, open **Settings** from the menu bar icon and set **Require Modifier** to **Second Finger**.
+**Tip:** Second Finger mode is on by default to avoid accidental changes. You can change **Require Modifier** in Settings, or add games and drawing apps to **Settings → Apps → Paused Apps**.
 
 Prebuilt releases are for Apple silicon Macs. On an Intel Mac, build from source below.
 
@@ -76,6 +79,7 @@ install somewhere other than `/Applications`.
 
 ## Good to know
 
+- **Upgrading from SlideSense or SwipePad?** HotEdge copies your saved settings the first time it opens (SwipePad's settings first if both were used). macOS will ask for Accessibility again because the app has a new bundle id.
 - **Local and private by design.** The HotEdge app makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything it does runs locally on your Mac; new versions are installed manually or through Homebrew.
 - **Seeking** uses Apple's private "Now Playing" system. It works on current macOS, but a future macOS update could block it.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
@@ -88,9 +92,12 @@ HotEdge would not exist without it. If you like HotEdge, please give SlideSense 
 
 ## Credits and license
 
-HotEdge is based on [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965,
-which did the hard work of reading the trackpad, the HUD and the volume and brightness control.
-HotEdge adds Second Finger mode, top-edge seeking, the three-finger tap, the new HUD and icon,
-and fixes for media keys and accidental triggers.
+HotEdge is the third fork of [SlideSense](https://github.com/shashvat1965/slidesense) by
+shashvat1965, which did the hard work of reading the trackpad, the HUD and the volume and
+brightness control. [m-alixn](https://github.com/m-alixn) forked it into SwipePad, adding Second
+Finger mode, top-edge seeking, the three-finger tap, the segmented HUD and new icons, direction
+locks, media-key fixes and reconnect after wake. HotEdge, forked from SwipePad by
+[aakku106](https://github.com/aakku106), adds the new name and logo, local-only distribution,
+Homebrew cask releases, pause in chosen apps, menu-bar pause and the HUD and seek fixes.
 
 MIT License. See [LICENSE](LICENSE).

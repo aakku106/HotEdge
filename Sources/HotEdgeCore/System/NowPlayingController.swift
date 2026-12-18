@@ -1,5 +1,11 @@
 import Foundation
 
+/// Now Playing surface used by `AppCoordinator`; tests inject a stub.
+protocol NowPlayingControlling: AnyObject {
+    func fetchPosition(_ completion: @escaping (NowPlayingController.Position?) -> Void)
+    func seek(to seconds: Double)
+}
+
 /// Reads and changes the position of whatever is playing right now
 /// (YouTube in a browser, Spotify, Music, ...).
 ///
@@ -96,3 +102,5 @@ public final class NowPlayingController {
         return Position(elapsed: elapsed, duration: duration)
     }
 }
+
+extension NowPlayingController: NowPlayingControlling {}

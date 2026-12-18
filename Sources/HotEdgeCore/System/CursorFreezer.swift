@@ -1,6 +1,13 @@
 import AppKit
 import CoreGraphics
 
+/// Cursor freeze surface used by `AppCoordinator`; tests inject a recorder.
+protocol CursorFreezing: AnyObject {
+    func begin()
+    func hold()
+    func end()
+}
+
 /// Keeps the pointer where it was while the user slides along an edge.
 ///
 /// The trackpad still reports the finger movement to the system (which would
@@ -37,3 +44,5 @@ public final class CursorFreezer {
         }
     }
 }
+
+extension CursorFreezer: CursorFreezing {}

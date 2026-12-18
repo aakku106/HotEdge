@@ -26,9 +26,17 @@ public final class StatusItemController {
     private var volumeItem: NSMenuItem?
     private var brightnessItem: NSMenuItem?
     private var enabledItem: NSMenuItem?
+    private var resumeItem: NSMenuItem?
+    private var pauseOneHourItem: NSMenuItem?
+    private var pauseUntilResumedItem: NSMenuItem?
+
+    private static let oneHourPauseDuration: TimeInterval = 60 * 60
 
     /// The installed menu, exposed for tests and snapshot tooling.
     var menu: NSMenu? { statusItem?.menu }
+
+    /// Whether the item shows in the menu bar, exposed for tests.
+    var isVisible: Bool { statusItem?.isVisible ?? false }
 
     /// Called just before the menu is displayed, so the app can refresh the
     /// live readouts without a timer running in the background.
@@ -100,9 +108,26 @@ public final class StatusItemController {
     /// Cheap update called about once a second and after every settings change.
     /// Never rebuilds the menu, so an open menu keeps its highlight.
     public func refresh() {
+        statusItem?.isVisible = store.settings.showMenuBarIcon
         updateButtonAppearance()
         updateReadouts()
-        enabledItem?.state = store.settings.enabled ? .on : .off
+
+        let settings = store.settings
+        enabledItem?.state = settings.enabled ? .on : .off
+
+        let now = Date()
+        let paused = settings.isPaused(at: now)
+        resumeItem?.isEnabled = paused
+        if settings.pausedUntilResumed {
+            pauseOneHourItem?.state = .off
+            pauseUntilResumedItem?.state = .on
+        } else if let until = settings.pausedUntil, until > now {
+            pauseOneHourItem?.state = .on
+            pauseUntilResumedItem?.state = .off
+        } else {
+            pauseOneHourItem?.state = .off
+            pauseUntilResumedItem?.state = .off
+        }
     }
 
     private func updateButtonAppearance() {
@@ -186,6 +211,15 @@ public final class StatusItemController {
 
         menu.addItem(.separator())
 
+        let resume = actionItem(title: "Resume", action: #selector(resume))
+        let pauseOneHour = actionItem(title: "Pause for 1 Hour", action: #selector(pauseForOneHour))
+        let pauseUntilResumed = actionItem(title: "Pause Until Resumed", action: #selector(pauseUntilResumed))
+        menu.addItem(resume)
+        menu.addItem(pauseOneHour)
+        menu.addItem(pauseUntilResumed)
+
+        menu.addItem(.separator())
+
         let enabled = NSMenuItem(
             title: "Enabled",
             action: #selector(toggleEnabled),
@@ -220,6 +254,9 @@ public final class StatusItemController {
         volumeItem = volume
         brightnessItem = brightness
         enabledItem = enabled
+        resumeItem = resume
+        pauseOneHourItem = pauseOneHour
+        pauseUntilResumedItem = pauseUntilResumed
         statusItem.menu = menu
 
         // AppKit decorates the "Settings…" item with a gear symbol as soon as
@@ -238,10 +275,31 @@ public final class StatusItemController {
         return item
     }
 
+    private func actionItem(title: String, action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
     // MARK: - Actions
 
     @objc private func toggleEnabled() {
         store.settings.enabled.toggle()
+        refresh()
+    }
+
+    @objc private func resume() {
+        store.settings.resume()
+        refresh()
+    }
+
+    @objc private func pauseForOneHour() {
+        store.settings.pause(for: Self.oneHourPauseDuration)
+        refresh()
+    }
+
+    @objc private func pauseUntilResumed() {
+        store.settings.pauseIndefinitely()
         refresh()
     }
 

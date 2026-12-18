@@ -6,8 +6,13 @@ private final class Recorder: SlideEngineDelegate {
     var begins: [EdgeAction] = []
     var updates: [(EdgeAction, Double)] = []
     var ends: [(EdgeAction, Double)] = []
+    var cancelledSlides: [EdgeAction] = []
     var ticks: [(EdgeAction, Double)] = []
     var commands: [MediaCommand] = []
+    var scrubBegins = 0
+    var scrubUpdates: [Double] = []
+    var scrubEnds: [Double] = []
+    var scrubCancels = 0
 
     func slideEngine(_ engine: SlideEngine, didBeginSlide target: EdgeAction) {
         begins.append(target)
@@ -21,12 +26,32 @@ private final class Recorder: SlideEngineDelegate {
         ends.append((target, level))
     }
 
+    func slideEngine(_ engine: SlideEngine, didCancelSlide target: EdgeAction) {
+        cancelledSlides.append(target)
+    }
+
     func slideEngine(_ engine: SlideEngine, didTick target: EdgeAction, level: Double) {
         ticks.append((target, level))
     }
 
     func slideEngine(_ engine: SlideEngine, didRecognize command: MediaCommand) {
         commands.append(command)
+    }
+
+    func slideEngineDidBeginScrub(_ engine: SlideEngine) {
+        scrubBegins += 1
+    }
+
+    func slideEngine(_ engine: SlideEngine, didUpdateScrub offset: Double) {
+        scrubUpdates.append(offset)
+    }
+
+    func slideEngine(_ engine: SlideEngine, didEndScrub offset: Double) {
+        scrubEnds.append(offset)
+    }
+
+    func slideEngineDidCancelScrub(_ engine: SlideEngine) {
+        scrubCancels += 1
     }
 }
 
@@ -90,7 +115,8 @@ final class SlideEngineTests: XCTestCase {
             TouchContact(id: 2, x: 0.5, y: 0.5, isTouching: true)
         ])
         engine.process(twoFingers)
-        XCTAssertEqual(recorder.ends.count, 1)
+        XCTAssertTrue(recorder.ends.isEmpty)
+        XCTAssertEqual(recorder.cancelledSlides, [.volume])
     }
 
     func testLevelStopsAtBounds() {
@@ -238,6 +264,110 @@ final class SlideEngineTests: XCTestCase {
         engine.process(frame(at: 0.04, x: 0.70, y: 0.45))
         engine.process(frame(at: 0.06, x: 0.55, y: 0.50))
         XCTAssertTrue(recorder.begins.isEmpty)
+    }
+
+    // MARK: - Paused apps
+
+    func testPausedConfigurationIgnoresGestures() {
+        let (engine, recorder) = makeEngine { $0.paused = true }
+
+        engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.6))
+        engine.process(frame(at: 0.04, x: 0.8, y: 0.05))
+        engine.process(frame(at: 0.06, x: 0.4, y: 0.05))
+        for index in 0..<2 {
+            let base = Double(index) * 0.2
+            engine.process(frame(at: base + 0.00, x: 0.95, y: 0.95))
+            engine.process(frame(at: base + 0.05, x: 0.95, y: 0.95))
+            engine.process(frame(at: base + 0.08, x: 0.95, y: 0.95, touching: false))
+        }
+
+        XCTAssertTrue(recorder.begins.isEmpty)
+        XCTAssertTrue(recorder.updates.isEmpty)
+        XCTAssertTrue(recorder.commands.isEmpty)
+        XCTAssertFalse(engine.isTrackingSlide)
+    }
+
+    func testPausingMidSlideCancelsGestureAndDropsFurtherFrames() {
+        let engine = SlideEngine()
+        var config = EngineConfiguration()
+        config.currentVolume = 0.5
+        engine.configuration = { config }
+        engine.modifiers = { [] }
+        let recorder = Recorder()
+        engine.delegate = recorder
+
+        engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.4))
+        XCTAssertTrue(engine.isTrackingSlide)
+        let updatesBeforePause = recorder.updates.count
+
+        config.paused = true
+        engine.process(frame(at: 0.04, x: 0.95, y: 0.6))
+        XCTAssertFalse(engine.isTrackingSlide)
+        XCTAssertTrue(recorder.ends.isEmpty)
+        XCTAssertEqual(recorder.cancelledSlides, [.volume])
+        XCTAssertEqual(recorder.updates.count, updatesBeforePause)
+
+        engine.process(frame(at: 0.06, x: 0.95, y: 0.8))
+        XCTAssertEqual(recorder.updates.count, updatesBeforePause)
+    }
+
+    // MARK: - Top edge scrubbing
+
+    func testTopEdgeScrubEmitsBeginUpdateAndEnd() {
+        let (engine, recorder) = makeEngine()
+
+        engine.process(frame(at: 0.0, x: 0.4, y: 0.95))
+        engine.process(frame(at: 0.02, x: 0.55, y: 0.95))
+
+        XCTAssertEqual(recorder.scrubBegins, 1)
+        XCTAssertEqual(recorder.scrubUpdates.last ?? 0, 0.15 / 0.75, accuracy: 0.0001)
+
+        engine.process(TouchFrame(timestamp: 0.2, contacts: []))
+
+        XCTAssertEqual(recorder.scrubEnds.count, 1)
+        XCTAssertEqual(recorder.scrubEnds.last ?? 0, 0.15 / 0.75, accuracy: 0.0001)
+        XCTAssertEqual(recorder.scrubCancels, 0)
+    }
+
+    func testResettingScrubCancelsInsteadOfEnding() {
+        let (engine, recorder) = makeEngine()
+
+        engine.process(frame(at: 0.0, x: 0.4, y: 0.95))
+        engine.process(frame(at: 0.02, x: 0.55, y: 0.95))
+        XCTAssertTrue(engine.isTrackingSlide)
+
+        engine.reset()
+
+        XCTAssertEqual(recorder.scrubCancels, 1)
+        XCTAssertTrue(recorder.scrubEnds.isEmpty)
+        XCTAssertFalse(engine.isTrackingSlide)
+    }
+
+    func testPausingMidScrubCancelsInsteadOfEnding() {
+        let engine = SlideEngine()
+        var config = EngineConfiguration()
+        engine.configuration = { config }
+        engine.modifiers = { [] }
+        let recorder = Recorder()
+        engine.delegate = recorder
+
+        engine.process(frame(at: 0.0, x: 0.4, y: 0.95))
+        engine.process(frame(at: 0.02, x: 0.55, y: 0.95))
+        XCTAssertTrue(engine.isTrackingSlide)
+        let updatesBeforePause = recorder.scrubUpdates.count
+
+        config.paused = true
+        engine.process(frame(at: 0.04, x: 0.65, y: 0.95))
+
+        XCTAssertFalse(engine.isTrackingSlide)
+        XCTAssertEqual(recorder.scrubCancels, 1)
+        XCTAssertTrue(recorder.scrubEnds.isEmpty)
+        XCTAssertEqual(recorder.scrubUpdates.count, updatesBeforePause)
+
+        engine.process(frame(at: 0.06, x: 0.75, y: 0.95))
+        XCTAssertEqual(recorder.scrubUpdates.count, updatesBeforePause)
     }
 
     func testSecondFingerModeIgnoresTwoFingerSwipe() {

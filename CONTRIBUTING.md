@@ -50,6 +50,7 @@ Sources/HotEdgeCore/
   UI/          Menu bar item, settings window, HUD
 Sources/HotEdge/     entry point, --dump-touches, --diagnose, --demo-hud
 Tests/HotEdgeCoreTests/
+docs/                screenshots and developer notes ([pause flow](docs/pause-flow.md))
 ```
 
 Two rules keep this maintainable:
@@ -70,9 +71,10 @@ make snapshots
 open Snapshots
 ```
 
-That renders, at 2×, the HUD in nine states (0 %, 1 %, 50 %, 100 %, muted,
-brightness and the three media glyphs, light and dark) plus all four settings
-tabs in both appearances. Review the images, then commit only what changed.
+That renders, at 2×, every HUD state (levels, muted, brightness, top-edge seek
+forward/backward, media glyphs and the "Nothing playing" message, light and
+dark) plus every settings tab in both appearances. Review the images, then
+commit only what changed.
 
 There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),
 settings content 540 wide with a 515 pt base height (measured height can grow on

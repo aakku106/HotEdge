@@ -1,6 +1,18 @@
 import CoreAudio
 import Foundation
 
+/// Audio surface used by `AppCoordinator`; tests inject a stub.
+protocol AudioControlling: AnyObject {
+    var level: Double { get }
+    var isMuted: Bool { get }
+    var onChange: (() -> Void)? { get set }
+    func setLevel(_ level: Double)
+    func toggleMute()
+    func refresh()
+    func startObserving()
+    func stopObserving()
+}
+
 /// Reads and writes the system output volume with CoreAudio.
 ///
 /// Devices differ: some expose a virtual master volume, others only per-channel
@@ -273,3 +285,5 @@ public final class AudioController: LevelController {
         return status == noErr && settable.boolValue
     }
 }
+
+extension AudioController: AudioControlling {}

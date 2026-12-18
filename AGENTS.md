@@ -14,9 +14,11 @@ no third-party dependencies.
   `io.github.aakku106.hotedge.settings.v1`, notification
   `io.github.aakku106.hotedge.settingsDidChange`, window autosave name
   `HotEdgeSettingsWindow`, snapshot env var `HOTEDGE_SNAPSHOT_DIR`.
-  `SettingsStore` migrates the old SwipePad settings once from the
-  `io.github.m-alixon.swipepad` domain (`io.github.slidesense.settings.v1`).
-  Changing persisted keys again needs another migration or saved settings reset.
+  `SettingsStore` migrates old settings once from both predecessor domains —
+  `io.github.m-alixon.swipepad` (SwipePad) first, then `io.github.slidesense`
+  (SlideSense) — under the shared old key `io.github.slidesense.settings.v1`,
+  skipping malformed or missing data. Changing persisted keys again needs
+  another migration or saved settings reset.
 
 ## Commands
 
@@ -38,7 +40,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 60 tests, 3 skipped. The 3 skipped are opt-in snapshot tests gated on
+`swift test` passes: 98 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -46,8 +48,9 @@ no third-party dependencies.
 - `Sources/HotEdge/main.swift`: entrypoint only (CLI flags, then `AppDelegate`/`AppCoordinator`).
 - `Sources/HotEdgeCore/Model/`: pure, testable logic — `SlideEngine` (consumes
   `TouchFrame`s and emits delegate events; no AppKit/I/O), `EdgeGeometry`, `Settings`
-  (JSON in UserDefaults; forgiving decoding: missing keys default, unknown keys ignored).
-  Add gesture tests to `SlideEngineTests` instead of testing by hand.
+  (JSON in UserDefaults; forgiving decoding: missing keys default, unknown keys ignored,
+  malformed paused-app entries skipped). Add gesture tests to `SlideEngineTests`
+  instead of testing by hand.
 - `Sources/HotEdgeCore/Multitouch/`: `dlopen`s private `MultitouchSupport.framework`;
   hardcoded 96-byte `MTTouch` layout; normalized 0…1 coords with y toward the screen;
   `flipVertical` handles inverted pads.
@@ -58,11 +61,20 @@ no third-party dependencies.
   private — do not add network calls, analytics or telemetry (the GitHub updater
   was removed).
 - `Sources/HotEdgeCore/UI/`: HUD (`HUDMetrics`: 300×64, 16 segments, exact layout
-  assertions), status item (`StatusItemDataSource` protocol), SwiftUI settings window
-  (base content 540×515; `measuredHeight()` may grow if a tab needs more).
+  assertions), status item (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
+  hides the item with `NSStatusItem.isVisible` while the app keeps running, and
+  `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
+  SwiftUI settings window (base content 540×515; `measuredHeight()` may grow if a tab
+  needs more, capped at 720 so long paused-app lists scroll instead of stretching the
+  window).
+- `docs/pause-flow.md` has the frontmost-app/menu-bar pause sequence diagram.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
-  arrive on the framework's touch thread; UI/audio work is hopped to main. Hardware/system
-  access sits behind protocols or injection points (`LevelController`, `StatusItemDataSource`,
+  arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
+  `NSWorkspace.didActivateApplicationNotification` and sets `EngineConfiguration.paused`
+  while the frontmost app is in `Settings.pausedApps` or the menu-bar pause is active
+  (`pausedUntilResumed` / `pausedUntil`, with a one-shot timer to expire the timed pause),
+  dropping gestures and releasing the frozen cursor. Hardware/system access sits behind
+  protocols or injection points (`LevelController`, `StatusItemDataSource`,
   `PermissionState`) so tests never touch real hardware or trigger permission prompts.
 
 ## Conventions and constraints

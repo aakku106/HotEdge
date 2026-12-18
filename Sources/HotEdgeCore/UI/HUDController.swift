@@ -7,6 +7,18 @@ public enum MediaSymbol: CaseIterable, Sendable {
     case previous
 }
 
+/// UI surface used by `AppCoordinator`; tests inject a recorder instead of a
+/// real panel.
+protocol HUDControlling: AnyObject {
+    func show(edge: EdgeAction, level: Double, muted: Bool)
+    func showScrub(position: Double, duration: Double, forward: Bool)
+    func showMedia(_ symbol: MediaSymbol)
+    func showMessage(_ text: String)
+    func dismiss()
+}
+
+extension HUDController: HUDControlling {}
+
 /// Borderless, non-activating panel that hosts the HUD. It can never become key
 /// or main, so showing it never pulls focus away from the app in front.
 private final class HUDPanel: NSPanel {
@@ -76,6 +88,15 @@ public final class HUDController {
         }
     }
 
+    /// A short status message, e.g. "Nothing playing" when a top-edge seek
+    /// has nothing to control.
+    public func showMessage(_ text: String) {
+        onMain { [weak self] in
+            guard let self else { return }
+            self.presentMessage(text)
+        }
+    }
+
     public func dismiss() {
         onMain { [weak self] in
             self?.hidePanel(immediately: true)
@@ -141,6 +162,23 @@ public final class HUDController {
         applyAppearance(to: panel)
 
         hudView?.configure(media: symbol, appearance: store.settings.appearance)
+        hudView?.layoutSubtreeIfNeeded()
+
+        position(panel)
+        fadeIn(panel)
+        scheduleAutoHide()
+    }
+
+    private func presentMessage(_ text: String) {
+        guard store.settings.showHUD else {
+            hidePanel(immediately: true)
+            return
+        }
+
+        let panel = ensurePanel()
+        applyAppearance(to: panel)
+
+        hudView?.configure(message: text, appearance: store.settings.appearance)
         hudView?.layoutSubtreeIfNeeded()
 
         position(panel)

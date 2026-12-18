@@ -139,6 +139,56 @@ final class HUDLayoutTests: XCTestCase {
         XCTAssertTrue(hud.fillLayer.isHidden)
     }
 
+    // MARK: - Scrub state
+
+    func testScrubShowsTimeAndShortensBar() {
+        let hud = laidOut(makeHUD())
+        hud.configure(scrubPosition: 83, duration: 244, forward: true, appearance: .dark, animated: false)
+        laidOut(hud)
+
+        XCTAssertTrue(hud.showsTime)
+        XCTAssertFalse(hud.timeLabel.isHidden)
+        XCTAssertEqual(hud.timeLabel.stringValue, "1:23 / 4:04")
+        XCTAssertEqual(hud.timeLabel.frame, CGRect(x: 194, y: 23, width: 84, height: 18))
+        XCTAssertEqual(hud.barRect, CGRect(x: 70, y: 30, width: 114, height: 4))
+        XCTAssertEqual(hud.fillWidth, 114 * 83 / 244, accuracy: 0.0001)
+        XCTAssertEqual(hud.iconSymbolName, "forward.fill")
+
+        hud.configure(scrubPosition: 83, duration: 244, forward: false, appearance: .dark, animated: false)
+        laidOut(hud)
+
+        XCTAssertEqual(hud.iconSymbolName, "backward.fill")
+        XCTAssertEqual(hud.timeLabel.stringValue, "1:23 / 4:04")
+    }
+
+    // MARK: - Message state
+
+    func testMessageHidesBarAndCentresText() {
+        let hud = laidOut(makeHUD())
+        hud.configure(message: "Nothing playing", appearance: .dark)
+        laidOut(hud)
+
+        XCTAssertEqual(hud.messageLabel.stringValue, "Nothing playing")
+        XCTAssertFalse(hud.messageLabel.isHidden)
+        XCTAssertTrue(hud.iconView.isHidden)
+        XCTAssertTrue(hud.trackLayer.isHidden)
+        XCTAssertTrue(hud.fillLayer.isHidden)
+        XCTAssertEqual(hud.messageLabel.frame, CGRect(x: 22, y: 22, width: 256, height: 20))
+    }
+
+    func testMessageDoesNotLeakIntoLevelHUD() {
+        let hud = laidOut(makeHUD())
+        hud.configure(message: "Nothing playing", appearance: .dark)
+        laidOut(hud)
+
+        hud.configure(edge: .volume, level: 0.5, muted: false, appearance: .dark, animated: false)
+        laidOut(hud)
+
+        XCTAssertTrue(hud.messageLabel.isHidden)
+        XCTAssertFalse(hud.iconView.isHidden)
+        XCTAssertFalse(hud.trackLayer.isHidden)
+    }
+
     // MARK: - Muted state
 
     func testMutedStateUsesSlashSymbolAndDimmedFill() {
@@ -179,13 +229,17 @@ final class HUDLayoutTests: XCTestCase {
             )
         }
         XCTAssertNotNil(NSImage(systemSymbolName: "speaker.slash.fill", accessibilityDescription: nil))
+        XCTAssertNotNil(NSImage(systemSymbolName: "forward.fill", accessibilityDescription: nil))
+        XCTAssertNotNil(NSImage(systemSymbolName: "backward.fill", accessibilityDescription: nil))
     }
 
     // MARK: - Snapshots
 
     private enum SnapshotState {
         case level(EdgeAction, Double, Bool)
+        case scrub(position: Double, duration: Double, forward: Bool)
         case media(MediaSymbol)
+        case message(String)
 
         var name: String {
             switch self {
@@ -194,12 +248,16 @@ final class HUDLayoutTests: XCTestCase {
                     return "muted-\(Int((level * 100).rounded()))"
                 }
                 return "\(edge.rawValue)-\(Int((level * 100).rounded()))"
+            case let .scrub(_, _, forward):
+                return forward ? "scrub-forward" : "scrub-backward"
             case let .media(symbol):
                 switch symbol {
                 case .playPause: return "media-playpause"
                 case .next: return "media-next"
                 case .previous: return "media-previous"
                 }
+            case .message:
+                return "message-nothing-playing"
             }
         }
     }
@@ -211,9 +269,12 @@ final class HUDLayoutTests: XCTestCase {
         .level(.volume, 1.0, false),
         .level(.volume, 0.6, true),
         .level(.brightness, 0.86, false),
+        .scrub(position: 83, duration: 244, forward: true),
+        .scrub(position: 150, duration: 244, forward: false),
         .media(.playPause),
         .media(.next),
-        .media(.previous)
+        .media(.previous),
+        .message("Nothing playing")
     ]
 
     func testSnapshotRendersEveryState() throws {
@@ -244,8 +305,18 @@ final class HUDLayoutTests: XCTestCase {
                         appearance: appearance,
                         animated: false
                     )
+                case let .scrub(position, duration, forward):
+                    hud.configure(
+                        scrubPosition: position,
+                        duration: duration,
+                        forward: forward,
+                        appearance: appearance,
+                        animated: false
+                    )
                 case let .media(symbol):
                     hud.configure(media: symbol, appearance: appearance)
+                case let .message(text):
+                    hud.configure(message: text, appearance: appearance)
                 }
 
                 hud.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)

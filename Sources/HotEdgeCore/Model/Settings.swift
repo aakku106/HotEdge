@@ -78,6 +78,46 @@ public enum AppearanceMode: String, Codable, CaseIterable, Sendable, Identifiabl
     }
 }
 
+/// An app where HotEdge pauses automatically while it is frontmost.
+public struct PausedApp: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public var bundleIdentifier: String
+    public var name: String
+
+    public var id: String { bundleIdentifier }
+
+    public init(bundleIdentifier: String, name: String) {
+        self.bundleIdentifier = bundleIdentifier
+        self.name = name
+    }
+}
+
+public extension PausedApp {
+    /// Builds an entry from a picked `.app` bundle, or returns `nil` when the
+    /// bundle has no usable identifier.
+    init?(applicationURL url: URL) {
+        guard let bundle = Bundle(url: url),
+              let identifier = bundle.bundleIdentifier,
+              !identifier.isEmpty else {
+            return nil
+        }
+        let fallback = url.deletingPathExtension().lastPathComponent
+        let candidate = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? fallback
+        let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.init(bundleIdentifier: identifier, name: trimmed.isEmpty ? fallback : trimmed)
+    }
+}
+
+/// The menu-bar pause that is currently configured, if any.
+public enum PauseOption: Equatable, Sendable {
+    case none
+    /// "Pause for 1 Hour": active until the stored date.
+    case timed(until: Date)
+    /// "Pause Until Resumed".
+    case untilResumed
+}
+
 /// Everything the user can change. Persisted as JSON in `UserDefaults`.
 public struct Settings: Codable, Equatable, Sendable {
     /// Master switch – stops the touch pipeline when off.
@@ -87,13 +127,13 @@ public struct Settings: Codable, Equatable, Sendable {
     public var leftEdge: EdgeAction = .brightness
     public var rightEdge: EdgeAction = .volume
     /// How far in from the edge, as a fraction of the trackpad width/height.
-    public var edgeWidth: Double = 0.18
+    public var edgeWidth: Double = 0.05
     /// Only react in the lower quarter of the left/right edges.
     public var bottomQuarterOnly: Bool = false
     /// Multiplies how far a slide has to travel to cover the full range.
-    public var sensitivity: Double = 1.0
+    public var sensitivity: Double = 1.1
     /// Require a modifier key to be held before an edge starts responding.
-    public var requireModifier: ModifierRequirement = .none
+    public var requireModifier: ModifierRequirement = .secondFinger
     /// Some trackpads report the vertical axis the other way round.
     public var flipVerticalEdges: Bool = false
 
@@ -102,13 +142,13 @@ public struct Settings: Codable, Equatable, Sendable {
     public var preciseSliding: Bool = false
     public var fineControlWithModifiers: Bool = true
     public var hapticsEnabled: Bool = true
-    public var hapticStrength: HapticStrength = .medium
+    public var hapticStrength: HapticStrength = .light
 
     // Extras
     public var quickMuteEnabled: Bool = true
     public var mediaStripEnabled: Bool = true
     public var mediaStripReverse: Bool = false
-    public var tapToPlayEnabled: Bool = false
+    public var tapToPlayEnabled: Bool = true
     /// In Second Finger mode, also let one finger swipe the very bottom edge.
     public var mediaStripOneFinger: Bool = false
     /// Slide sideways along the top edge to move through the current media.
@@ -119,8 +159,21 @@ public struct Settings: Codable, Equatable, Sendable {
 
     // Appearance
     public var showHUD: Bool = true
+    /// When off, the app keeps running without a menu bar item; opening the
+    /// app again shows Settings.
+    public var showMenuBarIcon: Bool = true
     public var appearance: AppearanceMode = .system
-    public var openAtLogin: Bool = false
+    public var openAtLogin: Bool = true
+
+    // Apps
+    /// Apps where gestures are paused while they are in front.
+    public var pausedApps: [PausedApp] = []
+
+    // Pause
+    /// True when the user chose "Pause Until Resumed" from the menu bar.
+    public var pausedUntilResumed: Bool = false
+    /// End date of a "Pause for 1 Hour" chosen from the menu bar.
+    public var pausedUntil: Date? = nil
 
     /// Set once the onboarding assistant has been shown.
     public var hasCompletedSetup: Bool = false
@@ -153,9 +206,96 @@ public struct Settings: Codable, Equatable, Sendable {
         topScrubEnabled = try c.decodeIfPresent(Bool.self, forKey: .topScrubEnabled) ?? d.topScrubEnabled
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
+        showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon
         appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
         openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? d.openAtLogin
+        if let entries = try? c.decodeIfPresent([LossyDecodable<PausedApp>].self, forKey: .pausedApps) {
+            var apps: [PausedApp] = []
+            for entry in entries {
+                guard let app = entry.value,
+                      !app.bundleIdentifier.isEmpty,
+                      !apps.contains(where: { $0.bundleIdentifier == app.bundleIdentifier }) else {
+                    continue
+                }
+                apps.append(app)
+            }
+            pausedApps = apps
+        } else {
+            pausedApps = d.pausedApps
+        }
+        pausedUntilResumed = try c.decodeIfPresent(Bool.self, forKey: .pausedUntilResumed) ?? d.pausedUntilResumed
+        pausedUntil = try c.decodeIfPresent(Date.self, forKey: .pausedUntil) ?? d.pausedUntil
         hasCompletedSetup = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedSetup) ?? d.hasCompletedSetup
+    }
+
+    // MARK: - Pause
+
+    /// The pause configured in the menu bar, ignoring whether a timed pause
+    /// has already expired.
+    public var pauseOption: PauseOption {
+        if pausedUntilResumed { return .untilResumed }
+        if let pausedUntil { return .timed(until: pausedUntil) }
+        return .none
+    }
+
+    /// Whether gestures are paused by the menu-bar pause right now.
+    public func isPaused(at date: Date = Date()) -> Bool {
+        switch pauseOption {
+        case .none:
+            return false
+        case .untilResumed:
+            return true
+        case let .timed(until):
+            return until > date
+        }
+    }
+
+    /// Starts a timed menu-bar pause (one hour in the UI).
+    public mutating func pause(for duration: TimeInterval, from date: Date = Date()) {
+        pausedUntilResumed = false
+        pausedUntil = date.addingTimeInterval(duration)
+    }
+
+    /// Pauses until the user chooses Resume.
+    public mutating func pauseIndefinitely() {
+        pausedUntilResumed = true
+        pausedUntil = nil
+    }
+
+    /// Ends any menu-bar pause and resumes gestures.
+    public mutating func resume() {
+        pausedUntilResumed = false
+        pausedUntil = nil
+    }
+
+    /// Clears a timed pause once its time is up. Returns whether anything changed.
+    @discardableResult
+    public mutating func clearExpiredPause(at date: Date = Date()) -> Bool {
+        guard !pausedUntilResumed, let pausedUntil, pausedUntil <= date else { return false }
+        self.pausedUntil = nil
+        return true
+    }
+
+    /// Whether gestures are paused in the app with this bundle identifier.
+    public func isPaused(bundleIdentifier: String?) -> Bool {
+        guard let bundleIdentifier, !bundleIdentifier.isEmpty else { return false }
+        return pausedApps.contains { $0.bundleIdentifier == bundleIdentifier }
+    }
+
+    /// Adds an app to the pause list, replacing an existing entry with the same
+    /// bundle identifier so its display name can update.
+    public mutating func addPausedApp(_ app: PausedApp) {
+        guard !app.bundleIdentifier.isEmpty else { return }
+        if let index = pausedApps.firstIndex(where: { $0.bundleIdentifier == app.bundleIdentifier }) {
+            pausedApps[index] = app
+        } else {
+            pausedApps.append(app)
+        }
+    }
+
+    /// Removes the app with this bundle identifier from the pause list.
+    public mutating func removePausedApp(bundleIdentifier: String) {
+        pausedApps.removeAll { $0.bundleIdentifier == bundleIdentifier }
     }
 
     /// The action configured for a given edge.
@@ -182,10 +322,14 @@ public final class SettingsStore: ObservableObject {
 
     private static let key = "io.github.aakku106.hotedge.settings.v1"
 
-    /// Settings written by the old SwipePad app live in its own preferences
-    /// domain under the old SlideSense key.
+    /// Settings written by both older apps live under the old SlideSense key.
     private static let legacyKey = "io.github.slidesense.settings.v1"
-    private static let legacyDomain = "io.github.m-alixon.swipepad"
+    /// Old preference domains in priority order: SwipePad (the direct
+    /// predecessor), then SlideSense (the original app).
+    private static let legacyDomains = [
+        "io.github.m-alixon.swipepad",
+        "io.github.slidesense"
+    ]
 
     @Published public var settings: Settings {
         didSet {
@@ -199,27 +343,36 @@ public final class SettingsStore: ObservableObject {
 
     /// - Parameters:
     ///   - defaults: Where HotEdge stores its settings.
-    ///   - legacyDefaults: Old SwipePad defaults to migrate from on first launch.
-    ///     Defaults to the old app's domain only for the real standard defaults,
-    ///     so tests and `--demo-hud` never read or write real preferences.
-    public init(defaults: UserDefaults = .standard, legacyDefaults: UserDefaults? = nil) {
+    ///   - legacyDefaults: Old apps' defaults to migrate from on first launch,
+    ///     in priority order (SwipePad, then SlideSense). Defaults to those
+    ///     domains only for the real standard defaults, so tests and
+    ///     `--demo-hud` never read or write real preferences.
+    public init(defaults: UserDefaults = .standard, legacyDefaults: [UserDefaults]? = nil) {
         self.defaults = defaults
         if let data = defaults.data(forKey: Self.key),
            let decoded = try? JSONDecoder().decode(Settings.self, from: data) {
             settings = decoded
-        } else if let legacy = legacyDefaults ?? Self.defaultLegacyDefaults(for: defaults),
-                  let data = legacy.data(forKey: Self.legacyKey),
-                  let decoded = try? JSONDecoder().decode(Settings.self, from: data) {
+            return
+        }
+
+        // Try each old app in order, skipping missing or malformed data so a
+        // corrupt SwipePad file still falls back to SlideSense.
+        for legacy in legacyDefaults ?? Self.defaultLegacyDefaults(for: defaults) {
+            guard let data = legacy.data(forKey: Self.legacyKey),
+                  let decoded = try? JSONDecoder().decode(Settings.self, from: data) else {
+                continue
+            }
             settings = decoded
             defaults.set(data, forKey: Self.key)
-        } else {
-            settings = Settings()
+            return
         }
+
+        settings = Settings()
     }
 
-    private static func defaultLegacyDefaults(for defaults: UserDefaults) -> UserDefaults? {
-        guard defaults === UserDefaults.standard else { return nil }
-        return UserDefaults(suiteName: legacyDomain)
+    private static func defaultLegacyDefaults(for defaults: UserDefaults) -> [UserDefaults] {
+        guard defaults === UserDefaults.standard else { return [] }
+        return legacyDomains.compactMap { UserDefaults(suiteName: $0) }
     }
 
     public func save() {
@@ -234,4 +387,14 @@ public final class SettingsStore: ObservableObject {
 
 public extension Notification.Name {
     static let hotEdgeSettingsDidChange = Notification.Name("io.github.aakku106.hotedge.settingsDidChange")
+}
+
+/// Decodes a value when possible and yields `nil` otherwise, so one bad entry
+/// in an array does not discard the rest or the whole settings file.
+private struct LossyDecodable<Value: Decodable>: Decodable {
+    let value: Value?
+
+    init(from decoder: Decoder) throws {
+        value = try? Value(from: decoder)
+    }
 }

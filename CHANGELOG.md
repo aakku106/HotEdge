@@ -4,23 +4,116 @@ All notable changes to HotEdge are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Entries up to 0.1.3 come from the upstream [SlideSense](https://github.com/shashvat1965/slidesense)
-project and the SwipePad fork that HotEdge continues.
+## Lineage and credits
+
+HotEdge is the third fork in a chain of MIT-licensed trackpad apps. Every
+release section below names the project and author responsible for its changes.
+
+1. **SlideSense** — created by [shashvat1965](https://github.com/shashvat1965).
+   Releases 0.1.0–0.1.3: the original app with trackpad edge volume and
+   brightness, HUD, haptics, media strip, settings, tests and release tooling.
+2. **SwipePad** — forked from SlideSense by
+   [m-alixn](https://github.com/m-alixn) (formerly m-alixon). Releases
+   1.0.0–1.0.1: Second Finger mode, top-edge seeking, the three-finger play/pause
+   tap, a segmented macOS-style HUD and new icons, direction locks, media-key
+   fixes and reliable trackpad reconnection after wake.
+3. **HotEdge** — forked from SwipePad by
+   [aakku106](https://github.com/aakku106). Release 0.0.1: fully offline app, new
+   name and bundle id with settings migration, new logo and Liquid Glass
+   styling, Homebrew cask releases, pause in chosen apps, menu-bar pause and the
+   HUD/seek fixes listed below.
 
 ## [Unreleased]
+
+_No changes yet._
+
+## [0.0.1] — 2026-12-18
+
+*HotEdge fork — changes by [aakku106](https://github.com/aakku106).*
+
+### Added
+- **Hide the menu bar icon.** Settings → General → Menu Bar has a **Show Menu
+  Bar Icon** switch. When off, HotEdge keeps running without taking up menu bar
+  space; opening HotEdge again from Finder, Spotlight or Launchpad shows
+  Settings to turn it back on. Adapted from
+  [imuhammadnadeem](https://github.com/imuhammadnadeem)'s
+  [SlideSense PR #15](https://github.com/shashvat1965/slidesense/pull/15).
+- **Menu-bar pause.** The menu bar menu now has **Resume**, **Pause for 1 Hour**
+  and **Pause Until Resumed**. A timed pause ends automatically and its
+  remaining time survives relaunching; the active option is checkmarked.
+- **Pause in chosen apps.** Settings → Apps lets you pick games or drawing apps
+  where HotEdge turns every gesture off automatically while that app is in
+  front. Entries are stored by bundle identifier, survive relaunches and can be
+  removed at any time.
+- **Haptic feedback for every gesture.** Top-edge seeking ticks while you scrub
+  and buzzes when you let go; play/pause, track skips and mute give a confirming
+  buzz. Volume and brightness keep their step ticks, and all haptics follow the
+  Haptics switch and Strength setting.
+- The top-edge seek now shows a short **"Nothing playing"** HUD message when
+  nothing is playing or macOS blocks the Now Playing lookup, instead of doing
+  nothing.
+- **Homebrew cask.** Releases can be installed with
+  `brew tap aakku106/tap && brew install --cask hotedge`; the release workflow
+  publishes `HotEdge-0.0.1.zip` and updates `Casks/hotedge.rb` in the tap
+  automatically.
+- A new HotEdge logo across the app icon, README and release preview, plus
+  native Liquid Glass styling on macOS 26 and later.
+
+### Fixed
+- Disabling HotEdge in the middle of a slide now releases the frozen cursor
+  immediately instead of leaving it hidden until the next gesture or relaunch.
 
 ### Changed
 - **Renamed to HotEdge.** The app bundle is now `HotEdge.app` with bundle id
   `io.github.aakku106.hotedge`; Swift modules are `HotEdge` / `HotEdgeCore`.
-  Existing SwipePad settings are migrated once on first launch; macOS will ask
-  for Accessibility again because the bundle id changed.
+  Existing SwipePad or SlideSense settings are migrated once on first launch
+  (SwipePad wins if both exist); macOS will ask for Accessibility again because
+  the bundle id changed.
+- Fresh settings (and **Restore Defaults**) now use a narrower 5% edge width,
+  1.1× sensitivity, Second Finger as the required modifier, light haptics,
+  Tap to Play/Pause on, and Open at Login on.
 - The HotEdge app is fully local and private: the GitHub update checker, its
   Startup settings, the `--update-check`/`--update-install` flags and their tests
   were removed. New versions are installed manually or via a package manager.
 - `scripts/install.sh` builds and installs the app to `/Applications`
   (`INSTALL_DIR` overrides the destination).
+- Prebuilt releases are arm64-only and require macOS 13 Ventura or later.
+
+## [SwipePad 1.0.1] — 2026-12-17
+
+*SwipePad fork — changes by [m-alixn](https://github.com/m-alixn) (formerly m-alixon).*
+
+### Fixed
+- The trackpad reconnects reliably after deep sleep, screen wake or unlock by
+  retrying after 1.5 s, 5 s and 15 s instead of restarting only once.
+
+### Changed
+- A thank-you to shashvat1965 and SlideSense was added to the app and README.
+- GitHub links were updated after the account moved from `m-alixon` to
+  `m-alixn`.
+
+## [SwipePad 1.0.0] — 2026-12-16
+
+*SwipePad fork — changes by [m-alixn](https://github.com/m-alixn) (formerly m-alixon).*
+
+### Added
+- **Second Finger mode.** Rest one finger on the trackpad and slide with another
+  so normal two-finger scrolling and swiping never change volume or brightness.
+- **Top-edge seeking.** Slide sideways along the top edge to move backward or
+  forward in the current song or video.
+- **Three-finger tap.** Tap anywhere with three fingers to play or pause.
+- Bottom-edge next/previous in Second Finger mode, plus an optional one-finger
+  swipe on the very bottom edge.
+- **New look.** A macOS-style segmented HUD and new app and menu-bar icons.
+- Direction locks so normal swipes and scrolls are ignored.
+
+### Changed
+- Renamed to SwipePad with its own bundle id and update source.
+- Media keys use FAST/REWIND the way Apple keyboards do.
 
 ## [0.1.3] — 2026-11-03
+
+*SlideSense — changes by [shashvat1965](https://github.com/shashvat1965).*
 
 ### Added
 - **Automatic updates.** SlideSense checks GitHub releases once a day (and on
@@ -42,6 +135,8 @@ project and the SwipePad fork that HotEdge continues.
 
 ## [0.1.2] — 2026-11-03
 
+*SlideSense — changes by [shashvat1965](https://github.com/shashvat1965).*
+
 ### Fixed
 - The download was called *"damaged"* by Gatekeeper. Without a bundle signature
   the main executable only carries the linker's ad-hoc signature, which fails
@@ -53,6 +148,8 @@ project and the SwipePad fork that HotEdge continues.
 - Still no certificate, no Apple Developer account, no notarisation, no network.
 
 ## [0.1.1] — 2026-11-02
+
+*SlideSense — changes by [shashvat1965](https://github.com/shashvat1965).*
 
 ### Changed
 - The 1 Hz refresh timer is gone. Volume and mute now arrive as CoreAudio
@@ -67,6 +164,8 @@ project and the SwipePad fork that HotEdge continues.
 - Onboarding tour with a live trackpad map
 
 ## [0.1.0] — 2026-11-02
+
+*SlideSense — created by [shashvat1965](https://github.com/shashvat1965).*
 
 The first public release.
 
@@ -94,6 +193,9 @@ The first public release.
 - Builds are unsigned; downloaded copies need one right-click → Open.
 
 [Unreleased]: https://github.com/aakku106/HotEdge/commits/main
+[0.0.1]: https://github.com/aakku106/HotEdge/releases/tag/v0.0.1
+[SwipePad 1.0.1]: https://github.com/aakku106/HotEdge/commit/76ff252434d6bd065dc9c552ffc95a3c29e78306
+[SwipePad 1.0.0]: https://github.com/aakku106/HotEdge/commit/80853dae7d3db8685884c104018f3e3e61d02d96
 [0.1.3]: https://github.com/shashvat1965/slidesense/releases/tag/v0.1.3
 [0.1.2]: https://github.com/shashvat1965/slidesense/releases/tag/v0.1.2
 [0.1.1]: https://github.com/shashvat1965/slidesense/releases/tag/v0.1.1

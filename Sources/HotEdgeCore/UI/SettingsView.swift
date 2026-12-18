@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Observable mirror of the accessibility permission so the settings window
 /// can re-render the permission row when the system state changes.
@@ -34,6 +36,7 @@ public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
     case edges
     case feel
     case extras
+    case apps
     case startup
     case general
 
@@ -44,6 +47,7 @@ public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
         case .edges: return "Edges"
         case .feel: return "Feel"
         case .extras: return "Media"
+        case .apps: return "Apps"
         case .startup: return "Startup"
         case .general: return "General"
         }
@@ -71,6 +75,10 @@ struct SettingsView: View {
                 .tabItem { Text(SettingsTab.extras.title) }
                 .tag(SettingsTab.extras)
 
+            SettingsTabContent(tab: .apps, store: store, permissionState: permissionState)
+                .tabItem { Text(SettingsTab.apps.title) }
+                .tag(SettingsTab.apps)
+
             SettingsTabContent(tab: .startup, store: store, permissionState: permissionState)
                 .tabItem { Text(SettingsTab.startup.title) }
                 .tag(SettingsTab.startup)
@@ -93,6 +101,7 @@ struct SettingsTabContent: View {
     // @StateObject instead of @State: the @State macro needs a SwiftUI
     // plugin that only ships with full Xcode, not the Command Line Tools.
     @StateObject private var restoreAlert = RestoreAlertState()
+    @StateObject private var appPickerState = AppPickerState()
 
     var body: some View {
         Group {
@@ -100,6 +109,7 @@ struct SettingsTabContent: View {
             case .edges: edgesForm
             case .feel: feelForm
             case .extras: extrasForm
+            case .apps: appsForm
             case .startup: startupForm
             case .general: generalForm
             }
@@ -267,6 +277,62 @@ struct SettingsTabContent: View {
         .formStyle(.grouped)
     }
 
+    // MARK: - Apps
+
+    private var appsForm: some View {
+        Form {
+            Section {
+                if store.settings.pausedApps.isEmpty {
+                    Text("No paused apps. HotEdge stays active in every app.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(store.settings.pausedApps) { app in
+                        HStack(spacing: 10) {
+                            Image(nsImage: appIcon(for: app))
+                                .resizable()
+                                .frame(width: 24, height: 24)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(app.name)
+                                Text(app.bundleIdentifier)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            Spacer(minLength: 8)
+                            Button {
+                                store.settings.removePausedApp(bundleIdentifier: app.bundleIdentifier)
+                            } label: {
+                                Image(systemName: "minus.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Remove \(app.name)")
+                            .accessibilityLabel("Remove \(app.name)")
+                        }
+                    }
+                }
+
+                Button("Add App…") {
+                    chooseAppsToPause()
+                }
+                .hotEdgeGlassButton()
+            } header: {
+                Text("Paused Apps")
+            } footer: {
+                Text("HotEdge turns all gestures off while one of these apps is in front. Add games or drawing apps where edge touches happen by accident.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .alert("Couldn’t Add App", isPresented: $appPickerState.isFailureShown) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(appPickerState.failureMessage)
+        }
+    }
+
     // MARK: - Startup
 
     private var startupForm: some View {
@@ -345,6 +411,17 @@ struct SettingsTabContent: View {
             }
 
             Section {
+                Toggle("Show Menu Bar Icon", isOn: $store.settings.showMenuBarIcon)
+                    .toggleStyle(.switch)
+            } header: {
+                Text("Menu Bar")
+            } footer: {
+                Text("With the icon hidden, HotEdge keeps working. Open HotEdge again from Finder, Spotlight, or Launchpad to get back to these settings.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Button("Restore Defaults…") {
                     restoreAlert.isShown = true
                 }
@@ -369,6 +446,44 @@ struct SettingsTabContent: View {
     }
 
     // MARK: - Controls
+
+    private func chooseAppsToPause() {
+        let panel = NSOpenPanel()
+        panel.title = "Pause HotEdge in Apps"
+        panel.message = "Choose apps where HotEdge should turn gestures off."
+        panel.prompt = "Add"
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        guard panel.runModal() == .OK else { return }
+
+        var updated = store.settings
+        var failed: [String] = []
+        for url in panel.urls {
+            if let app = PausedApp(applicationURL: url) {
+                updated.addPausedApp(app)
+            } else {
+                failed.append(url.deletingPathExtension().lastPathComponent)
+            }
+        }
+        store.settings = updated
+
+        if !failed.isEmpty {
+            appPickerState.failureMessage = failed.count == 1
+                ? "“\(failed[0])” has no bundle identifier, so HotEdge can’t pause in it."
+                : "These apps have no bundle identifier, so HotEdge can’t pause in them: \(failed.joined(separator: ", "))."
+            appPickerState.isFailureShown = true
+        }
+    }
+
+    private func appIcon(for app: PausedApp) -> NSImage {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleIdentifier) {
+            return NSWorkspace.shared.icon(forFile: url.path)
+        }
+        return NSImage(named: NSImage.applicationIconName) ?? NSImage()
+    }
 
     private func actionPicker(_ selection: Binding<EdgeAction>) -> some View {
         Picker("", selection: selection) {
@@ -428,6 +543,12 @@ struct SettingsTabContent: View {
 /// Whether the "Restore default settings?" alert is showing.
 final class RestoreAlertState: ObservableObject {
     @Published var isShown = false
+}
+
+/// Whether the Apps tab's "couldn't add app" alert is showing.
+final class AppPickerState: ObservableObject {
+    @Published var isFailureShown = false
+    @Published var failureMessage = ""
 }
 
 /// Liquid Glass buttons on macOS 26+, standard bordered buttons before that.

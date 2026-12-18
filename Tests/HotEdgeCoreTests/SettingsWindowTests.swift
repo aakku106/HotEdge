@@ -98,7 +98,27 @@ final class SettingsWindowTests: XCTestCase {
             controller.selectTab(tab)
             XCTAssertEqual(controller.selectedTab, tab)
         }
-        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Edges", "Feel", "Media", "Startup", "General"])
+        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Edges", "Feel", "Media", "Apps", "Startup", "General"])
+    }
+
+    func testLongPausedAppsListDoesNotGrowWindowPastCap() {
+        let fixture = makeFixture()
+        for index in 0..<40 {
+            fixture.store.settings.addPausedApp(
+                PausedApp(bundleIdentifier: "com.example.App\(index)", name: "App \(index)")
+            )
+        }
+        let controller = SettingsWindowController(store: fixture.store)
+        let window = controller.prepareWindow()
+
+        XCTAssertGreaterThanOrEqual(
+            window.contentLayoutRect.height,
+            SettingsWindowController.contentSize.height
+        )
+        XCTAssertLessThanOrEqual(
+            window.contentLayoutRect.height,
+            SettingsWindowController.Layout.maximumHeight + 1
+        )
     }
 
     // MARK: - Permissions
@@ -233,6 +253,77 @@ final class SettingsWindowTests: XCTestCase {
                 XCTAssertEqual(rep.pixelsHigh, Int(size.height * scale))
             }
         }
+    }
+
+    /// Renders the Apps tab with entries, which the empty fixture cannot show.
+    func testWritesPausedAppsSnapshot() throws {
+        guard let directory = ProcessInfo.processInfo.environment["HOTEDGE_SNAPSHOT_DIR"] else {
+            throw XCTSkip("HOTEDGE_SNAPSHOT_DIR is not set")
+        }
+
+        let fixture = makeFixture()
+        fixture.store.settings.pausedApps = [
+            PausedApp(bundleIdentifier: "com.apple.Preview", name: "Preview"),
+            PausedApp(bundleIdentifier: "com.apple.dt.Xcode", name: "Xcode"),
+            PausedApp(bundleIdentifier: "com.example.Sketch", name: "Sketch")
+        ]
+        let base = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        let controller = SettingsWindowController(store: fixture.store)
+        let window = controller.prepareWindow()
+        window.isReleasedWhenClosed = false
+        window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+
+        controller.selectTab(.apps)
+        for (appearance, suffix) in [
+            (NSAppearance.Name.aqua, "light"),
+            (NSAppearance.Name.darkAqua, "dark")
+        ] {
+            window.appearance = NSAppearance(named: appearance)
+            try writeSnapshot(of: window, to: base, named: "settings-apps-paused-\(suffix).png")
+        }
+    }
+
+    private func writeSnapshot(
+        of window: NSWindow,
+        to directory: URL,
+        named name: String
+    ) throws {
+        window.layoutIfNeeded()
+        guard let hosting = window.contentView else {
+            return XCTFail("Window has no hosted content view")
+        }
+        hosting.layoutSubtreeIfNeeded()
+        hosting.displayIfNeeded()
+
+        let size = window.contentLayoutRect.size
+        let scale: CGFloat = 2
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(size.width * scale),
+            pixelsHigh: Int(size.height * scale),
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else {
+            return XCTFail("Could not create bitmap for \(name)")
+        }
+        rep.size = size
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+
+        guard let png = rep.representation(using: .png, properties: [:]) else {
+            return XCTFail("Could not encode PNG for \(name)")
+        }
+        let url = directory.appendingPathComponent(name)
+        try png.write(to: url)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
     }
 
     /// Renders the granted state of the General tab, which the normal pass
