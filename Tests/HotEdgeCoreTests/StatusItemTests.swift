@@ -119,6 +119,28 @@ final class StatusItemTests: XCTestCase {
         XCTAssertTrue(controller.isVisible)
     }
 
+    func testDeveloperBuildAlwaysKeepsMenuBarIconVisible() throws {
+        let suiteName = "io.github.aakku106.hotedge.statusitem.dev.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        // Copied production settings cannot hide XHotEdge's menu bar item.
+        let raw = #"{"showMenuBarIcon": false, "openAtLogin": true}"#
+        defaults.set(Data(raw.utf8), forKey: "io.github.aakku106.hotedge.settings.v1")
+
+        let devStore = SettingsStore(defaults: defaults, isDeveloperBuild: true)
+        let controller = StatusItemController(store: devStore, dataSource: source)
+        XCTAssertTrue(controller.isVisible)
+        XCTAssertTrue(devStore.settings.showMenuBarIcon)
+        XCTAssertFalse(devStore.settings.openAtLogin)
+
+        devStore.settings.showMenuBarIcon = false
+        controller.refresh()
+        XCTAssertTrue(controller.isVisible)
+    }
+
     func testMutedReadout() {
         let controller = makeController()
         source.isMuted = true

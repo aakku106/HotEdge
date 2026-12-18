@@ -108,7 +108,9 @@ public final class StatusItemController {
     /// Cheap update called about once a second and after every settings change.
     /// Never rebuilds the menu, so an open menu keeps its highlight.
     public func refresh() {
-        statusItem?.isVisible = store.settings.showMenuBarIcon
+        // XHotEdge must always keep a way back to Settings and Quit, even when
+        // copied settings or a direct write try to hide the menu bar item.
+        statusItem?.isVisible = store.isDeveloperBuild || store.settings.showMenuBarIcon
         updateButtonAppearance()
         updateReadouts()
 

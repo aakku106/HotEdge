@@ -325,15 +325,36 @@ public final class SettingsStore: ObservableObject {
     /// Settings written by both older apps live under the old SlideSense key.
     private static let legacyKey = "io.github.slidesense.settings.v1"
     /// Old preference domains in priority order: SwipePad (the direct
-    /// predecessor), then SlideSense (the original app).
-    private static let legacyDomains = [
+    /// predecessor), then SlideSense (the original app). The XHotEdge
+    /// developer domain is deliberately absent: production HotEdge must never
+    /// copy settings from the local test build.
+    static let legacyDomainIdentifiers = [
         "io.github.m-alixon.swipepad",
         "io.github.slidesense"
     ]
 
-    @Published public var settings: Settings {
-        didSet {
-            guard settings != oldValue else { return }
+    /// Whether this store belongs to the local XHotEdge developer test build.
+    /// XHotEdge always keeps the menu bar icon visible and never opens at
+    /// login, even when copied settings say otherwise.
+    public let isDeveloperBuild: Bool
+
+    @Published private var storedSettings: Settings
+
+    public var settings: Settings {
+        get {
+            var value = storedSettings
+            if isDeveloperBuild {
+                value.applyDeveloperBuildOverrides()
+            }
+            return value
+        }
+        set {
+            var normalized = newValue
+            if isDeveloperBuild {
+                normalized.applyDeveloperBuildOverrides()
+            }
+            guard normalized != storedSettings else { return }
+            storedSettings = normalized
             save()
             NotificationCenter.default.post(name: .hotEdgeSettingsDidChange, object: self)
         }
@@ -347,11 +368,21 @@ public final class SettingsStore: ObservableObject {
     ///     in priority order (SwipePad, then SlideSense). Defaults to those
     ///     domains only for the real standard defaults, so tests and
     ///     `--demo-hud` never read or write real preferences.
-    public init(defaults: UserDefaults = .standard, legacyDefaults: [UserDefaults]? = nil) {
+    ///   - isDeveloperBuild: Whether this is the XHotEdge developer test build.
+    public init(
+        defaults: UserDefaults = .standard,
+        legacyDefaults: [UserDefaults]? = nil,
+        isDeveloperBuild: Bool = HotEdgeBuild.isDeveloperBuild
+    ) {
         self.defaults = defaults
+        self.isDeveloperBuild = isDeveloperBuild
         if let data = defaults.data(forKey: Self.key),
            let decoded = try? JSONDecoder().decode(Settings.self, from: data) {
-            settings = decoded
+            let normalized = Self.normalized(decoded, isDeveloperBuild: isDeveloperBuild)
+            storedSettings = normalized
+            if normalized != decoded {
+                save()
+            }
             return
         }
 
@@ -362,17 +393,31 @@ public final class SettingsStore: ObservableObject {
                   let decoded = try? JSONDecoder().decode(Settings.self, from: data) else {
                 continue
             }
-            settings = decoded
-            defaults.set(data, forKey: Self.key)
+            let normalized = Self.normalized(decoded, isDeveloperBuild: isDeveloperBuild)
+            storedSettings = normalized
+            if normalized == decoded {
+                defaults.set(data, forKey: Self.key)
+            } else if let normalizedData = try? JSONEncoder().encode(normalized) {
+                defaults.set(normalizedData, forKey: Self.key)
+            }
             return
         }
 
-        settings = Settings()
+        storedSettings = Self.normalized(Settings(), isDeveloperBuild: isDeveloperBuild)
+    }
+
+    private static func normalized(_ settings: Settings, isDeveloperBuild: Bool) -> Settings {
+        guard isDeveloperBuild else { return settings }
+        var copy = settings
+        copy.applyDeveloperBuildOverrides()
+        return copy
     }
 
     private static func defaultLegacyDefaults(for defaults: UserDefaults) -> [UserDefaults] {
         guard defaults === UserDefaults.standard else { return [] }
-        return legacyDomains.compactMap { UserDefaults(suiteName: $0) }
+        return legacyDomainIdentifiers
+            .filter { !HotEdgeBuild.isDeveloper(identifier: $0) }
+            .compactMap { UserDefaults(suiteName: $0) }
     }
 
     public func save() {
@@ -382,6 +427,15 @@ public final class SettingsStore: ObservableObject {
 
     public func resetToDefaults() {
         settings = Settings()
+    }
+}
+
+private extension Settings {
+    /// XHotEdge is a local developer test build: it always keeps the menu bar
+    /// item visible and never registers itself to open at login.
+    mutating func applyDeveloperBuildOverrides() {
+        showMenuBarIcon = true
+        openAtLogin = false
     }
 }
 

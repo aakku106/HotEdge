@@ -8,12 +8,15 @@
 #   1. builds XHotEdge.app in the repository root,
 #   2. stops running XHotEdge, HotEdge, SwipePad and SlideSense processes,
 #   3. copies the latest available settings (HotEdge first, then SwipePad,
-#      then SlideSense) into XHotEdge's preferences,
+#      then SlideSense) into XHotEdge's preferences only — never the reverse;
+#      production HotEdge never reads XHotEdge's settings,
 #   4. opens XHotEdge and brings its Settings window to the front.
 #
-# Local development and testing only. XHotEdge is not for daily use and may
-# contain breaking changes or serious bugs. Your installed HotEdge.app is not
-# modified, but it is quit while you test XHotEdge.
+# XHotEdge always keeps its menu bar icon visible and never opens at login,
+# even when copied settings say otherwise. Local development and testing only:
+# XHotEdge is not for daily use and may contain breaking changes or serious
+# bugs. Your installed HotEdge.app is not modified, but it is quit while you
+# test XHotEdge.
 #
 #   ./scripts/dev-app.sh            # release build
 #   ./scripts/dev-app.sh --debug    # debug build
@@ -100,8 +103,9 @@ stop_app() {
 }
 
 # Copies SettingsStore's JSON data from one source preferences domain into
-# XHotEdge's preferences. Mirrors SettingsStore's priority and skips missing or
-# malformed data so the next source can be tried.
+# XHotEdge's preferences only, never production HotEdge's. Mirrors
+# SettingsStore's priority and skips missing or malformed data so the next
+# source can be tried.
 copy_settings() {
     local source_domain="$1"
     local key_path="$2"
@@ -171,5 +175,6 @@ sleep 0.8
 open "$DEV_APP"
 
 echo "==> XHotEdge is running"
+echo "    The menu bar icon always stays visible and XHotEdge never opens at login."
 echo "    Settings opens in front. XHotEdge has its own bundle id, so grant"
 echo "    Accessibility to XHotEdge separately if you test media keys."

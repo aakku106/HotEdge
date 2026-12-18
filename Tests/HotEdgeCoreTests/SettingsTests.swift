@@ -343,6 +343,127 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(store.settings, Settings())
     }
 
+    func testDeveloperBuildForcesMenuBarVisibleAndLoginDisabled() throws {
+        let suiteName = "io.github.aakku106.hotedge.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        // Simulates settings copied from production HotEdge.
+        let raw = #"{"sensitivity": 1.9, "showMenuBarIcon": false, "openAtLogin": true}"#
+        defaults.set(Data(raw.utf8), forKey: "io.github.aakku106.hotedge.settings.v1")
+
+        let store = SettingsStore(defaults: defaults, isDeveloperBuild: true)
+        XCTAssertEqual(store.settings.sensitivity, 1.9)
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertFalse(store.settings.openAtLogin)
+
+        let persisted = try XCTUnwrap(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+        let stored = try JSONDecoder().decode(Settings.self, from: persisted)
+        XCTAssertTrue(stored.showMenuBarIcon)
+        XCTAssertFalse(stored.openAtLogin)
+        XCTAssertEqual(stored.sensitivity, 1.9)
+
+        // Neither whole-value writes, SwiftUI-style property mutations nor
+        // key-path bindings can bypass the developer-build restrictions.
+        store.settings.showMenuBarIcon = false
+        store.settings.openAtLogin = true
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertFalse(store.settings.openAtLogin)
+
+        let menuBarKeyPath: ReferenceWritableKeyPath<SettingsStore, Bool> = \.settings.showMenuBarIcon
+        let loginKeyPath: ReferenceWritableKeyPath<SettingsStore, Bool> = \.settings.openAtLogin
+        store[keyPath: menuBarKeyPath] = false
+        store[keyPath: loginKeyPath] = true
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertFalse(store.settings.openAtLogin)
+
+        var edited = store.settings
+        edited.showMenuBarIcon = false
+        edited.openAtLogin = true
+        edited.sensitivity = 1.2
+        store.settings = edited
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertFalse(store.settings.openAtLogin)
+        XCTAssertEqual(store.settings.sensitivity, 1.2)
+
+        let updatedData = try XCTUnwrap(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+        let updated = try JSONDecoder().decode(Settings.self, from: updatedData)
+        XCTAssertTrue(updated.showMenuBarIcon)
+        XCTAssertFalse(updated.openAtLogin)
+        XCTAssertEqual(updated.sensitivity, 1.2)
+    }
+
+    func testDeveloperBuildNormalizesMigratedLegacySettings() throws {
+        let (legacySuite, legacy) = try makeDefaults("legacy")
+        let (suiteName, defaults) = try makeDefaults("tests")
+        defer {
+            legacy.removePersistentDomain(forName: legacySuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let oldJSON = #"{"sensitivity": 1.7, "showMenuBarIcon": false, "openAtLogin": true}"#
+        legacy.set(Data(oldJSON.utf8), forKey: "io.github.slidesense.settings.v1")
+
+        let store = SettingsStore(
+            defaults: defaults,
+            legacyDefaults: [legacy],
+            isDeveloperBuild: true
+        )
+        XCTAssertEqual(store.settings.sensitivity, 1.7)
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertFalse(store.settings.openAtLogin)
+
+        let migratedData = try XCTUnwrap(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+        let migrated = try JSONDecoder().decode(Settings.self, from: migratedData)
+        XCTAssertTrue(migrated.showMenuBarIcon)
+        XCTAssertFalse(migrated.openAtLogin)
+    }
+
+    func testDeveloperBuildResetToDefaultsKeepsRestrictions() throws {
+        let suiteName = "io.github.aakku106.hotedge.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let store = SettingsStore(defaults: defaults, isDeveloperBuild: true)
+        store.settings.edgeWidth = 0.4
+        store.resetToDefaults()
+
+        XCTAssertEqual(store.settings.edgeWidth, Settings().edgeWidth)
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertFalse(store.settings.openAtLogin)
+    }
+
+    func testProductionStoreKeepsMenuBarAndLoginPreferences() throws {
+        let suiteName = "io.github.aakku106.hotedge.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let raw = #"{"showMenuBarIcon": false, "openAtLogin": true}"#
+        defaults.set(Data(raw.utf8), forKey: "io.github.aakku106.hotedge.settings.v1")
+
+        let store = SettingsStore(defaults: defaults, isDeveloperBuild: false)
+        XCTAssertFalse(store.settings.showMenuBarIcon)
+        XCTAssertTrue(store.settings.openAtLogin)
+    }
+
+    func testProductionNeverMigratesXHotEdgeSettings() {
+        XCTAssertEqual(
+            SettingsStore.legacyDomainIdentifiers,
+            ["io.github.m-alixon.swipepad", "io.github.slidesense"]
+        )
+        XCTAssertFalse(
+            SettingsStore.legacyDomainIdentifiers.contains(HotEdgeBuild.developerBundleIdentifier)
+        )
+        XCTAssertEqual(HotEdgeBuild.developerBundleIdentifier, "io.github.aakku106.xhotedge")
+        XCTAssertFalse(HotEdgeBuild.isDeveloper(identifier: HotEdgeBuild.productionBundleIdentifier))
+    }
+
     func testSettingsChangePostsNotification() throws {
         let suiteName = "io.github.aakku106.hotedge.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

@@ -369,12 +369,12 @@ struct SettingsTabContent: View {
             Section {
                 Toggle("Open at Login", isOn: $store.settings.openAtLogin)
                     .toggleStyle(.switch)
-                    .disabled(!LoginItem.isSupported || LoginItem.isDeveloperBuild)
+                    .disabled(!LoginItem.isSupported || store.isDeveloperBuild)
             } header: {
                 Text("Startup")
             } footer: {
-                if LoginItem.isDeveloperBuild {
-                    Text("XHotEdge is a local developer test build; it does not open at login.")
+                if store.isDeveloperBuild {
+                    Text("XHotEdge is a local developer test build; it never opens at login.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } else if LoginItem.isSupported {
@@ -446,12 +446,19 @@ struct SettingsTabContent: View {
             Section {
                 Toggle("Show Menu Bar Icon", isOn: $store.settings.showMenuBarIcon)
                     .toggleStyle(.switch)
+                    .disabled(store.isDeveloperBuild)
             } header: {
                 Text("Menu Bar")
             } footer: {
-                Text("With the icon hidden, HotEdge keeps working. Open HotEdge again from Finder, Spotlight, or Launchpad to get back to these settings.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                if store.isDeveloperBuild {
+                    Text("XHotEdge is a local developer test build; the menu bar icon always stays visible.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("With the icon hidden, HotEdge keeps working. Open HotEdge again from Finder, Spotlight, or Launchpad to get back to these settings.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section {

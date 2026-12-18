@@ -14,12 +14,12 @@ final class SettingsWindowTests: XCTestCase {
         let suiteName: String
     }
 
-    private func makeFixture() -> Fixture {
+    private func makeFixture(isDeveloperBuild: Bool = false) -> Fixture {
         let suiteName = "HotEdgeTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         return Fixture(
-            store: SettingsStore(defaults: defaults),
+            store: SettingsStore(defaults: defaults, isDeveloperBuild: isDeveloperBuild),
             defaults: defaults,
             suiteName: suiteName
         )
@@ -85,6 +85,27 @@ final class SettingsWindowTests: XCTestCase {
                 height,
                 contentHeight + 0.5,
                 "\(tab.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
+            )
+        }
+    }
+
+    func testDeveloperBuildTabsFitWithoutClipping() {
+        let fixture = makeFixture(isDeveloperBuild: true)
+        let permissionState = PermissionState(isTrusted: true)
+        let controller = SettingsWindowController(store: fixture.store)
+        let window = controller.prepareWindow()
+
+        for tab in SettingsTab.allCases {
+            controller.selectTab(tab)
+            let height = SettingsWindowController.fittingHeight(
+                of: tab,
+                store: fixture.store,
+                permissionState: permissionState
+            )
+            XCTAssertLessThanOrEqual(
+                height,
+                window.contentLayoutRect.height + 0.5,
+                "\(tab.rawValue) needs \(height) pt but the window only offers \(window.contentLayoutRect.height) pt"
             )
         }
     }

@@ -17,8 +17,9 @@ no third-party dependencies.
   `SettingsStore` migrates old settings once from both predecessor domains —
   `io.github.m-alixon.swipepad` (SwipePad) first, then `io.github.slidesense`
   (SlideSense) — under the shared old key `io.github.slidesense.settings.v1`,
-  skipping malformed or missing data. Changing persisted keys again needs
-  another migration or saved settings reset.
+  skipping malformed or missing data. Production HotEdge must never import or
+  copy settings from the XHotEdge developer domain (`io.github.aakku106.xhotedge`).
+  Changing persisted keys again needs another migration or saved settings reset.
 
 ## Commands
 
@@ -41,12 +42,14 @@ no third-party dependencies.
   `XHotEdge.app` with bundle id `io.github.aakku106.xhotedge` (local
   development/testing only — not for daily use; may have breaking changes or
   serious bugs). It quits running XHotEdge/HotEdge/SwipePad/SlideSense, copies
-  their settings into XHotEdge and opens Settings. `XHotEdge.app` is gitignored;
-  `LoginItem` skips the dev bundle so it never registers at login.
+  their settings into XHotEdge and opens Settings. `XHotEdge.app` is gitignored.
+  XHotEdge always keeps its menu bar icon visible and never registers at login
+  (`SettingsStore` forces both values; `LoginItem` also skips the dev bundle).
+  Production HotEdge never copies XHotEdge's settings.
 
 ## Test status
 
-`swift test` passes: 98 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
+`swift test` passes: 107 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture

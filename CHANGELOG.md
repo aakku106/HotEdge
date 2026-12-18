@@ -29,8 +29,10 @@ release section below names the project and author responsible for its changes.
 - **Local developer test build.** `make dev` (or `./scripts/dev-app.sh`)
   builds `XHotEdge.app` with its own bundle id, stops running HotEdge, SwipePad
   and SlideSense, copies their latest settings into XHotEdge and opens Settings.
-  XHotEdge is for local development and testing only — not for daily use — and
-  never registers itself to open at login. The installed HotEdge app and its
+  XHotEdge is for local development and testing only — not for daily use. It
+  always keeps its menu bar icon visible and never registers itself to open at
+  login, even when copied settings say otherwise. Production HotEdge never
+  imports or copies XHotEdge's settings, and the installed HotEdge app and its
   settings are left untouched.
 - **Quit HotEdge from Settings.** Settings → General → Application now has a
   red **Quit HotEdge** button, so you can quit even when the menu bar icon is

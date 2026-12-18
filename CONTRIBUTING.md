@@ -98,10 +98,12 @@ Each run refreshes XHotEdge's settings from the source app; `XHotEdge.app` is
 gitignored and never part of a release.
 
 XHotEdge is for local development and testing only — not daily use. It may
-contain breaking changes or serious bugs. It never registers itself to open at
-login, and because it has a separate bundle id macOS asks for Accessibility for
-XHotEdge separately (using the local signing certificate keeps that permission
-across dev rebuilds).
+contain breaking changes or serious bugs. It always keeps its menu bar icon
+visible and never registers itself to open at login, even if copied settings
+have those options set the other way. XHotEdge uses its own preferences domain,
+and production HotEdge never imports or copies settings from XHotEdge. Because
+it has a separate bundle id macOS asks for Accessibility for XHotEdge separately
+(using the local signing certificate keeps that permission across dev rebuilds).
 
 ## Debugging on real hardware
 
