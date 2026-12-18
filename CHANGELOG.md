@@ -35,7 +35,9 @@ _No changes yet._
 - **Hide the menu bar icon.** Settings → General → Menu Bar has a **Show Menu
   Bar Icon** switch. When off, HotEdge keeps running without taking up menu bar
   space; opening HotEdge again from Finder, Spotlight or Launchpad shows
-  Settings to turn it back on.
+  Settings to turn it back on. Adapted from
+  [imuhammadnadeem](https://github.com/imuhammadnadeem)'s
+  [SlideSense PR #15](https://github.com/shashvat1965/slidesense/pull/15).
 - **Menu-bar pause.** The menu bar menu now has **Resume**, **Pause for 1 Hour**
   and **Pause Until Resumed**. A timed pause ends automatically and its
   remaining time survives relaunching; the active option is checkmarked.
