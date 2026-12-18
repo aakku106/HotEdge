@@ -50,6 +50,7 @@ Sources/HotEdgeCore/
   UI/          Menu bar item, settings window, HUD
 Sources/HotEdge/     entry point, --dump-touches, --diagnose, --demo-hud
 Tests/HotEdgeCoreTests/
+docs/                screenshots and developer notes ([pause flow](docs/pause-flow.md))
 ```
 
 Two rules keep this maintainable:

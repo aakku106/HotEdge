@@ -322,10 +322,14 @@ public final class SettingsStore: ObservableObject {
 
     private static let key = "io.github.aakku106.hotedge.settings.v1"
 
-    /// Settings written by the old SwipePad app live in its own preferences
-    /// domain under the old SlideSense key.
+    /// Settings written by both older apps live under the old SlideSense key.
     private static let legacyKey = "io.github.slidesense.settings.v1"
-    private static let legacyDomain = "io.github.m-alixon.swipepad"
+    /// Old preference domains in priority order: SwipePad (the direct
+    /// predecessor), then SlideSense (the original app).
+    private static let legacyDomains = [
+        "io.github.m-alixon.swipepad",
+        "io.github.slidesense"
+    ]
 
     @Published public var settings: Settings {
         didSet {
@@ -339,27 +343,36 @@ public final class SettingsStore: ObservableObject {
 
     /// - Parameters:
     ///   - defaults: Where HotEdge stores its settings.
-    ///   - legacyDefaults: Old SwipePad defaults to migrate from on first launch.
-    ///     Defaults to the old app's domain only for the real standard defaults,
-    ///     so tests and `--demo-hud` never read or write real preferences.
-    public init(defaults: UserDefaults = .standard, legacyDefaults: UserDefaults? = nil) {
+    ///   - legacyDefaults: Old apps' defaults to migrate from on first launch,
+    ///     in priority order (SwipePad, then SlideSense). Defaults to those
+    ///     domains only for the real standard defaults, so tests and
+    ///     `--demo-hud` never read or write real preferences.
+    public init(defaults: UserDefaults = .standard, legacyDefaults: [UserDefaults]? = nil) {
         self.defaults = defaults
         if let data = defaults.data(forKey: Self.key),
            let decoded = try? JSONDecoder().decode(Settings.self, from: data) {
             settings = decoded
-        } else if let legacy = legacyDefaults ?? Self.defaultLegacyDefaults(for: defaults),
-                  let data = legacy.data(forKey: Self.legacyKey),
-                  let decoded = try? JSONDecoder().decode(Settings.self, from: data) {
+            return
+        }
+
+        // Try each old app in order, skipping missing or malformed data so a
+        // corrupt SwipePad file still falls back to SlideSense.
+        for legacy in legacyDefaults ?? Self.defaultLegacyDefaults(for: defaults) {
+            guard let data = legacy.data(forKey: Self.legacyKey),
+                  let decoded = try? JSONDecoder().decode(Settings.self, from: data) else {
+                continue
+            }
             settings = decoded
             defaults.set(data, forKey: Self.key)
-        } else {
-            settings = Settings()
+            return
         }
+
+        settings = Settings()
     }
 
-    private static func defaultLegacyDefaults(for defaults: UserDefaults) -> UserDefaults? {
-        guard defaults === UserDefaults.standard else { return nil }
-        return UserDefaults(suiteName: legacyDomain)
+    private static func defaultLegacyDefaults(for defaults: UserDefaults) -> [UserDefaults] {
+        guard defaults === UserDefaults.standard else { return [] }
+        return legacyDomains.compactMap { UserDefaults(suiteName: $0) }
     }
 
     public func save() {

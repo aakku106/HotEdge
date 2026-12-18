@@ -176,23 +176,143 @@ final class SettingsTests: XCTestCase {
             defaults.removePersistentDomain(forName: suiteName)
         }
 
-        var old = Settings()
-        old.sensitivity = 1.9
-        old.mediaStripEnabled = false
-        legacy.set(
-            try JSONEncoder().encode(old),
-            forKey: "io.github.slidesense.settings.v1"
-        )
+        // SwipePad 1.0.1's format, including its later-removed update key.
+        let oldJSON = #"{"leftEdge": "volume", "rightEdge": "brightness", "sensitivity": 1.9, "mediaStripEnabled": false, "mediaStripOneFinger": true, "tripleTapPlayPause": false, "openAtLogin": true, "hasCompletedSetup": true, "automaticallyChecksForUpdates": false}"#
+        legacy.set(Data(oldJSON.utf8), forKey: "io.github.slidesense.settings.v1")
 
-        let store = SettingsStore(defaults: defaults, legacyDefaults: legacy)
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [legacy])
+        XCTAssertEqual(store.settings.leftEdge, .volume)
+        XCTAssertEqual(store.settings.rightEdge, .brightness)
         XCTAssertEqual(store.settings.sensitivity, 1.9)
         XCTAssertFalse(store.settings.mediaStripEnabled)
+        XCTAssertTrue(store.settings.mediaStripOneFinger)
+        XCTAssertFalse(store.settings.tripleTapPlayPause)
+        XCTAssertTrue(store.settings.openAtLogin)
+        XCTAssertTrue(store.settings.hasCompletedSetup)
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertTrue(store.settings.pausedApps.isEmpty)
         XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
 
         // Once migrated, the new copy wins over the old settings.
         store.settings.sensitivity = 0.5
-        let reloaded = SettingsStore(defaults: defaults, legacyDefaults: legacy)
+        let reloaded = SettingsStore(defaults: defaults, legacyDefaults: [legacy])
         XCTAssertEqual(reloaded.settings.sensitivity, 0.5)
+    }
+
+    func testMigratesLegacySlideSenseSettings() throws {
+        let (legacySuite, legacy) = try makeDefaults("legacy")
+        let (suiteName, defaults) = try makeDefaults("tests")
+        defer {
+            legacy.removePersistentDomain(forName: legacySuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        // SlideSense 0.1.x's format, before SwipePad added its newer keys.
+        let oldJSON = #"{"leftEdge": "volume", "rightEdge": "brightness", "edgeWidth": 0.27, "sensitivity": 1.6, "requireModifier": "option", "mediaStripEnabled": false, "appearance": "dark", "openAtLogin": true}"#
+        legacy.set(Data(oldJSON.utf8), forKey: "io.github.slidesense.settings.v1")
+
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [legacy])
+        XCTAssertEqual(store.settings.leftEdge, .volume)
+        XCTAssertEqual(store.settings.rightEdge, .brightness)
+        XCTAssertEqual(store.settings.edgeWidth, 0.27)
+        XCTAssertEqual(store.settings.sensitivity, 1.6)
+        XCTAssertEqual(store.settings.requireModifier, .option)
+        XCTAssertFalse(store.settings.mediaStripEnabled)
+        XCTAssertEqual(store.settings.appearance, .dark)
+        XCTAssertTrue(store.settings.openAtLogin)
+        // Options that only arrived in later forks use their defaults.
+        XCTAssertFalse(store.settings.mediaStripOneFinger)
+        XCTAssertTrue(store.settings.topScrubEnabled)
+        XCTAssertTrue(store.settings.tripleTapPlayPause)
+        XCTAssertTrue(store.settings.showMenuBarIcon)
+        XCTAssertTrue(store.settings.pausedApps.isEmpty)
+        XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+
+        let reloaded = SettingsStore(defaults: defaults, legacyDefaults: [])
+        XCTAssertEqual(reloaded.settings, store.settings)
+    }
+
+    func testSwipePadSettingsTakePriorityOverSlideSense() throws {
+        let (swipePadSuite, swipePad) = try makeDefaults("swipepad")
+        let (slideSenseSuite, slideSense) = try makeDefaults("slidesense")
+        let (suiteName, defaults) = try makeDefaults("tests")
+        defer {
+            swipePad.removePersistentDomain(forName: swipePadSuite)
+            slideSense.removePersistentDomain(forName: slideSenseSuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        swipePad.set(
+            Data(#"{"sensitivity": 1.9, "mediaStripEnabled": false}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+        slideSense.set(
+            Data(#"{"sensitivity": 1.2, "mediaStripEnabled": true}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [swipePad, slideSense])
+        XCTAssertEqual(store.settings.sensitivity, 1.9)
+        XCTAssertFalse(store.settings.mediaStripEnabled)
+    }
+
+    func testMigrationSkipsMalformedLegacyDataAndFallsBack() throws {
+        let (swipePadSuite, swipePad) = try makeDefaults("swipepad")
+        let (slideSenseSuite, slideSense) = try makeDefaults("slidesense")
+        let (suiteName, defaults) = try makeDefaults("tests")
+        defer {
+            swipePad.removePersistentDomain(forName: swipePadSuite)
+            slideSense.removePersistentDomain(forName: slideSenseSuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        swipePad.set(
+            Data("{not json".utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+        slideSense.set(
+            Data(#"{"sensitivity": 1.4, "topScrubEnabled": false}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [swipePad, slideSense])
+        XCTAssertEqual(store.settings.sensitivity, 1.4)
+        XCTAssertFalse(store.settings.topScrubEnabled)
+        XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+    }
+
+    func testExistingHotEdgeSettingsWinOverLegacySettings() throws {
+        let (swipePadSuite, swipePad) = try makeDefaults("swipepad")
+        let (slideSenseSuite, slideSense) = try makeDefaults("slidesense")
+        let (suiteName, defaults) = try makeDefaults("tests")
+        defer {
+            swipePad.removePersistentDomain(forName: swipePadSuite)
+            slideSense.removePersistentDomain(forName: slideSenseSuite)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        var current = Settings()
+        current.sensitivity = 0.65
+        current.mediaStripEnabled = false
+        defaults.set(
+            try JSONEncoder().encode(current),
+            forKey: "io.github.aakku106.hotedge.settings.v1"
+        )
+        swipePad.set(
+            Data(#"{"sensitivity": 1.9, "mediaStripEnabled": true}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+        slideSense.set(
+            Data(#"{"sensitivity": 1.2, "mediaStripEnabled": true}"#.utf8),
+            forKey: "io.github.slidesense.settings.v1"
+        )
+
+        let store = SettingsStore(defaults: defaults, legacyDefaults: [swipePad, slideSense])
+        XCTAssertEqual(store.settings.sensitivity, 0.65)
+        XCTAssertFalse(store.settings.mediaStripEnabled)
+
+        let storedData = try XCTUnwrap(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: storedData).sensitivity, 0.65)
     }
 
     func testResetToDefaults() throws {
@@ -220,5 +340,11 @@ final class SettingsTests: XCTestCase {
         let expectation = expectation(forNotification: .hotEdgeSettingsDidChange, object: store)
         store.settings.sensitivity = 1.2
         wait(for: [expectation], timeout: 1)
+    }
+
+    private func makeDefaults(_ label: String) throws -> (suiteName: String, defaults: UserDefaults) {
+        let suiteName = "io.github.aakku106.hotedge.\(label).\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        return (suiteName, defaults)
     }
 }

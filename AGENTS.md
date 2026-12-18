@@ -14,9 +14,11 @@ no third-party dependencies.
   `io.github.aakku106.hotedge.settings.v1`, notification
   `io.github.aakku106.hotedge.settingsDidChange`, window autosave name
   `HotEdgeSettingsWindow`, snapshot env var `HOTEDGE_SNAPSHOT_DIR`.
-  `SettingsStore` migrates the old SwipePad settings once from the
-  `io.github.m-alixon.swipepad` domain (`io.github.slidesense.settings.v1`).
-  Changing persisted keys again needs another migration or saved settings reset.
+  `SettingsStore` migrates old settings once from both predecessor domains —
+  `io.github.m-alixon.swipepad` (SwipePad) first, then `io.github.slidesense`
+  (SlideSense) — under the shared old key `io.github.slidesense.settings.v1`,
+  skipping malformed or missing data. Changing persisted keys again needs
+  another migration or saved settings reset.
 
 ## Commands
 
@@ -38,7 +40,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 88 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
+`swift test` passes: 92 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -65,6 +67,7 @@ no third-party dependencies.
   SwiftUI settings window (base content 540×515; `measuredHeight()` may grow if a tab
   needs more, capped at 720 so long paused-app lists scroll instead of stretching the
   window).
+- `docs/pause-flow.md` has the frontmost-app/menu-bar pause sequence diagram.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
   `NSWorkspace.didActivateApplicationNotification` and sets `EngineConfiguration.paused`
