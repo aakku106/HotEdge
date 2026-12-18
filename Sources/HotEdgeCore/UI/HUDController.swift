@@ -7,6 +7,18 @@ public enum MediaSymbol: CaseIterable, Sendable {
     case previous
 }
 
+/// UI surface used by `AppCoordinator`; tests inject a recorder instead of a
+/// real panel.
+protocol HUDControlling: AnyObject {
+    func show(edge: EdgeAction, level: Double, muted: Bool)
+    func showScrub(position: Double, duration: Double, forward: Bool)
+    func showMedia(_ symbol: MediaSymbol)
+    func showMessage(_ text: String)
+    func dismiss()
+}
+
+extension HUDController: HUDControlling {}
+
 /// Borderless, non-activating panel that hosts the HUD. It can never become key
 /// or main, so showing it never pulls focus away from the app in front.
 private final class HUDPanel: NSPanel {

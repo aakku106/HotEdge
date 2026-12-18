@@ -1,6 +1,12 @@
 import AppKit
 import Foundation
 
+/// Haptic feedback surface used by `AppCoordinator`; tests inject a stub.
+protocol HapticPerforming: AnyObject {
+    func tick(_ strength: HapticStrength)
+    func buzz(_ strength: HapticStrength)
+}
+
 /// Trackpad haptics through the public AppKit feedback API.
 public final class Haptics {
     public static let shared = Haptics()
@@ -30,3 +36,5 @@ public final class Haptics {
         }
     }
 }
+
+extension Haptics: HapticPerforming {}

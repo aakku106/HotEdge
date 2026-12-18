@@ -47,6 +47,10 @@ public protocol SlideEngineDelegate: AnyObject {
     /// `offset` is how far the finger moved: 1.0 = across the usable width, negative = backwards.
     func slideEngine(_ engine: SlideEngine, didUpdateScrub offset: Double)
     func slideEngine(_ engine: SlideEngine, didEndScrub offset: Double)
+    /// A slide was abandoned (pause, disable, extra finger); do not treat it as completed.
+    func slideEngine(_ engine: SlideEngine, didCancelSlide target: EdgeAction)
+    /// A scrub was abandoned; no final seek should happen.
+    func slideEngineDidCancelScrub(_ engine: SlideEngine)
 }
 
 /// Empty defaults, so a delegate only has to implement what it uses.
@@ -54,6 +58,8 @@ public extension SlideEngineDelegate {
     func slideEngineDidBeginScrub(_ engine: SlideEngine) {}
     func slideEngine(_ engine: SlideEngine, didUpdateScrub offset: Double) {}
     func slideEngine(_ engine: SlideEngine, didEndScrub offset: Double) {}
+    func slideEngine(_ engine: SlideEngine, didCancelSlide target: EdgeAction) {}
+    func slideEngineDidCancelScrub(_ engine: SlideEngine) {}
 }
 
 /// Turns raw contact frames into edge-slide gestures.
@@ -472,10 +478,10 @@ public final class SlideEngine {
 
     private func cancel(_ gesture: Gesture) {
         if case .scrub = gesture.kind, gesture.moved {
-            delegate?.slideEngine(self, didEndScrub: (gesture.lastX - gesture.startX) / Self.scrubSpan)
+            delegate?.slideEngineDidCancelScrub(self)
         }
         if case let .slider(target, _, _) = gesture.kind, gesture.moved {
-            delegate?.slideEngine(self, didEndSlide: target, level: gesture.emittedLevel)
+            delegate?.slideEngine(self, didCancelSlide: target)
         }
     }
 

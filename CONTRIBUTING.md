@@ -70,9 +70,10 @@ make snapshots
 open Snapshots
 ```
 
-That renders, at 2×, every HUD state (levels, muted, brightness, media glyphs
-and the "Nothing playing" message, light and dark) plus every settings tab in
-both appearances. Review the images, then commit only what changed.
+That renders, at 2×, every HUD state (levels, muted, brightness, top-edge seek
+forward/backward, media glyphs and the "Nothing playing" message, light and
+dark) plus every settings tab in both appearances. Review the images, then
+commit only what changed.
 
 There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),
 settings content 540 wide with a 515 pt base height (measured height can grow on

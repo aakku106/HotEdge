@@ -1,0 +1,554 @@
+import CoreGraphics
+import XCTest
+@testable import HotEdgeCore
+
+final class AppCoordinatorTests: XCTestCase {
+    // MARK: - Stubs
+
+    private final class StubAudio: AudioControlling {
+        var level: Double
+        var isMuted: Bool
+        var onChange: (() -> Void)?
+        private(set) var setLevels: [Double] = []
+        private(set) var refreshCount = 0
+        private(set) var toggleMuteCount = 0
+        private(set) var isObserving = false
+
+        init(level: Double = 0.5, isMuted: Bool = false) {
+            self.level = level
+            self.isMuted = isMuted
+        }
+
+        func setLevel(_ level: Double) {
+            let clamped = min(max(level, 0), 1)
+            setLevels.append(clamped)
+            self.level = clamped
+        }
+
+        func toggleMute() {
+            toggleMuteCount += 1
+            isMuted.toggle()
+        }
+
+        func refresh() { refreshCount += 1 }
+        func startObserving() { isObserving = true }
+        func stopObserving() { isObserving = false }
+    }
+
+    private final class StubLevel: LevelController {
+        var level: Double
+        var isMuted = false
+        private(set) var setLevels: [Double] = []
+        private(set) var refreshCount = 0
+
+        init(level: Double = 0.5) {
+            self.level = level
+        }
+
+        func setLevel(_ level: Double) {
+            let clamped = min(max(level, 0), 1)
+            setLevels.append(clamped)
+            self.level = clamped
+        }
+
+        func toggleMute() { isMuted.toggle() }
+        func refresh() { refreshCount += 1 }
+    }
+
+    private struct HUDFill: Equatable {
+        let edge: EdgeAction
+        let level: Double
+        let muted: Bool
+    }
+
+    private struct HUDScrub: Equatable {
+        let position: Double
+        let duration: Double
+        let forward: Bool
+    }
+
+    private final class StubHUD: HUDControlling {
+        private(set) var levels: [HUDFill] = []
+        private(set) var scrubs: [HUDScrub] = []
+        private(set) var media: [MediaSymbol] = []
+        private(set) var messages: [String] = []
+        private(set) var dismissCount = 0
+
+        func show(edge: EdgeAction, level: Double, muted: Bool) {
+            levels.append(HUDFill(edge: edge, level: level, muted: muted))
+        }
+
+        func showScrub(position: Double, duration: Double, forward: Bool) {
+            scrubs.append(HUDScrub(position: position, duration: duration, forward: forward))
+        }
+
+        func showMedia(_ symbol: MediaSymbol) {
+            media.append(symbol)
+        }
+
+        func showMessage(_ text: String) {
+            messages.append(text)
+        }
+
+        func dismiss() {
+            dismissCount += 1
+        }
+    }
+
+    private final class StubFreezer: CursorFreezing {
+        private let lock = NSLock()
+        private var beginTotal = 0
+        private var holdTotal = 0
+        private var endTotal = 0
+        var onHold: (() -> Void)?
+
+        var beginCount: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return beginTotal
+        }
+
+        var holdCount: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return holdTotal
+        }
+
+        var endCount: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return endTotal
+        }
+
+        func begin() {
+            lock.lock()
+            beginTotal += 1
+            lock.unlock()
+        }
+
+        func hold() {
+            lock.lock()
+            holdTotal += 1
+            lock.unlock()
+            onHold?()
+        }
+
+        func end() {
+            lock.lock()
+            endTotal += 1
+            lock.unlock()
+        }
+    }
+
+    private enum SentMediaCommand: Equatable {
+        case playPause
+        case next
+        case previous
+    }
+
+    private final class StubMediaKeys: MediaKeySending {
+        private(set) var commands: [SentMediaCommand] = []
+
+        func send(_ command: MediaKeyController.Command) {
+            switch command {
+            case .playPause: commands.append(.playPause)
+            case .next: commands.append(.next)
+            case .previous: commands.append(.previous)
+            default: break
+            }
+        }
+    }
+
+    private final class StubNowPlaying: NowPlayingControlling {
+        var respondsImmediately = false
+        var response: NowPlayingController.Position?
+        private(set) var pendingCompletions: [(NowPlayingController.Position?) -> Void] = []
+        private(set) var seeks: [Double] = []
+
+        func fetchPosition(_ completion: @escaping (NowPlayingController.Position?) -> Void) {
+            if respondsImmediately {
+                completion(response)
+            } else {
+                pendingCompletions.append(completion)
+            }
+        }
+
+        func seek(to seconds: Double) {
+            seeks.append(seconds)
+        }
+
+        func complete(with position: NowPlayingController.Position?) {
+            guard !pendingCompletions.isEmpty else { return }
+            let completion = pendingCompletions.removeFirst()
+            completion(position)
+        }
+    }
+
+    private final class StubHaptics: HapticPerforming {
+        private(set) var ticks: [HapticStrength] = []
+        private(set) var buzzes: [HapticStrength] = []
+
+        func tick(_ strength: HapticStrength) { ticks.append(strength) }
+        func buzz(_ strength: HapticStrength) { buzzes.append(strength) }
+    }
+
+    private struct Harness {
+        let coordinator: AppCoordinator
+        let store: SettingsStore
+        let audio: StubAudio
+        let brightness: StubLevel
+        let hud: StubHUD
+        let freezer: StubFreezer
+        let mediaKeys: StubMediaKeys
+        let nowPlaying: StubNowPlaying
+        let haptics: StubHaptics
+    }
+
+    // MARK: - Helpers
+
+    private func makeHarness(configure: (SettingsStore) -> Void = { _ in }) -> Harness {
+        let suiteName = "HotEdgeTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        let store = SettingsStore(defaults: defaults)
+        configure(store)
+
+        let audio = StubAudio(level: 0.5)
+        let brightness = StubLevel(level: 0.5)
+        let hud = StubHUD()
+        let freezer = StubFreezer()
+        let mediaKeys = StubMediaKeys()
+        let nowPlaying = StubNowPlaying()
+        let haptics = StubHaptics()
+        let coordinator = AppCoordinator(
+            store: store,
+            audio: audio,
+            brightness: brightness,
+            hud: hud,
+            freezer: freezer,
+            mediaKeys: mediaKeys,
+            nowPlaying: nowPlaying,
+            haptics: haptics
+        )
+        return Harness(
+            coordinator: coordinator,
+            store: store,
+            audio: audio,
+            brightness: brightness,
+            hud: hud,
+            freezer: freezer,
+            mediaKeys: mediaKeys,
+            nowPlaying: nowPlaying,
+            haptics: haptics
+        )
+    }
+
+    private func pausedStore(_ store: SettingsStore) {
+        store.settings.addPausedApp(
+            PausedApp(bundleIdentifier: "com.example.paused", name: "Paused")
+        )
+    }
+
+    private func frame(at time: TimeInterval, x: Double, y: Double) -> TouchFrame {
+        TouchFrame(
+            timestamp: time,
+            contacts: [TouchContact(id: 1, x: x, y: y, isTouching: true)]
+        )
+    }
+
+    private func lift(at time: TimeInterval) -> TouchFrame {
+        TouchFrame(timestamp: time, contacts: [])
+    }
+
+    private func drainMainQueue() {
+        let drained = expectation(description: "main queue drained")
+        DispatchQueue.main.async { drained.fulfill() }
+        wait(for: [drained], timeout: 2)
+    }
+
+    // MARK: - Pause and resume
+
+    func testPauseDropsQueuedSlideEffectsEvenAfterResume() {
+        let harness = makeHarness(configure: pausedStore)
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.95, y: 0.2))
+        coordinator.handle(frame(at: 0.02, x: 0.95, y: 0.4))
+        coordinator.handle(frame(at: 0.04, x: 0.95, y: 0.6))
+        XCTAssertEqual(harness.freezer.beginCount, 1)
+
+        coordinator.refreshPausedState(for: "com.example.paused")
+        XCTAssertEqual(harness.freezer.endCount, 1)
+
+        // Further frames while paused are ignored.
+        coordinator.handle(frame(at: 0.06, x: 0.95, y: 0.8))
+
+        // Resume before the main queue drains: revoked work must stay stale.
+        coordinator.refreshPausedState(for: "com.example.other")
+        drainMainQueue()
+
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+        XCTAssertEqual(harness.audio.level, 0.5, accuracy: 0.0001)
+
+        // A fresh gesture after resuming works.
+        coordinator.handle(frame(at: 1.0, x: 0.95, y: 0.2))
+        coordinator.handle(frame(at: 1.02, x: 0.95, y: 0.4))
+        drainMainQueue()
+
+        XCTAssertEqual(harness.audio.setLevels.count, 1)
+        XCTAssertGreaterThan(harness.audio.level, 0.5)
+        XCTAssertFalse(harness.hud.levels.isEmpty)
+        XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+    }
+
+    func testPauseDropsQueuedMediaCommandEvenAfterResume() {
+        let harness = makeHarness(configure: pausedStore)
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.8, y: 0.05))
+        coordinator.handle(frame(at: 0.02, x: 0.6, y: 0.05))
+        coordinator.handle(frame(at: 0.04, x: 0.4, y: 0.05))
+
+        coordinator.refreshPausedState(for: "com.example.paused")
+        coordinator.refreshPausedState(for: "com.example.other")
+        drainMainQueue()
+
+        XCTAssertTrue(harness.mediaKeys.commands.isEmpty)
+        XCTAssertTrue(harness.hud.media.isEmpty)
+
+        // A fresh swipe after resuming works.
+        coordinator.handle(frame(at: 1.0, x: 0.8, y: 0.05))
+        coordinator.handle(frame(at: 1.02, x: 0.6, y: 0.05))
+        coordinator.handle(frame(at: 1.04, x: 0.4, y: 0.05))
+        drainMainQueue()
+
+        XCTAssertEqual(harness.mediaKeys.commands, [.next])
+        XCTAssertEqual(harness.hud.media.count, 1)
+        if let symbol = harness.hud.media.last {
+            if case .next = symbol {
+                // Expected.
+            } else {
+                XCTFail("expected the next-track HUD")
+            }
+        }
+    }
+
+    // MARK: - Scrubbing
+
+    func testPauseCancelsActiveScrubWithoutFinalSeek() {
+        let harness = makeHarness(configure: pausedStore)
+        harness.nowPlaying.respondsImmediately = true
+        harness.nowPlaying.response = NowPlayingController.Position(elapsed: 60, duration: 240)
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        drainMainQueue()
+
+        let seeksBeforePause = harness.nowPlaying.seeks.count
+        let scrubsBeforePause = harness.hud.scrubs.count
+        XCTAssertGreaterThanOrEqual(scrubsBeforePause, 1)
+        XCTAssertEqual(harness.freezer.beginCount, 1)
+
+        // Pause while the finger is still down: reset cancels, not completes.
+        coordinator.refreshPausedState(for: "com.example.paused")
+        drainMainQueue()
+
+        XCTAssertEqual(harness.freezer.endCount, 1)
+        XCTAssertEqual(harness.nowPlaying.seeks.count, seeksBeforePause)
+        XCTAssertEqual(harness.hud.scrubs.count, scrubsBeforePause)
+        XCTAssertTrue(harness.hud.messages.isEmpty)
+    }
+
+    func testQueuedScrubEndAfterPauseIsRejected() {
+        let harness = makeHarness(configure: pausedStore)
+        harness.nowPlaying.respondsImmediately = true
+        harness.nowPlaying.response = NowPlayingController.Position(elapsed: 60, duration: 240)
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        coordinator.handle(lift(at: 0.25))
+
+        coordinator.refreshPausedState(for: "com.example.paused")
+        coordinator.refreshPausedState(for: "com.example.other")
+        drainMainQueue()
+
+        XCTAssertTrue(harness.hud.scrubs.isEmpty)
+        XCTAssertTrue(harness.hud.messages.isEmpty)
+        XCTAssertTrue(harness.nowPlaying.seeks.isEmpty)
+    }
+
+    func testPauseDropsPendingScrubLookup() {
+        let harness = makeHarness(configure: pausedStore)
+        let nowPlaying = harness.nowPlaying
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        drainMainQueue()
+        XCTAssertEqual(nowPlaying.pendingCompletions.count, 1)
+
+        coordinator.refreshPausedState(for: "com.example.paused")
+        coordinator.refreshPausedState(for: "com.example.other")
+        nowPlaying.complete(with: NowPlayingController.Position(elapsed: 60, duration: 240))
+        drainMainQueue()
+
+        XCTAssertTrue(harness.hud.scrubs.isEmpty)
+        XCTAssertTrue(harness.hud.messages.isEmpty)
+        XCTAssertTrue(nowPlaying.seeks.isEmpty)
+    }
+
+    func testCompletedScrubShowsSeekWhenLookupReturnsLater() {
+        let harness = makeHarness()
+        let nowPlaying = harness.nowPlaying
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+        XCTAssertEqual(nowPlaying.pendingCompletions.count, 1)
+        XCTAssertTrue(harness.hud.scrubs.isEmpty)
+
+        nowPlaying.complete(with: NowPlayingController.Position(elapsed: 60, duration: 240))
+        drainMainQueue()
+
+        XCTAssertEqual(harness.hud.scrubs.count, 1)
+        XCTAssertEqual(harness.hud.scrubs.last?.position ?? -1, 84, accuracy: 0.001)
+        XCTAssertEqual(harness.hud.scrubs.last?.duration ?? -1, 240, accuracy: 0.001)
+        XCTAssertEqual(harness.hud.scrubs.last?.forward, true)
+        XCTAssertEqual(nowPlaying.seeks.count, 1)
+        XCTAssertEqual(nowPlaying.seeks.last ?? -1, 84, accuracy: 0.001)
+    }
+
+    func testCompletedScrubShowsNothingPlayingWhenLookupReturnsNil() {
+        let harness = makeHarness()
+        let nowPlaying = harness.nowPlaying
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+        XCTAssertEqual(nowPlaying.pendingCompletions.count, 1)
+
+        nowPlaying.complete(with: nil)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.hud.messages, ["Nothing playing"])
+        XCTAssertTrue(harness.hud.scrubs.isEmpty)
+        XCTAssertTrue(nowPlaying.seeks.isEmpty)
+    }
+
+    func testNewerSlideRejectsPendingScrubLookup() {
+        let harness = makeHarness()
+        let nowPlaying = harness.nowPlaying
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+        XCTAssertEqual(nowPlaying.pendingCompletions.count, 1)
+
+        coordinator.handle(frame(at: 1.0, x: 0.95, y: 0.2))
+        coordinator.handle(frame(at: 1.02, x: 0.95, y: 0.4))
+        drainMainQueue()
+        XCTAssertFalse(harness.hud.levels.isEmpty)
+        XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+
+        // The obsolete lookup says "nothing playing"; it must not replace the level HUD.
+        nowPlaying.complete(with: nil)
+        drainMainQueue()
+
+        XCTAssertTrue(harness.hud.messages.isEmpty)
+        XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+        XCTAssertTrue(nowPlaying.seeks.isEmpty)
+    }
+
+    // MARK: - Disable
+
+    func testDisableDropsQueuedSlideEffectsAndReleasesCursor() {
+        let harness = makeHarness { store in
+            store.settings.mediaStripEnabled = false
+        }
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.95, y: 0.2))
+        coordinator.handle(frame(at: 0.02, x: 0.95, y: 0.4))
+        coordinator.handle(frame(at: 0.04, x: 0.95, y: 0.6))
+        XCTAssertEqual(harness.freezer.beginCount, 1)
+
+        var settings = harness.store.settings
+        settings.enabled = false
+        harness.store.settings = settings
+        coordinator.settingsDidChange()
+
+        XCTAssertEqual(harness.freezer.endCount, 1)
+        drainMainQueue()
+
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+        XCTAssertEqual(harness.freezer.beginCount, 1)
+        XCTAssertEqual(harness.freezer.endCount, 1)
+    }
+
+    // MARK: - Threading
+
+    func testPauseSerializesWithInFlightTouchFrame() {
+        let harness = makeHarness(configure: pausedStore)
+        let coordinator = harness.coordinator
+        let freezer = harness.freezer
+
+        let holdEntered = DispatchSemaphore(value: 0)
+        let holdRelease = DispatchSemaphore(value: 0)
+        freezer.onHold = {
+            holdEntered.signal()
+            holdRelease.wait()
+        }
+
+        coordinator.handle(frame(at: 0.0, x: 0.95, y: 0.2))
+        XCTAssertEqual(freezer.beginCount, 0)
+
+        let moveFrame = frame(at: 0.02, x: 0.95, y: 0.4)
+        let frameFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            coordinator.handle(moveFrame)
+            frameFinished.signal()
+        }
+        XCTAssertEqual(holdEntered.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(freezer.beginCount, 1)
+
+        let pauseFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            coordinator.refreshPausedState(for: "com.example.paused")
+            pauseFinished.signal()
+        }
+
+        // The pause may not revoke the gesture while the frame holds the lock.
+        XCTAssertEqual(pauseFinished.wait(timeout: .now() + 0.15), .timedOut)
+
+        holdRelease.signal()
+        XCTAssertEqual(frameFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(pauseFinished.wait(timeout: .now() + 2), .success)
+
+        XCTAssertEqual(freezer.beginCount, 1)
+        XCTAssertEqual(freezer.endCount, 1)
+
+        drainMainQueue()
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+
+        // After resuming, a fresh gesture can freeze again.
+        freezer.onHold = nil
+        coordinator.refreshPausedState(for: "com.example.other")
+        coordinator.handle(frame(at: 1.0, x: 0.95, y: 0.2))
+        coordinator.handle(frame(at: 1.02, x: 0.95, y: 0.4))
+        drainMainQueue()
+
+        XCTAssertEqual(harness.audio.setLevels.count, 1)
+        XCTAssertEqual(freezer.beginCount, 2)
+    }
+}

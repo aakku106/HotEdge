@@ -6,16 +6,26 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private let store: SettingsStore
     private let engine = SlideEngine()
     private let monitor = TrackpadMonitor()
-    private let audio = AudioController.shared
-    private let brightness = BrightnessController.shared
-    private let hud: HUDController
-    private let freezer = CursorFreezer()
+    private let audio: any AudioControlling
+    private let brightness: LevelController
+    private let hud: any HUDControlling
+    private let freezer: any CursorFreezing
+    private let mediaKeys: any MediaKeySending
+    private let nowPlaying: any NowPlayingControlling
+    private let haptics: any HapticPerforming
 
     private var statusItem: StatusItemController!
     private var settingsWindow: SettingsWindowController!
 
-    private let snapshotLock = NSLock()
+    /// One synchronization boundary for engine processing, resets, cursor
+    /// freezing and the configuration snapshot. Recursive so snapshot
+    /// refreshes and delegate callbacks can run while `handle(_:)` holds it.
+    private let stateLock = NSRecursiveLock()
     private var snapshot = EngineConfiguration()
+    /// Bumped whenever a gesture starts or is revoked. Async main-thread work
+    /// captures the value and drops itself when it no longer matches, so
+    /// cancelled work cannot act even after gestures resume.
+    private var actionGeneration: UInt64 = 0
 
     private var observers: [NSObjectProtocol] = []
     private var lastTouchRefresh: TimeInterval = 0
@@ -28,24 +38,56 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private var hapticStrength: HapticStrength = .medium
     private var lastLoginItemPreference: Bool?
 
-
-
-
     // Top edge scrubbing (main thread only)
     /// Where the media was when the scrub started.
     private var scrubStart: NowPlayingController.Position?
     private var scrubOffset: Double = 0
     private var scrubFinished = false
-    /// Bumped on every new scrub, so a late answer from an old one is ignored.
+    /// Bumped whenever a scrub starts or is superseded, so a late answer from
+    /// an old lookup is ignored.
     private var scrubSession = 0
     private var lastSeekTime: TimeInterval = 0
     /// Seconds you move through when the finger crosses the whole top edge.
     private static let scrubWindowSeconds: Double = 180
 
-    public init(store: SettingsStore = .shared) {
+    public convenience init(store: SettingsStore = .shared) {
+        self.init(
+            store: store,
+            audio: AudioController.shared,
+            brightness: BrightnessController.shared,
+            hud: HUDController(store: store),
+            freezer: CursorFreezer(),
+            mediaKeys: MediaKeyController.shared,
+            nowPlaying: NowPlayingController.shared,
+            haptics: Haptics.shared
+        )
+    }
+
+    /// Designated initializer; tests inject stub system controllers.
+    init(
+        store: SettingsStore,
+        audio: any AudioControlling,
+        brightness: LevelController,
+        hud: any HUDControlling,
+        freezer: any CursorFreezing,
+        mediaKeys: any MediaKeySending,
+        nowPlaying: any NowPlayingControlling,
+        haptics: any HapticPerforming
+    ) {
         self.store = store
-        self.hud = HUDController(store: store)
+        self.audio = audio
+        self.brightness = brightness
+        self.hud = hud
+        self.freezer = freezer
+        self.mediaKeys = mediaKeys
+        self.nowPlaying = nowPlaying
+        self.haptics = haptics
         super.init()
+
+        engine.delegate = self
+        engine.configuration = { [weak self] in self?.currentSnapshot() ?? EngineConfiguration() }
+        engine.modifiers = { .current }
+        refreshSnapshot()
     }
 
     // MARK: - Lifecycle
@@ -53,10 +95,6 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     public func start() {
         statusItem = StatusItemController(store: store, dataSource: self)
         settingsWindow = SettingsWindowController(store: store)
-
-        engine.delegate = self
-        engine.configuration = { [weak self] in self?.currentSnapshot() ?? EngineConfiguration() }
-        engine.modifiers = { .current }
 
         monitor.onFrame = { [weak self] frame in self?.handle(frame) }
         monitor.flipVertical = store.settings.flipVerticalEdges
@@ -145,8 +183,10 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         pauseTimer?.invalidate()
         pauseTimer = nil
         monitor.stop()
-        engine.reset()
-        freezer.end()
+        stateLock.lock()
+        revokeActiveGestureLocked()
+        stateLock.unlock()
+        invalidateScrubFeedback()
         observers.forEach {
             NotificationCenter.default.removeObserver($0)
             NSWorkspace.shared.notificationCenter.removeObserver($0)
@@ -156,8 +196,13 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
 
     // MARK: - Touch pipeline
 
-    private func handle(_ frame: TouchFrame) {
-        let paused = currentSnapshot().paused
+    /// Feeds one frame from the trackpad thread. Internal so tests can drive
+    /// frames without real multitouch hardware.
+    func handle(_ frame: TouchFrame) {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+
+        let paused = snapshot.paused
 
         // A slide starts from the live system level. Levels are cached and kept
         // fresh by the CoreAudio/DisplayServices callbacks, but re-read once when
@@ -196,8 +241,13 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.store.settings.enabled else { return }
                 // Do not cut off a slide that is happening right now.
-                if self.engine.isTrackingSlide { return }
+                self.stateLock.lock()
+                if self.engine.isTrackingSlide {
+                    self.stateLock.unlock()
+                    return
+                }
                 self.engine.reset()
+                self.stateLock.unlock()
                 self.monitor.restart()
             }
         }
@@ -236,46 +286,81 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         new.fineControlWithModifiers = settings.fineControlWithModifiers
         new.preciseSliding = settings.preciseSliding
 
-        snapshotLock.lock()
+        stateLock.lock()
         new.paused = paused
         snapshot = new
-        snapshotLock.unlock()
-
         freezeCursorEnabled = settings.freezeCursor
         hapticsEnabled = settings.hapticsEnabled
         hapticStrength = settings.hapticStrength
+        stateLock.unlock()
+
         monitor.flipVertical = settings.flipVerticalEdges
     }
 
     private func currentSnapshot() -> EngineConfiguration {
-        snapshotLock.lock()
-        defer { snapshotLock.unlock() }
+        stateLock.lock()
+        defer { stateLock.unlock() }
         return snapshot
+    }
+
+    private func advanceActionGeneration() -> UInt64 {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        actionGeneration &+= 1
+        return actionGeneration
+    }
+
+    private func currentActionGeneration() -> UInt64 {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return actionGeneration
+    }
+
+    private func isCurrentAction(_ generation: UInt64) -> Bool {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return generation == actionGeneration
+    }
+
+    private func hapticsConfiguration() -> (enabled: Bool, strength: HapticStrength) {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return (hapticsEnabled, hapticStrength)
+    }
+
+    /// Abandons the current gesture while already holding `stateLock`.
+    private func revokeActiveGestureLocked() {
+        actionGeneration &+= 1
+        engine.reset()
+        if frozen {
+            frozen = false
+            freezer.end()
+        }
     }
 
     /// Turns gestures off while the frontmost app is in the user's pause list
     /// or the menu-bar pause is active.
-    private func refreshPausedState(
+    func refreshPausedState(
         for bundleIdentifier: String? = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     ) {
         let settings = store.settings
         let pausedNow = settings.isPaused(bundleIdentifier: bundleIdentifier)
             || settings.isPaused(at: Date())
 
-        snapshotLock.lock()
+        stateLock.lock()
         let changed = paused != pausedNow
         paused = pausedNow
         snapshot.paused = pausedNow
-        snapshotLock.unlock()
+        if pausedNow, changed {
+            // Drop an in-flight gesture and let go of a frozen cursor while
+            // serialized with touch processing; no further frames may arrive
+            // if the user has lifted their finger.
+            revokeActiveGestureLocked()
+        }
+        stateLock.unlock()
 
-        guard pausedNow, changed else { return }
-
-        // Drop an in-flight gesture and let go of a frozen cursor right away;
-        // no further frames may arrive if the user has lifted their finger.
-        engine.reset()
-        if frozen {
-            frozen = false
-            freezer.end()
+        if pausedNow, changed {
+            invalidateScrubFeedback()
         }
     }
 
@@ -314,7 +399,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         }
     }
 
-    private func settingsDidChange() {
+    func settingsDidChange() {
         refreshSnapshot()
         refreshPausedState()
         schedulePauseExpiry()
@@ -324,9 +409,10 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             if !monitor.isRunning { startMonitoring() }
         } else {
             monitor.stop()
-            engine.reset()
-            frozen = false
-            freezer.end()
+            stateLock.lock()
+            revokeActiveGestureLocked()
+            stateLock.unlock()
+            invalidateScrubFeedback()
         }
 
         if settings.mediaStripEnabled {
@@ -395,15 +481,18 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
 
 extension AppCoordinator: SlideEngineDelegate {
     public func slideEngine(_ engine: SlideEngine, didBeginSlide target: EdgeAction) {
+        let generation = advanceActionGeneration()
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.invalidateScrubFeedback()
             self.hud.show(edge: target, level: self.level(for: target), muted: self.audio.isMuted)
         }
     }
 
     public func slideEngine(_ engine: SlideEngine, didUpdateSlide target: EdgeAction, level: Double) {
+        let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.isCurrentAction(generation) else { return }
             switch target {
             case .volume:
                 self.audio.setLevel(level)
@@ -416,34 +505,49 @@ extension AppCoordinator: SlideEngineDelegate {
     }
 
     public func slideEngine(_ engine: SlideEngine, didEndSlide target: EdgeAction, level: Double) {
+        let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
-            self?.statusItem?.refresh()
-            self?.refreshSnapshot()
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.statusItem?.refresh()
+            self.refreshSnapshot()
+        }
+    }
+
+    public func slideEngine(_ engine: SlideEngine, didCancelSlide target: EdgeAction) {
+        let generation = currentActionGeneration()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.statusItem?.refresh()
+            self.refreshSnapshot()
         }
     }
 
     public func slideEngine(_ engine: SlideEngine, didTick target: EdgeAction, level: Double) {
-        guard hapticsEnabled else { return }
-        Haptics.shared.tick(hapticStrength)
+        let config = hapticsConfiguration()
+        guard config.enabled else { return }
+        haptics.tick(config.strength)
     }
 
     public func slideEngine(_ engine: SlideEngine, didRecognize command: MediaCommand) {
+        let generation = advanceActionGeneration()
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.invalidateScrubFeedback()
             switch command {
             case .playPause:
-                MediaKeyController.shared.send(.playPause)
+                self.mediaKeys.send(.playPause)
                 self.hud.showMedia(.playPause)
             case .next:
-                MediaKeyController.shared.send(.next)
+                self.mediaKeys.send(.next)
                 self.hud.showMedia(.next)
             case .previous:
-                MediaKeyController.shared.send(.previous)
+                self.mediaKeys.send(.previous)
                 self.hud.showMedia(.previous)
             case .mute:
                 self.audio.toggleMute()
-                if self.hapticsEnabled {
-                    Haptics.shared.buzz(self.hapticStrength)
+                let config = self.hapticsConfiguration()
+                if config.enabled {
+                    self.haptics.buzz(config.strength)
                 }
                 self.hud.show(edge: .volume, level: self.audio.level, muted: self.audio.isMuted)
                 self.statusItem?.refresh()
@@ -454,43 +558,66 @@ extension AppCoordinator: SlideEngineDelegate {
     // MARK: Top edge scrubbing
 
     public func slideEngineDidBeginScrub(_ engine: SlideEngine) {
+        let generation = advanceActionGeneration()
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.scrubSession += 1
-            let session = self.scrubSession
-            self.scrubStart = nil
-            self.scrubOffset = 0
-            self.scrubFinished = false
-
-            // Reading the position takes a moment, so the finger may already
-            // have moved (or even lifted) by the time the answer comes back.
-            NowPlayingController.shared.fetchPosition { [weak self] position in
-                guard let self, session == self.scrubSession else { return }
-                guard let position else {
-                    self.hud.showMessage("Nothing playing")
-                    return
-                }
-                self.scrubStart = position
-                self.applyScrub(final: self.scrubFinished)
-            }
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.beginScrub(generation: generation)
         }
     }
 
     public func slideEngine(_ engine: SlideEngine, didUpdateScrub offset: Double) {
+        let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.isCurrentAction(generation) else { return }
             self.scrubOffset = offset
             self.applyScrub(final: false)
         }
     }
 
     public func slideEngine(_ engine: SlideEngine, didEndScrub offset: Double) {
+        let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.isCurrentAction(generation) else { return }
             self.scrubOffset = offset
             self.scrubFinished = true
             self.applyScrub(final: true)
         }
+    }
+
+    public func slideEngineDidCancelScrub(_ engine: SlideEngine) {
+        let generation = currentActionGeneration()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.invalidateScrubFeedback()
+        }
+    }
+
+    private func beginScrub(generation: UInt64) {
+        invalidateScrubFeedback()
+        let session = scrubSession
+
+        // Reading the position takes a moment, so the finger may already
+        // have moved (or even lifted) by the time the answer comes back.
+        nowPlaying.fetchPosition { [weak self] position in
+            guard let self,
+                  session == self.scrubSession,
+                  self.isCurrentAction(generation) else { return }
+            guard let position else {
+                self.hud.showMessage("Nothing playing")
+                return
+            }
+            self.scrubStart = position
+            self.applyScrub(final: self.scrubFinished)
+        }
+    }
+
+    /// Drops any pending scrub lookup and feedback because another action or
+    /// a pause superseded it.
+    private func invalidateScrubFeedback() {
+        scrubSession += 1
+        scrubStart = nil
+        scrubOffset = 0
+        scrubFinished = false
     }
 
     /// Shows the new time in the HUD and moves the media there.
@@ -507,7 +634,7 @@ extension AppCoordinator: SlideEngineDelegate {
         let now = ProcessInfo.processInfo.systemUptime
         if final || now - lastSeekTime > 0.2 {
             lastSeekTime = now
-            NowPlayingController.shared.seek(to: target)
+            nowPlaying.seek(to: target)
         }
         if final {
             scrubStart = nil
