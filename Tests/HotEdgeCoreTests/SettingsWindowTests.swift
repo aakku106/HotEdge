@@ -89,7 +89,7 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
-    func testSelectionBindingDrivesTabView() {
+    func testSelectionBindingDrivesVisibleTab() {
         let fixture = makeFixture()
         let controller = SettingsWindowController(store: fixture.store)
         _ = controller.prepareWindow()

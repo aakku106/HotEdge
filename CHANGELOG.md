@@ -25,7 +25,16 @@ release section below names the project and author responsible for its changes.
 
 ## [Unreleased]
 
-_No changes yet._
+### Added
+- **Quit HotEdge from Settings.** Settings → General → Application now has a
+  red **Quit HotEdge** button, so you can quit even when the menu bar icon is
+  hidden. **Restore Defaults…** sits next to it in the same section.
+
+### Changed
+- Settings now carries HotEdge's glowing yellow-orange logo accent on buttons,
+  active tabs, toggles, pickers and sliders. The titlebar tab strip is custom
+  drawn so the active tab follows that accent while keeping the same window
+  layout and fixed size. The HUD is unchanged.
 
 ## [0.0.1] — 2026-12-18
 

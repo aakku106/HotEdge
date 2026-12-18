@@ -54,40 +54,67 @@ public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
     }
 }
 
-/// The SwiftUI content of the settings window, using the standard macOS
-/// preferences pattern: a tab strip over grouped forms.
+/// The SwiftUI content of the settings window. The tab strip lives in the
+/// window toolbar (`SettingsRootView`) and switches which grouped form shows
+/// here.
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
     @Binding var selection: SettingsTab
+    var onQuit: () -> Void
 
     var body: some View {
-        TabView(selection: $selection) {
-            SettingsTabContent(tab: .edges, store: store, permissionState: permissionState)
-                .tabItem { Text(SettingsTab.edges.title) }
-                .tag(SettingsTab.edges)
+        SettingsTabContent(
+            tab: selection,
+            store: store,
+            permissionState: permissionState,
+            onQuit: onQuit
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .tint(HotEdgeTheme.accent)
+    }
+}
 
-            SettingsTabContent(tab: .feel, store: store, permissionState: permissionState)
-                .tabItem { Text(SettingsTab.feel.title) }
-                .tag(SettingsTab.feel)
+/// The titlebar tab strip. SwiftUI's native `TabView` tab strip ignores
+/// `.tint` on macOS, so this small segmented control replaces it and paints
+/// the active tab with HotEdge's hot orange accent.
+struct SettingsTabBar: View {
+    @ObservedObject var model: SettingsWindowModel
 
-            SettingsTabContent(tab: .extras, store: store, permissionState: permissionState)
-                .tabItem { Text(SettingsTab.extras.title) }
-                .tag(SettingsTab.extras)
-
-            SettingsTabContent(tab: .apps, store: store, permissionState: permissionState)
-                .tabItem { Text(SettingsTab.apps.title) }
-                .tag(SettingsTab.apps)
-
-            SettingsTabContent(tab: .startup, store: store, permissionState: permissionState)
-                .tabItem { Text(SettingsTab.startup.title) }
-                .tag(SettingsTab.startup)
-
-            SettingsTabContent(tab: .general, store: store, permissionState: permissionState)
-                .tabItem { Text(SettingsTab.general.title) }
-                .tag(SettingsTab.general)
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(SettingsTab.allCases) { tab in
+                let isSelected = model.selection == tab
+                Button {
+                    model.selection = tab
+                } label: {
+                    Text(tab.title)
+                        .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                        .foregroundStyle(isSelected ? Color.white : Color.primary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background {
+                            if isSelected {
+                                Capsule()
+                                    .fill(HotEdgeTheme.accent)
+                                    .overlay(
+                                        Capsule().stroke(
+                                            HotEdgeTheme.accentGlow.opacity(0.6),
+                                            lineWidth: 1
+                                        )
+                                    )
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(4)
+        .background(.thinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        .fixedSize()
     }
 }
 
@@ -97,6 +124,7 @@ struct SettingsTabContent: View {
     let tab: SettingsTab
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
+    var onQuit: () -> Void = { NSApp.terminate(nil) }
 
     // @StateObject instead of @State: the @State macro needs a SwiftUI
     // plugin that only ships with full Xcode, not the Command Line Tools.
@@ -115,6 +143,7 @@ struct SettingsTabContent: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .tint(HotEdgeTheme.accent)
     }
 
     // MARK: - Edges
@@ -422,12 +451,18 @@ struct SettingsTabContent: View {
             }
 
             Section {
+                Button("Quit HotEdge", role: .destructive) {
+                    onQuit()
+                }
+                .hotEdgeGlassButton()
+                .tint(.red)
+
                 Button("Restore Defaults…") {
                     restoreAlert.isShown = true
                 }
                 .hotEdgeGlassButton()
             } header: {
-                Text("Reset")
+                Text("Application")
             } footer: {
                 Text("HotEdge \(Self.appVersion) · based on SlideSense by shashvat1965, thank you! · MIT licensed")
                     .font(.footnote)

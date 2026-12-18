@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Holds the settings window's state outside of SwiftUI so the app can drive
-/// the tab selection programmatically.
+/// the selected tab programmatically.
 final class SettingsWindowModel: ObservableObject {
     @Published var selection: SettingsTab = .edges
 }
@@ -14,13 +14,20 @@ private struct SettingsRootView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
     @ObservedObject var model: SettingsWindowModel
+    var onQuit: () -> Void
 
     var body: some View {
         SettingsView(
             store: store,
             permissionState: permissionState,
-            selection: $model.selection
+            selection: $model.selection,
+            onQuit: onQuit
         )
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                SettingsTabBar(model: model)
+            }
+        }
     }
 }
 
@@ -53,21 +60,31 @@ public final class SettingsWindowController {
 
     private let store: SettingsStore
     private let permissionState: PermissionState
+    private let onQuit: () -> Void
     private let model = SettingsWindowModel()
     private var window: NSWindow?
     private var hostingController: NSHostingController<SettingsRootView>?
 
     // MARK: - Lifecycle
 
-    public init(store: SettingsStore) {
+    public init(
+        store: SettingsStore,
+        onQuit: @escaping () -> Void = { NSApp.terminate(nil) }
+    ) {
         self.store = store
         self.permissionState = PermissionState()
+        self.onQuit = onQuit
     }
 
     /// Injection point for tests and snapshots (e.g. to render the granted state).
-    init(store: SettingsStore, permissionState: PermissionState) {
+    init(
+        store: SettingsStore,
+        permissionState: PermissionState,
+        onQuit: @escaping () -> Void = { NSApp.terminate(nil) }
+    ) {
         self.store = store
         self.permissionState = permissionState
+        self.onQuit = onQuit
     }
 
     // MARK: - Presentation
@@ -103,7 +120,8 @@ public final class SettingsWindowController {
         let root = SettingsRootView(
             store: store,
             permissionState: permissionState,
-            model: model
+            model: model,
+            onQuit: onQuit
         )
         let hosting = NSHostingController(rootView: root)
         hosting.sizingOptions = []
@@ -117,6 +135,9 @@ public final class SettingsWindowController {
             defer: false
         )
         window.title = "HotEdge Settings"
+        // The custom tab strip is the titlebar's principal toolbar item; hide
+        // the title so it stays centered without a duplicate window title.
+        window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         window.contentViewController = hosting
         window.setContentSize(size)
@@ -154,12 +175,13 @@ public final class SettingsWindowController {
         // reports the form's natural width (wider than the window) and the
         // footnotes would not be wrapped, so the height would come out short.
         //
-        // The tab content, not the TabView: the tab strip is hoisted into the
-        // window's titlebar, so it never consumes content height.
+        // Only the tab content is measured: the custom tab strip is hoisted
+        // into the window's titlebar, so it never consumes content height.
         let view = SettingsTabContent(
             tab: tab,
             store: store,
-            permissionState: permissionState
+            permissionState: permissionState,
+            onQuit: {}
         )
         .frame(width: Layout.width)
         let hosting = NSHostingView(rootView: view)

@@ -94,7 +94,10 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
 
     public func start() {
         statusItem = StatusItemController(store: store, dataSource: self)
-        settingsWindow = SettingsWindowController(store: store)
+        settingsWindow = SettingsWindowController(
+            store: store,
+            onQuit: { [weak self] in self?.requestQuit() }
+        )
 
         monitor.onFrame = { [weak self] frame in self?.handle(frame) }
         monitor.flipVertical = store.settings.flipVerticalEdges
