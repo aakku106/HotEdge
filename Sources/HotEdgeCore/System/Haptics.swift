@@ -15,7 +15,8 @@ public final class Haptics {
 
     private init() {}
 
-    /// A single step tick, used while a slide crosses a level boundary.
+    /// A single step tick, used while a slide crosses a level boundary or a
+    /// scrub sends an intermediate seek.
     public func tick(_ strength: HapticStrength) {
         let pattern: NSHapticFeedbackManager.FeedbackPattern
         switch strength {
@@ -26,7 +27,8 @@ public final class Haptics {
         performer.perform(pattern, performanceTime: .now)
     }
 
-    /// A heavier buzz, used for mute.
+    /// A heavier buzz, used for discrete actions (mute, play/pause, track
+    /// skips) and the final scrub seek.
     public func buzz(_ strength: HapticStrength) {
         tick(.strong)
         if strength == .strong {

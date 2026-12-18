@@ -471,6 +471,115 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertTrue(nowPlaying.seeks.isEmpty)
     }
 
+    // MARK: - Haptics
+
+    func testMediaCommandsConfirmWithHapticBuzz() {
+        for command in [MediaCommand.playPause, .next, .previous, .mute] {
+            let harness = makeHarness()
+            harness.coordinator.slideEngine(SlideEngine(), didRecognize: command)
+            drainMainQueue()
+
+            XCTAssertEqual(harness.haptics.buzzes, [.light], "\(command) should buzz")
+            XCTAssertTrue(harness.haptics.ticks.isEmpty, "\(command) should not tick")
+            switch command {
+            case .playPause:
+                XCTAssertEqual(harness.mediaKeys.commands, [.playPause])
+            case .next:
+                XCTAssertEqual(harness.mediaKeys.commands, [.next])
+            case .previous:
+                XCTAssertEqual(harness.mediaKeys.commands, [.previous])
+            case .mute:
+                XCTAssertEqual(harness.audio.toggleMuteCount, 1)
+            }
+        }
+    }
+
+    func testScrubSeeksTickAndConfirmOnFinalSeek() {
+        let harness = makeHarness()
+        harness.nowPlaying.respondsImmediately = true
+        harness.nowPlaying.response = NowPlayingController.Position(elapsed: 60, duration: 240)
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        drainMainQueue()
+
+        XCTAssertEqual(harness.haptics.ticks, [.light])
+        XCTAssertTrue(harness.haptics.buzzes.isEmpty)
+        let seeksBeforeFinal = harness.nowPlaying.seeks.count
+        XCTAssertEqual(seeksBeforeFinal, 1)
+
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+
+        XCTAssertEqual(harness.nowPlaying.seeks.count, seeksBeforeFinal + 1)
+        XCTAssertEqual(harness.haptics.ticks, [.light])
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
+    }
+
+    func testScrubWithNothingPlayingGivesNoHaptic() {
+        let harness = makeHarness()
+        let nowPlaying = harness.nowPlaying
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+        nowPlaying.complete(with: nil)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.hud.messages, ["Nothing playing"])
+        XCTAssertTrue(harness.haptics.ticks.isEmpty)
+        XCTAssertTrue(harness.haptics.buzzes.isEmpty)
+    }
+
+    func testHapticsUseConfiguredStrength() {
+        let harness = makeHarness { store in
+            store.settings.hapticStrength = .strong
+        }
+        harness.nowPlaying.respondsImmediately = true
+        harness.nowPlaying.response = NowPlayingController.Position(elapsed: 60, duration: 240)
+        let coordinator = harness.coordinator
+
+        coordinator.slideEngine(SlideEngine(), didRecognize: .playPause)
+        drainMainQueue()
+        XCTAssertEqual(harness.haptics.buzzes, [.strong])
+        XCTAssertTrue(harness.haptics.ticks.isEmpty)
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        drainMainQueue()
+        XCTAssertEqual(harness.haptics.ticks, [.strong])
+
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+        XCTAssertEqual(harness.haptics.ticks, [.strong])
+        XCTAssertEqual(harness.haptics.buzzes, [.strong, .strong])
+    }
+
+    func testHapticsDisabledSuppressesActionAndScrubFeedback() {
+        let harness = makeHarness { store in
+            store.settings.hapticsEnabled = false
+        }
+        harness.nowPlaying.respondsImmediately = true
+        harness.nowPlaying.response = NowPlayingController.Position(elapsed: 60, duration: 240)
+        let coordinator = harness.coordinator
+
+        coordinator.slideEngine(SlideEngine(), didRecognize: .mute)
+        drainMainQueue()
+        XCTAssertEqual(harness.audio.toggleMuteCount, 1)
+
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.5, y: 0.95))
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+
+        XCTAssertFalse(harness.nowPlaying.seeks.isEmpty)
+        XCTAssertTrue(harness.haptics.ticks.isEmpty)
+        XCTAssertTrue(harness.haptics.buzzes.isEmpty)
+    }
+
     // MARK: - Disable
 
     func testDisableDropsQueuedSlideEffectsAndReleasesCursor() {

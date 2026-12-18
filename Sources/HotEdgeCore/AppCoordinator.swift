@@ -328,6 +328,25 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         return (hapticsEnabled, hapticStrength)
     }
 
+    /// Haptic confirmation for discrete commands (play/pause, skips, mute).
+    private func confirmActionHaptic() {
+        let config = hapticsConfiguration()
+        guard config.enabled else { return }
+        haptics.buzz(config.strength)
+    }
+
+    /// Haptic feedback for a seek sent to the media controller: light ticks
+    /// while scrubbing, a heavier buzz when the final position commits.
+    private func seekHaptic(final: Bool) {
+        let config = hapticsConfiguration()
+        guard config.enabled else { return }
+        if final {
+            haptics.buzz(config.strength)
+        } else {
+            haptics.tick(config.strength)
+        }
+    }
+
     /// Abandons the current gesture while already holding `stateLock`.
     private func revokeActiveGestureLocked() {
         actionGeneration &+= 1
@@ -545,13 +564,10 @@ extension AppCoordinator: SlideEngineDelegate {
                 self.hud.showMedia(.previous)
             case .mute:
                 self.audio.toggleMute()
-                let config = self.hapticsConfiguration()
-                if config.enabled {
-                    self.haptics.buzz(config.strength)
-                }
                 self.hud.show(edge: .volume, level: self.audio.level, muted: self.audio.isMuted)
                 self.statusItem?.refresh()
             }
+            self.confirmActionHaptic()
         }
     }
 
@@ -635,6 +651,7 @@ extension AppCoordinator: SlideEngineDelegate {
         if final || now - lastSeekTime > 0.2 {
             lastSeekTime = now
             nowPlaying.seek(to: target)
+            seekHaptic(final: final)
         }
         if final {
             scrubStart = nil
