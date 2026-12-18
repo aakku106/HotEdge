@@ -6,8 +6,12 @@ final class SettingsTests: XCTestCase {
         var settings = Settings()
         settings.leftEdge = .volume
         settings.rightEdge = .brightness
+        settings.leftEdgeEnabled = false
+        settings.rightEdgeEnabled = false
         settings.edgeWidth = 0.24
         settings.sensitivity = 1.75
+        settings.topScrubSensitivity = 1.4
+        settings.mediaStripSensitivity = 1.3
         settings.requireModifier = .option
         settings.hapticsEnabled = false
         settings.hapticStrength = .strong
@@ -25,6 +29,10 @@ final class SettingsTests: XCTestCase {
 
         XCTAssertEqual(settings.edgeWidth, 0.05)
         XCTAssertEqual(settings.sensitivity, 1.1)
+        XCTAssertTrue(settings.leftEdgeEnabled)
+        XCTAssertTrue(settings.rightEdgeEnabled)
+        XCTAssertEqual(settings.topScrubSensitivity, 1.0)
+        XCTAssertEqual(settings.mediaStripSensitivity, 1.0)
         XCTAssertEqual(settings.requireModifier, .secondFinger)
         XCTAssertEqual(settings.hapticStrength, .light)
         XCTAssertTrue(settings.tapToPlayEnabled)
@@ -44,6 +52,10 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(decoded.edgeWidth, 0.3)
         XCTAssertEqual(decoded.leftEdge, defaults.leftEdge)
         XCTAssertEqual(decoded.rightEdge, defaults.rightEdge)
+        XCTAssertEqual(decoded.leftEdgeEnabled, defaults.leftEdgeEnabled)
+        XCTAssertEqual(decoded.rightEdgeEnabled, defaults.rightEdgeEnabled)
+        XCTAssertEqual(decoded.topScrubSensitivity, defaults.topScrubSensitivity)
+        XCTAssertEqual(decoded.mediaStripSensitivity, defaults.mediaStripSensitivity)
         XCTAssertEqual(decoded.hapticsEnabled, defaults.hapticsEnabled)
         XCTAssertTrue(decoded.showMenuBarIcon, "settings saved before the option keep the icon")
         XCTAssertTrue(decoded.pausedApps.isEmpty)
@@ -224,6 +236,10 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(store.settings.mediaStripOneFinger)
         XCTAssertTrue(store.settings.topScrubEnabled)
         XCTAssertTrue(store.settings.tripleTapPlayPause)
+        XCTAssertTrue(store.settings.leftEdgeEnabled)
+        XCTAssertTrue(store.settings.rightEdgeEnabled)
+        XCTAssertEqual(store.settings.topScrubSensitivity, 1.0)
+        XCTAssertEqual(store.settings.mediaStripSensitivity, 1.0)
         XCTAssertTrue(store.settings.showMenuBarIcon)
         XCTAssertTrue(store.settings.pausedApps.isEmpty)
         XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))

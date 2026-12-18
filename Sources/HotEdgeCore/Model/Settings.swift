@@ -126,6 +126,9 @@ public struct Settings: Codable, Equatable, Sendable {
     // Edges
     public var leftEdge: EdgeAction = .brightness
     public var rightEdge: EdgeAction = .volume
+    /// Each side edge can be switched off independently.
+    public var leftEdgeEnabled: Bool = true
+    public var rightEdgeEnabled: Bool = true
     /// How far in from the edge, as a fraction of the trackpad width/height.
     public var edgeWidth: Double = 0.05
     /// Only react in the lower quarter of the left/right edges.
@@ -151,8 +154,12 @@ public struct Settings: Codable, Equatable, Sendable {
     public var tapToPlayEnabled: Bool = true
     /// In Second Finger mode, also let one finger swipe the very bottom edge.
     public var mediaStripOneFinger: Bool = false
+    /// Multiplies how far a bottom-edge swipe has to travel to skip a track.
+    public var mediaStripSensitivity: Double = 1.0
     /// Slide sideways along the top edge to move through the current media.
     public var topScrubEnabled: Bool = true
+    /// Multiplies how far a top-edge slide has to travel to seek.
+    public var topScrubSensitivity: Double = 1.0
     /// Tap once with three fingers anywhere to play or pause.
     /// (The name is kept so saved settings still load.)
     public var tripleTapPlayPause: Bool = true
@@ -188,6 +195,8 @@ public struct Settings: Codable, Equatable, Sendable {
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? d.enabled
         leftEdge = try c.decodeIfPresent(EdgeAction.self, forKey: .leftEdge) ?? d.leftEdge
         rightEdge = try c.decodeIfPresent(EdgeAction.self, forKey: .rightEdge) ?? d.rightEdge
+        leftEdgeEnabled = try c.decodeIfPresent(Bool.self, forKey: .leftEdgeEnabled) ?? d.leftEdgeEnabled
+        rightEdgeEnabled = try c.decodeIfPresent(Bool.self, forKey: .rightEdgeEnabled) ?? d.rightEdgeEnabled
         edgeWidth = try c.decodeIfPresent(Double.self, forKey: .edgeWidth) ?? d.edgeWidth
         bottomQuarterOnly = try c.decodeIfPresent(Bool.self, forKey: .bottomQuarterOnly) ?? d.bottomQuarterOnly
         sensitivity = try c.decodeIfPresent(Double.self, forKey: .sensitivity) ?? d.sensitivity
@@ -203,7 +212,9 @@ public struct Settings: Codable, Equatable, Sendable {
         mediaStripReverse = try c.decodeIfPresent(Bool.self, forKey: .mediaStripReverse) ?? d.mediaStripReverse
         tapToPlayEnabled = try c.decodeIfPresent(Bool.self, forKey: .tapToPlayEnabled) ?? d.tapToPlayEnabled
         mediaStripOneFinger = try c.decodeIfPresent(Bool.self, forKey: .mediaStripOneFinger) ?? d.mediaStripOneFinger
+        mediaStripSensitivity = try c.decodeIfPresent(Double.self, forKey: .mediaStripSensitivity) ?? d.mediaStripSensitivity
         topScrubEnabled = try c.decodeIfPresent(Bool.self, forKey: .topScrubEnabled) ?? d.topScrubEnabled
+        topScrubSensitivity = try c.decodeIfPresent(Double.self, forKey: .topScrubSensitivity) ?? d.topScrubSensitivity
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon

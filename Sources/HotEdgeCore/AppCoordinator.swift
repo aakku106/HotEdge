@@ -273,6 +273,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         var new = EngineConfiguration()
         new.leftEdge = settings.leftEdge
         new.rightEdge = settings.rightEdge
+        new.leftEdgeEnabled = settings.leftEdgeEnabled
+        new.rightEdgeEnabled = settings.rightEdgeEnabled
         new.edgeWidth = settings.edgeWidth
         new.bottomQuarterOnly = settings.bottomQuarterOnly
         new.sensitivity = settings.sensitivity
@@ -280,9 +282,11 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         new.currentVolume = audio.level
         new.mediaStripEnabled = settings.mediaStripEnabled
         new.mediaStripReverse = settings.mediaStripReverse
+        new.mediaStripSensitivity = settings.mediaStripSensitivity
         new.quickMuteEnabled = settings.quickMuteEnabled
         new.tapToPlayEnabled = settings.tapToPlayEnabled
         new.topScrubEnabled = settings.topScrubEnabled
+        new.topScrubSensitivity = settings.topScrubSensitivity
         new.mediaStripOneFinger = settings.mediaStripOneFinger
         new.tripleTapEnabled = settings.tripleTapPlayPause
         new.requireModifier = settings.requireModifier

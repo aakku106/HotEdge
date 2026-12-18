@@ -5,6 +5,8 @@ import Foundation
 public struct EngineConfiguration: Equatable, Sendable {
     public var leftEdge: EdgeAction = .brightness
     public var rightEdge: EdgeAction = .volume
+    public var leftEdgeEnabled: Bool = true
+    public var rightEdgeEnabled: Bool = true
     public var edgeWidth: Double = 0.18
     public var bottomQuarterOnly: Bool = false
     public var sensitivity: Double = 1.0
@@ -12,12 +14,14 @@ public struct EngineConfiguration: Equatable, Sendable {
     public var currentVolume: Double = 0.5
     public var mediaStripEnabled: Bool = true
     public var mediaStripReverse: Bool = false
+    public var mediaStripSensitivity: Double = 1.0
     public var quickMuteEnabled: Bool = true
     public var tapToPlayEnabled: Bool = false
     public var requireModifier: ModifierRequirement = .none
     public var fineControlWithModifiers: Bool = true
     public var preciseSliding: Bool = false
     public var topScrubEnabled: Bool = true
+    public var topScrubSensitivity: Double = 1.0
     public var tripleTapEnabled: Bool = true
     public var mediaStripOneFinger: Bool = false
     /// True while the frontmost app is in the user's pause list.
@@ -270,10 +274,11 @@ public final class SlideEngine {
         var sideFingers: [TouchContact] = []
         for contact in active {
             let edge = geometry.edge(at: CGPoint(x: contact.x, y: contact.y))
-            let isSide = edge == .left || edge == .right
+            let isLeft = edge == .left && config.leftEdgeEnabled
+            let isRight = edge == .right && config.rightEdgeEnabled
             let isTop = edge == .top && config.topScrubEnabled
             let isBottom = edge == .bottom && config.mediaStripEnabled
-            if isSide || isTop || isBottom {
+            if isLeft || isRight || isTop || isBottom {
                 sideFingers.append(contact)
             }
         }
@@ -328,6 +333,10 @@ public final class SlideEngine {
             log?(String(format: "bottom strip touch at (%.2f,%.2f)", point.x, point.y))
             gesture = makeGesture(kind: .media, point: point, now: now, level: 0, fine: fine, config: config)
         case .left, .right:
+            guard edge == .left ? config.leftEdgeEnabled : config.rightEdgeEnabled else {
+                gesture = makeGesture(kind: .ignored, point: point, now: now, level: 0, fine: fine, config: config)
+                return
+            }
             let target = edge == .left ? config.leftEdge : config.rightEdge
             let level = target == .volume ? config.currentVolume : config.currentBrightness
             gesture = makeGesture(
@@ -348,6 +357,10 @@ public final class SlideEngine {
         // Touching down inside the Quick Mute corner and then sliding is a
         // volume/brightness slide, not a failed tap.
         if case .corner = gesture.kind, abs(dy) > 0.012, abs(dy) > abs(dx) {
+            guard config.rightEdgeEnabled else {
+                gesture.kind = .ignored
+                return
+            }
             let target = config.rightEdge
             let level = target == .volume ? config.currentVolume : config.currentBrightness
             let steps = isFine(config: config) ? 64.0 : 16.0
@@ -409,7 +422,8 @@ public final class SlideEngine {
             }
             if abs(dx) > 0.02 { gesture.moved = true }
             // About 6% of the trackpad width is enough for a skip.
-            guard abs(dx) > 0.06, !gesture.consumed else { return }
+            let threshold = 0.06 / max(config.mediaStripSensitivity, 0.1)
+            guard abs(dx) > threshold, !gesture.consumed else { return }
             gesture.consumed = true
             log?(String(format: "bottom strip swipe dx=%.3f", dx))
             // Swiping left means "forward" on the media strip.
@@ -428,7 +442,8 @@ public final class SlideEngine {
                 gesture.moved = true
                 delegate?.slideEngineDidBeginScrub(self)
             }
-            delegate?.slideEngine(self, didUpdateScrub: dx / Self.scrubSpan)
+            let offset = dx / Self.scrubSpan * config.topScrubSensitivity
+            delegate?.slideEngine(self, didUpdateScrub: offset)
 
         case .corner, .ignored:
             break
@@ -468,7 +483,8 @@ public final class SlideEngine {
 
         case .scrub:
             if gesture.moved {
-                delegate?.slideEngine(self, didEndScrub: (gesture.lastX - gesture.startX) / Self.scrubSpan)
+                let offset = (gesture.lastX - gesture.startX) / Self.scrubSpan * config.topScrubSensitivity
+                delegate?.slideEngine(self, didEndScrub: offset)
             }
 
         case .ignored:

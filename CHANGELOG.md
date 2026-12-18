@@ -37,6 +37,13 @@ release section below names the project and author responsible for its changes.
 - **Quit HotEdge from Settings.** Settings → General → Application now has a
   red **Quit HotEdge** button, so you can quit even when the menu bar icon is
   hidden. **Restore Defaults…** sits next to it in the same section.
+- **Experimental trackpad configurator.** The new **Exp** tab shows a large
+  interactive trackpad diagram. Select the left edge, right edge, top edge,
+  bottom edge, top-right corner or three-finger tap to toggle it on or off,
+  pick the side-edge action and adjust region sensitivity, while the other
+  regions show their current action and gesture type. Each side edge can now be
+  enabled independently from the other, and top-edge seek and bottom-strip
+  sensitivity are stored separately. Defaults preserve existing behaviour.
 
 ### Changed
 - Settings now carries HotEdge's glowing yellow-orange logo accent on buttons,

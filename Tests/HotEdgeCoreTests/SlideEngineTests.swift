@@ -380,4 +380,96 @@ final class SlideEngineTests: XCTestCase {
         engine.process(twoFingers(at: 0.06, slider: (0.70, 0.52), hold: (0.35, 0.52)))
         XCTAssertTrue(recorder.begins.isEmpty)
     }
+
+    // MARK: - Per-region enable switches
+
+    func testDisabledLeftEdgeIgnoresSlide() {
+        let (engine, recorder) = makeEngine { $0.leftEdgeEnabled = false }
+
+        engine.process(frame(at: 0.0, x: 0.05, y: 0.8))
+        engine.process(frame(at: 0.02, x: 0.05, y: 0.6))
+
+        XCTAssertTrue(recorder.begins.isEmpty)
+        XCTAssertTrue(recorder.updates.isEmpty)
+        XCTAssertFalse(engine.isTrackingSlide)
+    }
+
+    func testDisabledRightEdgeIgnoresSlideWhileLeftStillWorks() {
+        let (engine, recorder) = makeEngine {
+            $0.rightEdgeEnabled = false
+            $0.currentBrightness = 0.5
+        }
+
+        engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.6))
+        XCTAssertTrue(recorder.begins.isEmpty)
+        engine.process(TouchFrame(timestamp: 0.1, contacts: []))
+
+        engine.process(frame(at: 0.2, x: 0.05, y: 0.8))
+        engine.process(frame(at: 0.22, x: 0.05, y: 0.6))
+        XCTAssertEqual(recorder.begins, [.brightness])
+    }
+
+    func testDisabledRightEdgeBlocksCornerSlideFallback() {
+        let (engine, recorder) = makeEngine { $0.rightEdgeEnabled = false }
+
+        engine.process(frame(at: 0.0, x: 0.95, y: 0.95))
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.80))
+        engine.process(frame(at: 0.04, x: 0.95, y: 0.60))
+
+        XCTAssertTrue(recorder.begins.isEmpty)
+        XCTAssertTrue(recorder.updates.isEmpty)
+    }
+
+    func testSecondFingerModeRespectsDisabledEdge() {
+        let (engine, recorder) = makeEngine {
+            $0.requireModifier = .secondFinger
+            $0.leftEdgeEnabled = false
+        }
+
+        engine.process(twoFingers(at: 0.0, slider: (0.05, 0.2), hold: (0.5, 0.5)))
+        engine.process(twoFingers(at: 0.02, slider: (0.05, 0.6), hold: (0.5, 0.5)))
+        XCTAssertTrue(recorder.begins.isEmpty)
+
+        engine.process(twoFingers(at: 0.2, slider: (0.95, 0.2), hold: (0.5, 0.5)))
+        engine.process(twoFingers(at: 0.22, slider: (0.95, 0.6), hold: (0.5, 0.5)))
+        XCTAssertEqual(recorder.begins, [.volume])
+    }
+
+    // MARK: - Region sensitivity
+
+    func testTopScrubSensitivityScalesUpdateAndEnd() {
+        let (engine, recorder) = makeEngine { $0.topScrubSensitivity = 2.0 }
+
+        engine.process(frame(at: 0.0, x: 0.4, y: 0.95))
+        engine.process(frame(at: 0.02, x: 0.55, y: 0.95))
+        engine.process(TouchFrame(timestamp: 0.2, contacts: []))
+
+        let expected = 0.15 / 0.75 * 2.0
+        XCTAssertEqual(recorder.scrubUpdates.last ?? 0, expected, accuracy: 0.0001)
+        XCTAssertEqual(recorder.scrubEnds.last ?? 0, expected, accuracy: 0.0001)
+    }
+
+    func testMediaStripSensitivityShortensSkipThreshold() {
+        let (fastEngine, fastRecorder) = makeEngine { $0.mediaStripSensitivity = 2.0 }
+        fastEngine.process(frame(at: 0.0, x: 0.5, y: 0.05))
+        fastEngine.process(frame(at: 0.02, x: 0.46, y: 0.05))
+        XCTAssertEqual(fastRecorder.commands, [.next])
+
+        let (defaultEngine, defaultRecorder) = makeEngine()
+        defaultEngine.process(frame(at: 0.0, x: 0.5, y: 0.05))
+        defaultEngine.process(frame(at: 0.02, x: 0.46, y: 0.05))
+        XCTAssertTrue(defaultRecorder.commands.isEmpty)
+    }
+
+    func testLowerMediaStripSensitivityRequiresLongerSwipe() {
+        let (engine, recorder) = makeEngine { $0.mediaStripSensitivity = 0.5 }
+
+        engine.process(frame(at: 0.0, x: 0.7, y: 0.05))
+        engine.process(frame(at: 0.02, x: 0.6, y: 0.05))
+        XCTAssertTrue(recorder.commands.isEmpty, "0.10 of the width is below the 0.12 threshold")
+
+        engine.process(frame(at: 0.04, x: 0.55, y: 0.05))
+        XCTAssertEqual(recorder.commands, [.next])
+    }
 }

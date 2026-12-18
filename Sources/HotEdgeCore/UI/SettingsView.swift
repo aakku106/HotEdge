@@ -69,6 +69,7 @@ struct SettingsView: View {
             onQuit: onQuit
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(nsColor: .windowBackgroundColor))
         .tint(HotEdgeTheme.accent)
     }
 }
@@ -146,19 +147,7 @@ struct SettingsTabContent: View {
     // MARK: - Exp
 
     private var expForm: some View {
-        Form {
-            Section {
-                Text("Nothing here yet. New experimental features will show up in this tab.")
-                    .foregroundStyle(.secondary)
-            } header: {
-                Text("Experiments")
-            } footer: {
-                Text("Try new trackpad ideas before they are ready for the rest of Settings.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
+        TrackpadConfiguratorView(store: store)
     }
 
     // MARK: - Edges
