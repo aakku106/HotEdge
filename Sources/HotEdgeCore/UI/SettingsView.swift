@@ -33,6 +33,7 @@ final class PermissionState: ObservableObject {
 /// The tabs of the settings window. Public so the app's snapshot tooling can
 /// drive the window programmatically.
 public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
+    case exp
     case edges
     case media
     case feel
@@ -42,6 +43,7 @@ public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
 
     public var title: String {
         switch self {
+        case .exp: return "Exp"
         case .edges: return "Edges"
         case .media: return "Media"
         case .feel: return "Feel"
@@ -130,6 +132,7 @@ struct SettingsTabContent: View {
     var body: some View {
         Group {
             switch tab {
+            case .exp: expForm
             case .edges: edgesForm
             case .media: mediaForm
             case .feel: feelForm
@@ -138,6 +141,24 @@ struct SettingsTabContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .tint(HotEdgeTheme.accent)
+    }
+
+    // MARK: - Exp
+
+    private var expForm: some View {
+        Form {
+            Section {
+                Text("Nothing here yet. New experimental features will show up in this tab.")
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Experiments")
+            } footer: {
+                Text("Try new trackpad ideas before they are ready for the rest of Settings.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 
     // MARK: - Edges
@@ -151,8 +172,6 @@ struct SettingsTabContent: View {
                 LabeledContent("Right Edge") {
                     actionPicker($store.settings.rightEdge)
                 }
-                Toggle("Swap Sides", isOn: swappedBinding)
-                    .toggleStyle(.switch)
             } header: {
                 Text("Edge Actions")
             } footer: {
@@ -533,13 +552,6 @@ struct SettingsTabContent: View {
                 .frame(width: 48, alignment: .trailing)
         }
         .frame(width: 280)
-    }
-
-    private var swappedBinding: Binding<Bool> {
-        Binding(
-            get: { store.settings.swapped },
-            set: { store.settings.swapped = $0 }
-        )
     }
 
     private func percent(_ value: Double) -> String {

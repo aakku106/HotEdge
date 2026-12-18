@@ -136,20 +136,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertNil(PausedApp(applicationURL: root.appendingPathComponent("Missing.app")))
     }
 
-    func testSwappedReadsAndWritesBothEdges() {
-        var settings = Settings()
-        XCTAssertFalse(settings.swapped)
-
-        settings.swapped = true
-        XCTAssertEqual(settings.leftEdge, .volume)
-        XCTAssertEqual(settings.rightEdge, .brightness)
-        XCTAssertTrue(settings.swapped)
-
-        settings.swapped = false
-        XCTAssertEqual(settings.leftEdge, .brightness)
-        XCTAssertEqual(settings.rightEdge, .volume)
-    }
-
     func testActionForEdge() {
         var settings = Settings()
         settings.leftEdge = .brightness

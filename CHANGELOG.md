@@ -50,6 +50,9 @@ release section below names the project and author responsible for its changes.
   - **Feel** groups sliding behavior, Haptics and the HUD (moved from General).
   - **General** now holds Permissions, Paused Apps (moved from Apps), Startup &
     Menu Bar (Open at Login moved from Startup), and Application actions.
+- Added an **Exp** (experiments) tab before Edges, and removed the redundant
+  **Swap Sides** toggle from Edge Actions; the Left Edge and Right Edge pickers
+  already cover swapping.
 
 ## [0.0.1] — 2026-12-18
 

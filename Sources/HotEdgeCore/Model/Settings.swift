@@ -307,13 +307,6 @@ public struct Settings: Codable, Equatable, Sendable {
         }
     }
 
-    public var swapped: Bool {
-        get { leftEdge == .volume }
-        set {
-            leftEdge = newValue ? .volume : .brightness
-            rightEdge = newValue ? .brightness : .volume
-        }
-    }
 }
 
 /// Observable wrapper around `Settings` that persists on every change.

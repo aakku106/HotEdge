@@ -119,7 +119,7 @@ final class SettingsWindowTests: XCTestCase {
             controller.selectTab(tab)
             XCTAssertEqual(controller.selectedTab, tab)
         }
-        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Edges", "Media", "Feel", "General"])
+        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Exp", "Edges", "Media", "Feel", "General"])
     }
 
     func testLongPausedAppsListDoesNotGrowWindowPastCap() {
@@ -170,7 +170,8 @@ final class SettingsWindowTests: XCTestCase {
         var changed = HotEdgeCore.Settings()
 
         changed.sensitivity = 2.35
-        changed.swapped = true
+        changed.leftEdge = .volume
+        changed.rightEdge = .brightness
         changed.requireModifier = .option
         changed.hapticsEnabled = false
         changed.mediaStripEnabled = false
@@ -192,15 +193,15 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertTrue(persisted.openAtLogin)
     }
 
-    func testSwappedTogglePersistsBothEdges() throws {
+    func testEdgeActionsPersistBothEdges() throws {
         let fixture = makeFixture()
-        fixture.store.settings.swapped = true
+        fixture.store.settings.leftEdge = .volume
+        fixture.store.settings.rightEdge = .brightness
         XCTAssertEqual(fixture.store.settings.leftEdge, .volume)
         XCTAssertEqual(fixture.store.settings.rightEdge, .brightness)
 
-        fixture.store.settings.swapped = false
-        XCTAssertEqual(fixture.store.settings.leftEdge, .brightness)
-        XCTAssertEqual(fixture.store.settings.rightEdge, .volume)
+        fixture.store.settings.leftEdge = .brightness
+        fixture.store.settings.rightEdge = .volume
 
         let persisted = try XCTUnwrap(persistedSettings(fixture))
         XCTAssertEqual(persisted.leftEdge, .brightness)
