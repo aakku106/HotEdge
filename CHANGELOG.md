@@ -54,10 +54,8 @@ release section below names the project and author responsible for its changes.
   Seek on the top and bottom edges advances rightward and rewinds leftward;
   Media on the top and bottom edges skips to the next track leftward and the
   previous track rightward (Reverse Swipe flips it). Media edges skip on
-  swipe, play/pause on double-tap, support Reverse Swipe, and the optional
-  one-finger bottom shortcut works only when the bottom edge is enabled and
-  assigned Media. Defaults remain Left = Brightness, Right = Volume,
-  Top = Seek and Bottom = Media.
+  swipe, play/pause on double-tap and support Reverse Swipe. Defaults remain
+  Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
 
 ### Changed
 - Settings now carries HotEdge's glowing yellow-orange logo accent on buttons,
@@ -66,10 +64,10 @@ release section below names the project and author responsible for its changes.
   layout and fixed size. The HUD is unchanged.
 - **Reorganized Settings into four focused tabs** instead of six sparse ones:
   - **Edges** groups the four edge action pickers, gesture area and
-    sensitivity/modifier controls.
-  - **Media** groups settings for edges assigned Media (Reverse Swipe,
-    Tap to Play/Pause and the one-finger bottom swipe) plus both tap gestures
-    (three-finger play/pause and double-tap top-right mute).
+    sensitivity controls.
+  - **Media** groups settings for edges assigned Media (Reverse Swipe and
+    Tap to Play/Pause) plus both tap gestures (three-finger play/pause and
+    double-tap top-right mute).
   - **Feel** groups sliding behavior, Haptics and the HUD (moved from General).
   - **General** now holds Permissions, Paused Apps (moved from Apps), Startup &
     Menu Bar (Open at Login moved from Startup), and Application actions.
@@ -82,6 +80,15 @@ release section below names the project and author responsible for its changes.
   onto Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
 
 ### Removed
+- **One Finger and Two Finger modes and Required Modifier.** Every edge
+  action — volume, brightness, seeking, media controls and scrolling/sliding
+  gestures — now consistently requires two fingers: rest one finger on the
+  trackpad and slide along an edge with the other. Finger-based and
+  keyboard-based modifier requirements have been removed from Settings and the
+  engine; **Shift + Option** is only used for Feel → Fine Control. The optional
+  one-finger bottom media shortcut is gone too. Saved `requireModifier` and
+  `mediaStripOneFinger` values are ignored when loading older settings and are
+  not written back.
 - **Flip Vertical Edges** has been removed from Settings (including every
   region in the Exp tab) and from the touch pipeline. Saved
   `flipVerticalEdges` values are ignored when loading older settings.

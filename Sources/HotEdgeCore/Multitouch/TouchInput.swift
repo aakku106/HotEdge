@@ -34,7 +34,8 @@ public struct TouchFrame: Sendable {
     }
 }
 
-/// Keyboard modifiers, read without touching the event stream.
+/// Keyboard modifiers used for Shift + Option fine control, read without
+/// touching the event stream.
 public struct ModifierState: OptionSet, Sendable {
     public let rawValue: UInt
 
@@ -43,20 +44,14 @@ public struct ModifierState: OptionSet, Sendable {
     }
 
     public static let shift = ModifierState(rawValue: 1 << 0)
-    public static let control = ModifierState(rawValue: 1 << 1)
-    public static let option = ModifierState(rawValue: 1 << 2)
-    public static let command = ModifierState(rawValue: 1 << 3)
-    public static let fn = ModifierState(rawValue: 1 << 4)
+    public static let option = ModifierState(rawValue: 1 << 1)
 
     /// Reads the current session flags. Safe from any thread.
     public static var current: ModifierState {
         let flags = CGEventSource.flagsState(.combinedSessionState)
         var state: ModifierState = []
         if flags.contains(.maskShift) { state.insert(.shift) }
-        if flags.contains(.maskControl) { state.insert(.control) }
         if flags.contains(.maskAlternate) { state.insert(.option) }
-        if flags.contains(.maskCommand) { state.insert(.command) }
-        if flags.contains(.maskSecondaryFn) { state.insert(.fn) }
         return state
     }
 }

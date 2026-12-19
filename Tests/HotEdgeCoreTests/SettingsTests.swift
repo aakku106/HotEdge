@@ -14,7 +14,6 @@ final class SettingsTests: XCTestCase {
         settings.bottomEdgeEnabled = false
         settings.edgeWidth = 0.24
         settings.sensitivity = 1.75
-        settings.requireModifier = .option
         settings.hapticsEnabled = false
         settings.hapticStrength = .strong
         settings.mediaStripReverse = true
@@ -39,7 +38,8 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(settings.rightEdgeEnabled)
         XCTAssertTrue(settings.topEdgeEnabled)
         XCTAssertTrue(settings.bottomEdgeEnabled)
-        XCTAssertEqual(settings.requireModifier, .secondFinger)
+        XCTAssertTrue(settings.fineControlWithModifiers)
+        XCTAssertFalse(settings.preciseSliding)
         XCTAssertEqual(settings.hapticStrength, .light)
         XCTAssertTrue(settings.tapToPlayEnabled)
         XCTAssertTrue(settings.openAtLogin)
@@ -227,6 +227,20 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(text.contains("bottomEdgeEnabled"))
     }
 
+    func testRemovedModeKeysAreIgnoredAndNotEncoded() throws {
+        let json = #"{"requireModifier": "secondFinger", "mediaStripOneFinger": true, "sensitivity": 1.4}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+
+        var expected = Settings()
+        expected.sensitivity = 1.4
+        XCTAssertEqual(decoded, expected)
+
+        let encoded = try JSONEncoder().encode(decoded)
+        let text = String(decoding: encoded, as: UTF8.self)
+        XCTAssertFalse(text.contains("requireModifier"))
+        XCTAssertFalse(text.contains("mediaStripOneFinger"))
+    }
+
     func testNewEdgeEnabledKeysWinOverLegacySwitches() throws {
         let json = #"{"topEdgeEnabled": true, "topScrubEnabled": false, "bottomEdgeEnabled": false, "mediaStripEnabled": true}"#
         let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
@@ -277,13 +291,15 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(store.settings.sensitivity, 1.9)
         XCTAssertFalse(store.settings.bottomEdgeEnabled)
         XCTAssertTrue(store.settings.topEdgeEnabled)
-        XCTAssertTrue(store.settings.mediaStripOneFinger)
         XCTAssertFalse(store.settings.tripleTapPlayPause)
         XCTAssertTrue(store.settings.openAtLogin)
         XCTAssertTrue(store.settings.hasCompletedSetup)
         XCTAssertTrue(store.settings.showMenuBarIcon)
         XCTAssertTrue(store.settings.pausedApps.isEmpty)
-        XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+        let migratedData = try XCTUnwrap(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+        let migratedText = String(decoding: migratedData, as: UTF8.self)
+        XCTAssertFalse(migratedText.contains("mediaStripOneFinger"))
+        XCTAssertFalse(migratedText.contains("automaticallyChecksForUpdates"))
 
         // Once migrated, the new copy wins over the old settings.
         store.settings.sensitivity = 0.5
@@ -308,12 +324,10 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(store.settings.rightEdge, .brightness)
         XCTAssertEqual(store.settings.edgeWidth, 0.27)
         XCTAssertEqual(store.settings.sensitivity, 1.6)
-        XCTAssertEqual(store.settings.requireModifier, .option)
         XCTAssertFalse(store.settings.bottomEdgeEnabled)
         XCTAssertEqual(store.settings.appearance, .dark)
         XCTAssertTrue(store.settings.openAtLogin)
         // Options that only arrived in later forks use their defaults.
-        XCTAssertFalse(store.settings.mediaStripOneFinger)
         XCTAssertTrue(store.settings.topEdgeEnabled)
         XCTAssertEqual(store.settings.topEdge, .seek)
         XCTAssertEqual(store.settings.bottomEdge, .media)
@@ -322,7 +336,10 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(store.settings.rightEdgeEnabled)
         XCTAssertTrue(store.settings.showMenuBarIcon)
         XCTAssertTrue(store.settings.pausedApps.isEmpty)
-        XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+        let migratedData = try XCTUnwrap(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
+        let migratedText = String(decoding: migratedData, as: UTF8.self)
+        XCTAssertFalse(migratedText.contains("requireModifier"))
+        XCTAssertFalse(migratedText.contains("mediaStripOneFinger"))
 
         let reloaded = SettingsStore(defaults: defaults, legacyDefaults: [])
         XCTAssertEqual(reloaded.settings, store.settings)

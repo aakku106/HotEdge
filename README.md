@@ -2,10 +2,11 @@
 
 <img src="Resources/HotEdge-icon-1024.png" alt="HotEdge icon" width="128">
 
-**Control your Mac from the edges of the trackpad.** By default, slide up and down the
-sides to change volume and brightness, slide along the top to move through a video, swipe
-along the bottom to skip songs, and tap with three fingers to play or pause. You can also
-assign any of Volume, Brightness, Seek or Media to each edge independently.
+**Control your Mac from the edges of the trackpad.** Every edge gesture uses two fingers:
+rest one finger on the trackpad and slide with the other. By default, slide up and down
+the sides to change volume and brightness, slide along the top to move through a video,
+swipe along the bottom to skip songs, and tap with three fingers to play or pause. You
+can also assign any of Volume, Brightness, Seek or Media to each edge independently.
 
 HotEdge is a free menu bar app for MacBooks (macOS 13 or newer, built-in Force Touch
 trackpad). It is a customized version of [SwipePad](https://github.com/m-alixn/SwipePad),
@@ -33,7 +34,8 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
 | **Bottom edge → next / previous (default)** | One sideways swipe skips one song. |
 | **Any edge, any action** | In **Settings → Edges** (or the interactive **Exp** tab), enable or disable each edge independently and assign Volume, Brightness, Seek or Media. Volume and Brightness on the top or bottom edges increase left-to-right; Seek and Media on the left or right edges advance upward. Media edges also support double-tap play/pause and reverse swipe. |
 | **Three-finger tap → play / pause** | One tap with three fingers, anywhere on the trackpad. |
-| **Second Finger mode** | On by default: rest one finger on the trackpad and slide with another. Nothing happens by accident while you use the trackpad normally. |
+| **Two-finger edge gestures** | Rest one finger on the trackpad and slide or tap an edge with the other. Single-finger touches are ignored, so nothing happens by accident while you use the trackpad normally. |
+| **Fine control** | Hold **⇧⌥** while sliding for finer steps. |
 | **Pause in chosen apps** | Turn every gesture off automatically while a game or drawing app is in front. |
 | **Menu-bar pause** | Pause all gestures for 1 hour or until you choose Resume. |
 | **Hide the menu bar icon** | Keep gestures working without using menu bar space; open HotEdge again to show Settings. |
@@ -63,7 +65,7 @@ Update later with `brew upgrade --cask hotedge`.
 4. HotEdge appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
 5. For Media edges and play/pause or next/previous taps, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, Brightness and Seek work without it.
 
-**Tip:** Second Finger mode is on by default to avoid accidental changes. You can change **Require Modifier** in Settings, or add games and drawing apps to **Settings → General → Paused Apps**.
+**Tip:** Every edge gesture uses two fingers to avoid accidental changes. Hold **⇧⌥** while sliding for fine control, or add games and drawing apps to **Settings → General → Paused Apps**.
 
 Prebuilt releases are for Apple silicon Macs. On an Intel Mac, build from source below.
 

@@ -56,18 +56,36 @@ private final class Recorder: SlideEngineDelegate {
 }
 
 final class SlideEngineTests: XCTestCase {
-    private func makeEngine(_ configure: (inout EngineConfiguration) -> Void = { _ in }) -> (SlideEngine, Recorder) {
+    private func makeEngine(
+        _ configure: (inout EngineConfiguration) -> Void = { _ in },
+        modifiers: @escaping () -> ModifierState = { [] }
+    ) -> (SlideEngine, Recorder) {
         let engine = SlideEngine()
         var config = EngineConfiguration()
         configure(&config)
         engine.configuration = { config }
-        engine.modifiers = { [] }
+        engine.modifiers = modifiers
         let recorder = Recorder()
         engine.delegate = recorder
         return (engine, recorder)
     }
 
+    /// Every edge gesture uses two fingers: finger 1 slides at (x, y) while
+    /// finger 2 rests at the centre as the hold.
     private func frame(at time: TimeInterval, x: Double, y: Double, touching: Bool = true) -> TouchFrame {
+        guard touching else {
+            return TouchFrame(
+                timestamp: time,
+                contacts: [TouchContact(id: 1, x: x, y: y, isTouching: false)]
+            )
+        }
+        return TouchFrame(timestamp: time, contacts: [
+            TouchContact(id: 1, x: x, y: y, isTouching: true),
+            TouchContact(id: 2, x: 0.5, y: 0.5, isTouching: true)
+        ])
+    }
+
+    private func singleFinger(at time: TimeInterval, x: Double, y: Double, touching: Bool = true) -> TouchFrame {
         TouchFrame(timestamp: time, contacts: [TouchContact(id: 1, x: x, y: y, isTouching: touching)])
     }
 
@@ -103,21 +121,22 @@ final class SlideEngineTests: XCTestCase {
 
     func testMiddleTouchIsIgnored() {
         let (engine, recorder) = makeEngine()
-        engine.process(frame(at: 0.0, x: 0.5, y: 0.5))
-        engine.process(frame(at: 0.02, x: 0.55, y: 0.55))
+        engine.process(singleFinger(at: 0.0, x: 0.5, y: 0.5))
+        engine.process(singleFinger(at: 0.02, x: 0.55, y: 0.55))
         XCTAssertTrue(recorder.begins.isEmpty)
         XCTAssertTrue(recorder.updates.isEmpty)
     }
 
-    func testSecondFingerCancelsSlide() {
+    func testThirdFingerCancelsSlide() {
         let (engine, recorder) = makeEngine()
         engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
         engine.process(frame(at: 0.02, x: 0.95, y: 0.4))
-        let twoFingers = TouchFrame(timestamp: 0.04, contacts: [
+        let threeFingers = TouchFrame(timestamp: 0.04, contacts: [
             TouchContact(id: 1, x: 0.95, y: 0.5, isTouching: true),
-            TouchContact(id: 2, x: 0.5, y: 0.5, isTouching: true)
+            TouchContact(id: 2, x: 0.5, y: 0.5, isTouching: true),
+            TouchContact(id: 3, x: 0.3, y: 0.5, isTouching: true)
         ])
-        engine.process(twoFingers)
+        engine.process(threeFingers)
         XCTAssertTrue(recorder.ends.isEmpty)
         XCTAssertEqual(recorder.cancelledSlides, [.volume])
     }
@@ -177,37 +196,58 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertGreaterThan(recorder.updates.last?.1 ?? 0, 0.5)
     }
 
-    func testFineControlUsesQuarterSteps() {
-        var config = EngineConfiguration()
-        config.preciseSliding = true
-        config.currentVolume = 0.5
-        let (engine, recorder) = makeEngine { $0 = config }
+    // MARK: - Fine control
+
+    /// Slides the right edge by 3% of the trackpad after starting at volume
+    /// 0.5 and 1× sensitivity: raw level 0.54, snapping to 9/16 normally and
+    /// 35/64 with fine control.
+    private func volumeLevelAfterSmallSlide(
+        configure: (inout EngineConfiguration) -> Void = { _ in },
+        modifiers: @escaping () -> ModifierState = { [] }
+    ) -> Double? {
+        let (engine, recorder) = makeEngine({
+            $0.currentVolume = 0.5
+            $0.sensitivity = 1.0
+            configure(&$0)
+        }, modifiers: modifiers)
 
         engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
-        engine.process(frame(at: 0.02, x: 0.95, y: 0.25))
-        guard let level = recorder.updates.last?.1 else {
-            return XCTFail("expected an update")
-        }
-        // Quarter steps land on multiples of 1/64.
-        let scaled = level * 64
-        XCTAssertEqual(scaled.rounded(), scaled, accuracy: 0.0001)
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.23))
+        return recorder.updates.last?.1
     }
 
-    func testRequiredModifierBlocksSlide() {
-        let engine = SlideEngine()
-        var config = EngineConfiguration()
-        config.requireModifier = .option
-        engine.configuration = { config }
-        engine.modifiers = { [] }
-        let recorder = Recorder()
-        engine.delegate = recorder
+    func testShiftOptionFineControlUsesFinerSteps() {
+        let normal = volumeLevelAfterSmallSlide()
+        let fine = volumeLevelAfterSmallSlide(modifiers: { [.shift, .option] })
 
-        engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
-        engine.process(frame(at: 0.02, x: 0.95, y: 0.6))
-        XCTAssertTrue(recorder.updates.isEmpty)
+        XCTAssertEqual(normal ?? -1, 9.0 / 16.0, accuracy: 0.0001)
+        XCTAssertEqual(fine ?? -1, 35.0 / 64.0, accuracy: 0.0001)
     }
 
-    // MARK: - Second finger mode
+    func testShiftOrOptionAloneDoesNotEnableFineControl() {
+        let shiftOnly = volumeLevelAfterSmallSlide(modifiers: { [.shift] })
+        let optionOnly = volumeLevelAfterSmallSlide(modifiers: { [.option] })
+
+        XCTAssertEqual(shiftOnly ?? -1, 9.0 / 16.0, accuracy: 0.0001)
+        XCTAssertEqual(optionOnly ?? -1, 9.0 / 16.0, accuracy: 0.0001)
+    }
+
+    func testFineControlWithModifiersCanBeDisabled() {
+        let disabled = volumeLevelAfterSmallSlide(
+            configure: { $0.fineControlWithModifiers = false },
+            modifiers: { [.shift, .option] }
+        )
+
+        XCTAssertEqual(disabled ?? -1, 9.0 / 16.0, accuracy: 0.0001)
+    }
+
+    func testPreciseSlidingUsesFineStepsWithoutModifiers() {
+        let precise = volumeLevelAfterSmallSlide(configure: { $0.preciseSliding = true })
+
+        XCTAssertEqual(precise ?? -1, 35.0 / 64.0, accuracy: 0.0001)
+    }
+
+    // MARK: - Two-finger edge gestures
 
     private func twoFingers(at time: TimeInterval, slider: (Double, Double), hold: (Double, Double)?) -> TouchFrame {
         var contacts = [TouchContact(id: 1, x: slider.0, y: slider.1, isTouching: true)]
@@ -217,19 +257,8 @@ final class SlideEngineTests: XCTestCase {
         return TouchFrame(timestamp: time, contacts: contacts)
     }
 
-    func testSecondFingerModeBlocksOneFingerSlide() {
-        let (engine, recorder) = makeEngine { $0.requireModifier = .secondFinger }
-
-        engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
-        engine.process(frame(at: 0.02, x: 0.95, y: 0.6))
-        XCTAssertTrue(recorder.updates.isEmpty)
-    }
-
-    func testSecondFingerModeAllowsSlideWhileHolding() {
-        let (engine, recorder) = makeEngine {
-            $0.requireModifier = .secondFinger
-            $0.currentVolume = 0.5
-        }
+    func testTwoFingerSlideChangesVolume() {
+        let (engine, recorder) = makeEngine { $0.currentVolume = 0.5 }
 
         engine.process(twoFingers(at: 0.0, slider: (0.95, 0.2), hold: (0.5, 0.5)))
         engine.process(twoFingers(at: 0.02, slider: (0.95, 0.4), hold: (0.5, 0.5)))
@@ -239,16 +268,16 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertGreaterThan(recorder.updates.last?.1 ?? 0, 0.5)
     }
 
-    func testSecondFingerModeIgnoresBothFingersOnEdges() {
-        let (engine, recorder) = makeEngine { $0.requireModifier = .secondFinger }
+    func testBothFingersOnEdgesIsIgnored() {
+        let (engine, recorder) = makeEngine()
 
         engine.process(twoFingers(at: 0.0, slider: (0.95, 0.2), hold: (0.05, 0.5)))
         engine.process(twoFingers(at: 0.02, slider: (0.95, 0.6), hold: (0.05, 0.5)))
         XCTAssertTrue(recorder.updates.isEmpty)
     }
 
-    func testSecondFingerModeEndsWhenSliderLifts() {
-        let (engine, recorder) = makeEngine { $0.requireModifier = .secondFinger }
+    func testSlideEndsWhenSliderLifts() {
+        let (engine, recorder) = makeEngine()
 
         engine.process(twoFingers(at: 0.0, slider: (0.95, 0.2), hold: (0.5, 0.5)))
         engine.process(twoFingers(at: 0.02, slider: (0.95, 0.6), hold: (0.5, 0.5)))
@@ -256,6 +285,60 @@ final class SlideEngineTests: XCTestCase {
         engine.process(TouchFrame(timestamp: 0.3, contacts: [TouchContact(id: 2, x: 0.5, y: 0.5, isTouching: true)]))
 
         XCTAssertEqual(recorder.ends.count, 1)
+    }
+
+    func testSingleFingerSlideIsIgnoredOnEveryEdgeAndAction() {
+        let edges: [(name: String, start: (Double, Double), end: (Double, Double))] = [
+            ("left", (0.05, 0.2), (0.05, 0.6)),
+            ("right", (0.95, 0.2), (0.95, 0.6)),
+            ("top", (0.4, 0.95), (0.6, 0.95)),
+            ("bottom", (0.4, 0.05), (0.6, 0.05))
+        ]
+        for action in EdgeAction.allCases {
+            for edge in edges {
+                let (engine, recorder) = makeEngine {
+                    $0.leftEdge = action
+                    $0.rightEdge = action
+                    $0.topEdge = action
+                    $0.bottomEdge = action
+                    $0.tapToPlayEnabled = true
+                }
+                engine.process(singleFinger(at: 0.0, x: edge.start.0, y: edge.start.1))
+                engine.process(singleFinger(at: 0.02, x: edge.end.0, y: edge.end.1))
+                engine.process(lift(at: 0.04))
+
+                XCTAssertTrue(recorder.begins.isEmpty, "\(action) on \(edge.name) edge")
+                XCTAssertTrue(recorder.updates.isEmpty, "\(action) on \(edge.name) edge")
+                XCTAssertEqual(recorder.scrubBegins, 0, "\(action) on \(edge.name) edge")
+                XCTAssertTrue(recorder.scrubUpdates.isEmpty, "\(action) on \(edge.name) edge")
+                XCTAssertTrue(recorder.commands.isEmpty, "\(action) on \(edge.name) edge")
+                XCTAssertFalse(engine.isTrackingSlide, "\(action) on \(edge.name) edge")
+            }
+        }
+    }
+
+    func testSingleFingerCornerAndMediaDoubleTapAreIgnored() {
+        let (engine, recorder) = makeEngine {
+            $0.leftEdge = .media
+            $0.tapToPlayEnabled = true
+        }
+
+        // Single-finger double-tap in the Quick Mute corner.
+        for index in 0..<2 {
+            let base = Double(index) * 0.2
+            engine.process(singleFinger(at: base + 0.00, x: 0.95, y: 0.95))
+            engine.process(singleFinger(at: base + 0.05, x: 0.95, y: 0.95, touching: false))
+        }
+
+        // Single-finger double-tap on an edge assigned Media.
+        for index in 0..<2 {
+            let base = 1.0 + Double(index) * 0.2
+            engine.process(singleFinger(at: base + 0.00, x: 0.05, y: 0.5))
+            engine.process(singleFinger(at: base + 0.05, x: 0.05, y: 0.5, touching: false))
+        }
+
+        XCTAssertTrue(recorder.commands.isEmpty)
+        XCTAssertTrue(recorder.begins.isEmpty)
     }
 
     func testSidewaysSwipeFromEdgeDoesNotSlide() {
@@ -373,8 +456,8 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertEqual(recorder.scrubUpdates.count, updatesBeforePause)
     }
 
-    func testSecondFingerModeIgnoresTwoFingerSwipe() {
-        let (engine, recorder) = makeEngine { $0.requireModifier = .secondFinger }
+    func testTwoFingerSwipeMovingBothFingersIsIgnored() {
+        let (engine, recorder) = makeEngine()
 
         // Both fingers move to the left together, with some vertical drift.
         engine.process(twoFingers(at: 0.0, slider: (0.95, 0.40), hold: (0.60, 0.40)))
@@ -424,9 +507,8 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertTrue(recorder.updates.isEmpty)
     }
 
-    func testSecondFingerModeRespectsDisabledEdge() {
+    func testTwoFingerSlideRespectsDisabledEdge() {
         let (engine, recorder) = makeEngine {
-            $0.requireModifier = .secondFinger
             $0.leftEdgeEnabled = false
         }
 
@@ -680,38 +762,8 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertTrue(recorder.commands.isEmpty)
     }
 
-    func testOneFingerBottomShortcutOnlyWorksForEnabledMediaBottomEdge() {
-        struct Case {
-            let action: EdgeAction
-            let enabled: Bool
-            let expected: [MediaCommand]
-        }
-        let cases: [Case] = [
-            Case(action: .media, enabled: true, expected: [.next]),
-            Case(action: .media, enabled: false, expected: []),
-            Case(action: .volume, enabled: true, expected: []),
-            Case(action: .seek, enabled: true, expected: [])
-        ]
-        for testCase in cases {
-            let (engine, recorder) = makeEngine {
-                $0.requireModifier = .secondFinger
-                $0.mediaStripOneFinger = true
-                $0.bottomEdge = testCase.action
-                $0.bottomEdgeEnabled = testCase.enabled
-            }
-            engine.process(frame(at: 0.0, x: 0.6, y: 0.05))
-            engine.process(frame(at: 0.02, x: 0.4, y: 0.05))
-            XCTAssertEqual(
-                recorder.commands,
-                testCase.expected,
-                "\(testCase.action) enabled=\(testCase.enabled)"
-            )
-        }
-    }
-
-    func testSecondFingerModeAllowsTopAndBottomEdges() {
+    func testTwoFingerSlideWorksOnTopAndBottomEdges() {
         let (topEngine, topRecorder) = makeEngine {
-            $0.requireModifier = .secondFinger
             $0.topEdge = .volume
             $0.currentVolume = 0.5
         }
@@ -722,7 +774,6 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertGreaterThan(topRecorder.updates.last?.1 ?? 0, 0.5)
 
         let (bottomEngine, bottomRecorder) = makeEngine {
-            $0.requireModifier = .secondFinger
             $0.bottomEdge = .brightness
             $0.currentBrightness = 0.5
         }

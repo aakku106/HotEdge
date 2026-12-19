@@ -198,20 +198,10 @@ struct SettingsTabContent: View {
                         Text(String(format: "%.2f×", store.settings.sensitivity))
                     }
                 }
-                LabeledContent("Require Modifier") {
-                    Picker("Require Modifier", selection: $store.settings.requireModifier) {
-                        ForEach(ModifierRequirement.allCases) { modifier in
-                            Text(modifier.label).tag(modifier)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
-                }
             } header: {
-                Text("Sensitivity & Modifier")
+                Text("Sensitivity")
             } footer: {
-                Text("Sensitivity controls how far a slide has to travel to cover the full range. Require Modifier prevents accidental slides. With Second Finger, rest one finger on the trackpad and slide on an edge with another.")
+                Text("Sensitivity controls how far a slide has to travel to cover the full range. Every edge gesture uses two fingers: rest one finger on the trackpad and slide along an edge with the other.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -233,7 +223,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("While Sliding")
             } footer: {
-                Text("Precise Sliding uses quarter steps without modifiers. Fine Control narrows the step size while ⇧ and ⌥ are held.")
+                Text("Precise Sliding uses quarter steps. Fine Control uses finer steps while ⇧ and ⌥ are held, the only keyboard modifiers HotEdge uses.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -293,13 +283,10 @@ struct SettingsTabContent: View {
                     .toggleStyle(.switch)
                 Toggle("Tap to Play/Pause", isOn: $store.settings.tapToPlayEnabled)
                     .toggleStyle(.switch)
-                Toggle("One-Finger Swipe in Second Finger Mode", isOn: $store.settings.mediaStripOneFinger)
-                    .toggleStyle(.switch)
-                    .disabled(!(store.settings.bottomEdgeEnabled && store.settings.bottomEdge == .media))
             } header: {
                 Text("Media Edges")
             } footer: {
-                Text("On any edge assigned Media, swipe to skip tracks and double-tap to play or pause. Reverse Swipe flips the skip direction. With One-Finger Swipe on, a single finger on the very bottom edge also skips tracks when that edge uses Media, even in Second Finger mode.")
+                Text("On any edge assigned Media, swipe to skip tracks and double-tap to play or pause. Reverse Swipe flips the skip direction. Like every edge gesture, Media uses two fingers: rest one finger on the trackpad and swipe or tap the edge with the other.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

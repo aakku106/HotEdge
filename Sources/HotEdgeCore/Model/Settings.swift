@@ -28,26 +28,6 @@ public enum EdgeAction: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 }
 
-public enum ModifierRequirement: String, Codable, CaseIterable, Sendable, Identifiable {
-    case none
-    case fn
-    case option
-    case control
-    case secondFinger
-
-    public var id: String { rawValue }
-
-    public var label: String {
-        switch self {
-        case .none: return "None"
-        case .fn: return "FN"
-        case .option: return "Option"
-        case .control: return "Control"
-        case .secondFinger: return "Second Finger"
-        }
-    }
-}
-
 public enum HapticStrength: String, Codable, CaseIterable, Sendable, Identifiable {
     case light
     case medium
@@ -141,8 +121,6 @@ public struct Settings: Codable, Equatable, Sendable {
     public var bottomQuarterOnly: Bool = false
     /// Global sensitivity multiplier shared by all edge gestures.
     public var sensitivity: Double = 1.1
-    /// Require a modifier key to be held before an edge starts responding.
-    public var requireModifier: ModifierRequirement = .secondFinger
 
     // Feel
     public var freezeCursor: Bool = true
@@ -157,9 +135,6 @@ public struct Settings: Codable, Equatable, Sendable {
     public var mediaStripReverse: Bool = false
     /// Double-tapping an edge assigned Media plays or pauses.
     public var tapToPlayEnabled: Bool = true
-    /// In Second Finger mode, also let one finger swipe the very bottom edge
-    /// when it is enabled and assigned Media.
-    public var mediaStripOneFinger: Bool = false
     /// Tap once with three fingers anywhere to play or pause.
     /// (The name is kept so saved settings still load.)
     public var tripleTapPlayPause: Bool = true
@@ -188,7 +163,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public init() {}
 
     /// Pre-unification keys. The old top-edge seek and bottom media-strip
-    /// switches map onto their edge enabled flags; flipVerticalEdges is ignored.
+    /// switches map onto their edge enabled flags; flipVerticalEdges and the
+    /// removed requireModifier and mediaStripOneFinger keys are ignored.
     private enum LegacyCodingKeys: String, CodingKey {
         case topScrubEnabled
         case mediaStripEnabled
@@ -218,7 +194,6 @@ public struct Settings: Codable, Equatable, Sendable {
         edgeWidth = try c.decodeIfPresent(Double.self, forKey: .edgeWidth) ?? d.edgeWidth
         bottomQuarterOnly = try c.decodeIfPresent(Bool.self, forKey: .bottomQuarterOnly) ?? d.bottomQuarterOnly
         sensitivity = try c.decodeIfPresent(Double.self, forKey: .sensitivity) ?? d.sensitivity
-        requireModifier = try c.decodeIfPresent(ModifierRequirement.self, forKey: .requireModifier) ?? d.requireModifier
         freezeCursor = try c.decodeIfPresent(Bool.self, forKey: .freezeCursor) ?? d.freezeCursor
         preciseSliding = try c.decodeIfPresent(Bool.self, forKey: .preciseSliding) ?? d.preciseSliding
         fineControlWithModifiers = try c.decodeIfPresent(Bool.self, forKey: .fineControlWithModifiers) ?? d.fineControlWithModifiers
@@ -227,7 +202,6 @@ public struct Settings: Codable, Equatable, Sendable {
         quickMuteEnabled = try c.decodeIfPresent(Bool.self, forKey: .quickMuteEnabled) ?? d.quickMuteEnabled
         mediaStripReverse = try c.decodeIfPresent(Bool.self, forKey: .mediaStripReverse) ?? d.mediaStripReverse
         tapToPlayEnabled = try c.decodeIfPresent(Bool.self, forKey: .tapToPlayEnabled) ?? d.tapToPlayEnabled
-        mediaStripOneFinger = try c.decodeIfPresent(Bool.self, forKey: .mediaStripOneFinger) ?? d.mediaStripOneFinger
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon
@@ -449,10 +423,10 @@ public final class SettingsStore: ObservableObject {
             }
             let normalized = Self.normalized(decoded, isDeveloperBuild: isDeveloperBuild)
             storedSettings = normalized
-            if normalized == decoded {
-                defaults.set(data, forKey: Self.key)
-            } else if let normalizedData = try? JSONEncoder().encode(normalized) {
+            if let normalizedData = try? JSONEncoder().encode(normalized) {
                 defaults.set(normalizedData, forKey: Self.key)
+            } else {
+                defaults.set(data, forKey: Self.key)
             }
             return
         }

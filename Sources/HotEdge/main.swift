@@ -3,8 +3,8 @@
 // Built on SlideSense by shashvat1965: https://github.com/shashvat1965/slidesense
 // Thank you, Shashvat, for making SlideSense open source. Reading the trackpad,
 // the HUD, and the volume and brightness control all come from your work.
-// HotEdge adds Second Finger mode, top-edge seeking, the three-finger tap,
-// a new HUD and icon, and a few fixes on top of it.
+// HotEdge adds two-finger edge gestures, top-edge seeking, the three-finger
+// tap, a new HUD and icon, and a few fixes on top of it.
 
 import AppKit
 import HotEdgeCore

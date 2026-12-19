@@ -51,7 +51,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 142 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
+`swift test` passes: 146 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -60,11 +60,14 @@ no third-party dependencies.
 - `Sources/HotEdgeCore/Model/`: pure, testable logic — `SlideEngine` (consumes
   `TouchFrame`s and emits delegate events; no AppKit/I/O), `EdgeGeometry`, `Settings`
   (JSON in UserDefaults; forgiving decoding: missing keys default, unknown keys ignored,
-  malformed paused-app entries skipped). `Settings` stores an independent `EdgeAction`
-  (`volume`/`brightness`/`seek`/`media`) and enabled flag for each of the four edges;
-  legacy `topScrubEnabled`/`mediaStripEnabled` map onto the top/bottom enabled flags when
-  loading, and the removed `flipVerticalEdges` key is ignored. Add gesture tests to
-  `SlideEngineTests` instead of testing by hand.
+  malformed paused-app entries skipped). Every edge gesture uses the unified two-finger
+  model: one finger on an enabled edge and one still hold finger away from the edges;
+  keyboard modifiers are only Shift + Option for fine control. `Settings` stores an
+  independent `EdgeAction` (`volume`/`brightness`/`seek`/`media`) and enabled flag for each
+  of the four edges; legacy `topScrubEnabled`/`mediaStripEnabled` map onto the top/bottom
+  enabled flags when loading, and the removed `flipVerticalEdges`, `requireModifier` and
+  `mediaStripOneFinger` keys are ignored. Add gesture tests to `SlideEngineTests` instead
+  of testing by hand.
 - `Sources/HotEdgeCore/Multitouch/`: `dlopen`s private `MultitouchSupport.framework`;
   hardcoded 96-byte `MTTouch` layout; normalized 0…1 coords with y toward the screen.
 - `Sources/HotEdgeCore/System/`: CoreAudio volume, private `DisplayServices` brightness

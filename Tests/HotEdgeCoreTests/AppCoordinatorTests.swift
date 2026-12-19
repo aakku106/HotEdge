@@ -211,9 +211,6 @@ final class AppCoordinatorTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
         let store = SettingsStore(defaults: defaults)
-        // These tests drive single-finger frames; keep the gesture recognizer
-        // neutral so they exercise pause/scrub/cancellation, not the preset.
-        store.settings.requireModifier = .none
         configure(store)
 
         let audio = StubAudio(level: 0.5)
@@ -252,7 +249,19 @@ final class AppCoordinatorTests: XCTestCase {
         )
     }
 
+    /// Every edge gesture uses two fingers: finger 1 slides at (x, y) and
+    /// finger 2 rests at the centre as the hold.
     private func frame(at time: TimeInterval, x: Double, y: Double) -> TouchFrame {
+        TouchFrame(
+            timestamp: time,
+            contacts: [
+                TouchContact(id: 1, x: x, y: y, isTouching: true),
+                TouchContact(id: 2, x: 0.5, y: 0.5, isTouching: true)
+            ]
+        )
+    }
+
+    private func singleFinger(at time: TimeInterval, x: Double, y: Double) -> TouchFrame {
         TouchFrame(
             timestamp: time,
             contacts: [TouchContact(id: 1, x: x, y: y, isTouching: true)]
@@ -267,6 +276,23 @@ final class AppCoordinatorTests: XCTestCase {
         let drained = expectation(description: "main queue drained")
         DispatchQueue.main.async { drained.fulfill() }
         wait(for: [drained], timeout: 2)
+    }
+
+    // MARK: - Two-finger gestures
+
+    func testSingleFingerSlideIsIgnored() {
+        let harness = makeHarness()
+        let coordinator = harness.coordinator
+
+        coordinator.handle(singleFinger(at: 0.0, x: 0.95, y: 0.2))
+        coordinator.handle(singleFinger(at: 0.02, x: 0.95, y: 0.4))
+        coordinator.handle(singleFinger(at: 0.04, x: 0.95, y: 0.6))
+        coordinator.handle(lift(at: 0.2))
+        drainMainQueue()
+
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+        XCTAssertEqual(harness.freezer.beginCount, 0)
     }
 
     // MARK: - Pause and resume

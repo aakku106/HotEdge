@@ -610,8 +610,12 @@ private struct TrackpadRegionInspector: View {
     }
 
     private var hasRelatedSettings: Bool {
-        if case .centerTap = region { return false }
-        return true
+        switch region {
+        case .topRightCorner, .centerTap:
+            return false
+        case .leftEdge, .rightEdge, .topEdge, .bottomEdge:
+            return true
+        }
     }
 
     @ViewBuilder
@@ -627,57 +631,28 @@ private struct TrackpadRegionInspector: View {
                     .toggleStyle(.switch)
             }
             if edgeAction == .media {
-                mediaSettings(includeOneFinger: false)
-            }
-            settingRow("Require Modifier") {
-                modifierPicker
+                mediaSettings()
             }
 
-        case .topEdge:
+        case .topEdge, .bottomEdge:
             settingRow("Edge Width") {
                 edgeWidthControl
             }
             if edgeAction == .media {
-                mediaSettings(includeOneFinger: false)
-            }
-            settingRow("Require Modifier") {
-                modifierPicker
+                mediaSettings()
             }
 
-        case .bottomEdge:
-            settingRow("Edge Width") {
-                edgeWidthControl
-            }
-            if edgeAction == .media {
-                mediaSettings(includeOneFinger: true)
-            }
-            settingRow("Require Modifier") {
-                modifierPicker
-            }
-
-        case .topRightCorner:
-            settingRow("Require Modifier") {
-                modifierPicker
-            }
-
-        case .centerTap:
+        case .topRightCorner, .centerTap:
             EmptyView()
         }
     }
 
     @ViewBuilder
-    private func mediaSettings(includeOneFinger: Bool) -> some View {
+    private func mediaSettings() -> some View {
         togglePair(
             ("Reverse Swipe", $store.settings.mediaStripReverse),
             ("Tap to Play/Pause", $store.settings.tapToPlayEnabled)
         )
-        if includeOneFinger {
-            settingRow("One-Finger Swipe") {
-                Toggle("One-Finger Swipe", isOn: $store.settings.mediaStripOneFinger)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-            }
-        }
     }
 
     private var edgeWidthControl: some View {
@@ -702,17 +677,6 @@ private struct TrackpadRegionInspector: View {
                 }
             }
         )
-    }
-
-    private var modifierPicker: some View {
-        Picker("Require Modifier", selection: $store.settings.requireModifier) {
-            ForEach(ModifierRequirement.allCases) { modifier in
-                Text(modifier.label).tag(modifier)
-            }
-        }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        .fixedSize()
     }
 
     private func togglePair(
@@ -798,18 +762,15 @@ private struct TrackpadRegionInspector: View {
     private var footnote: String {
         switch region {
         case .leftEdge, .rightEdge:
-            return "Edge Width, Bottom Quarter Only and Require Modifier apply to both side edges. Sensitivity in the header applies to every edge."
+            return "Rest one finger and slide the edge with another. Edge Width and Bottom Quarter Only apply to both side edges; Sensitivity applies to every edge."
         case .topEdge:
-            return "Edge Width sets the top strip size. Top edge gestures run sideways; Sensitivity in the header applies to every edge."
+            return "Rest one finger and slide sideways along the top edge with another. Edge Width sets the top strip size; Sensitivity applies to every edge."
         case .bottomEdge:
-            if edgeAction == .media {
-                return "One-Finger Swipe only applies to the bottom edge when it is set to Media, including in Second Finger mode."
-            }
-            return "Edge Width sets the bottom strip size. Bottom edge gestures run sideways; Sensitivity in the header applies to every edge."
+            return "Rest one finger and slide sideways along the bottom edge with another. Edge Width sets the bottom strip size; Sensitivity applies to every edge."
         case .topRightCorner:
-            return "Double-tap the top-right corner to mute or unmute. Quick Mute can be turned off in the Media tab."
+            return "Hold one finger still and double-tap the top-right corner with another to mute or unmute. Quick Mute can be turned off in the Media tab."
         case .centerTap:
-            return "Three-finger tap works anywhere on the trackpad and in every gesture mode."
+            return "Three-finger tap works anywhere on the trackpad."
         }
     }
 }

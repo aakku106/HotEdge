@@ -19,11 +19,9 @@ public struct EngineConfiguration: Equatable, Sendable {
     public var mediaStripReverse: Bool = false
     public var quickMuteEnabled: Bool = true
     public var tapToPlayEnabled: Bool = false
-    public var requireModifier: ModifierRequirement = .none
     public var fineControlWithModifiers: Bool = true
     public var preciseSliding: Bool = false
     public var tripleTapEnabled: Bool = true
-    public var mediaStripOneFinger: Bool = false
     /// True while the frontmost app is in the user's pause list.
     public var paused: Bool = false
 
@@ -94,7 +92,7 @@ public final class SlideEngine {
 
     /// Live configuration (levels are read when a slide begins).
     public var configuration: () -> EngineConfiguration = { EngineConfiguration() }
-    /// Live modifier state, used for the "require modifier" and fine-control options.
+    /// Live keyboard modifier state, used only for Shift + Option fine control.
     public var modifiers: () -> ModifierState = { .current }
     /// Optional debug log (used to check the three-finger tap on a real trackpad).
     public var log: ((String) -> Void)?
@@ -123,9 +121,9 @@ public final class SlideEngine {
     }
 
     private var gesture: Gesture?
-    /// In "Second Finger" mode, the id of the finger that is sliding.
+    /// The id of the finger sliding along the edge.
     private var slidingID: Int32?
-    /// In "Second Finger" mode, where the holding finger started.
+    /// Where the holding finger started.
     private var holdStart: CGPoint?
     private var lastCornerTap: TimeInterval = -10
     private var lastMediaTap: TimeInterval = -10
@@ -160,47 +158,11 @@ public final class SlideEngine {
             return
         }
 
-        // The three-finger tap works in every mode, so it is checked first.
+        // The three-finger tap works anywhere, so it is checked first.
         trackTaps(frame, config: config)
 
-        // "Second Finger" mode has its own rules for how many fingers are down.
-        if config.requireModifier == .secondFinger {
-            processTwoFinger(frame, config: config)
-            return
-        }
-
-        let active = frame.activeContacts
-
-        if var current = gesture {
-            if active.isEmpty {
-                current.lostFrames += 1
-                // A tap ends the moment the finger lifts; a slide survives a
-                // few dropped frames so it does not stop halfway (1.8 fix).
-                if !current.moved || current.lostFrames > 5 || frame.timestamp - current.lastSeen > 0.12 {
-                    finish(current, at: frame.timestamp, config: config)
-                    gesture = nil
-                }
-                return
-            }
-
-            guard active.count == 1, let point = active.first else {
-                // Extra fingers mean the user wants a system gesture.
-                cancel(current)
-                gesture = nil
-                return
-            }
-
-            current.lostFrames = 0
-            current.lastX = point.x
-            current.lastY = point.y
-            current.lastSeen = frame.timestamp
-            update(&current, point: CGPoint(x: point.x, y: point.y), now: frame.timestamp, config: config)
-            gesture = current
-            return
-        }
-
-        guard active.count == 1, let point = active.first else { return }
-        begin(point: CGPoint(x: point.x, y: point.y), now: frame.timestamp, config: config)
+        // Every edge gesture uses two fingers.
+        processEdgeGesture(frame, config: config)
     }
 
     /// Drops any in-flight gesture (e.g. the app was disabled or paused).
@@ -216,11 +178,12 @@ public final class SlideEngine {
         tapMaxMove = 0
     }
 
-    // MARK: - Second finger mode
+    // MARK: - Edge gestures
 
-    /// One finger rests anywhere away from the edges (the "hold"), and
-    /// another finger slides along an enabled edge.
-    private func processTwoFinger(_ frame: TouchFrame, config: EngineConfiguration) {
+    /// Every edge gesture uses two fingers: one finger rests anywhere away
+    /// from the edges (the "hold"), and another finger slides along an
+    /// enabled edge.
+    private func processEdgeGesture(_ frame: TouchFrame, config: EngineConfiguration) {
         let active = frame.activeContacts
 
         // A slide is already going: keep following the same finger.
@@ -270,22 +233,6 @@ public final class SlideEngine {
             return
         }
 
-        // Optional: one finger on the very bottom edge works too, without
-        // a holding finger. Only the bottom 8% and only when the bottom edge
-        // is enabled and assigned Media, so normal pointer moves do not skip
-        // tracks by accident.
-        if active.count == 1,
-           config.mediaStripOneFinger,
-           config.bottomEdgeEnabled,
-           config.bottomEdge == .media,
-           let finger = active.first,
-           finger.y <= 0.08, finger.x > config.edgeWidth, finger.x < 1 - config.edgeWidth {
-            slidingID = finger.id
-            holdStart = nil
-            begin(point: CGPoint(x: finger.x, y: finger.y), now: frame.timestamp, config: config)
-            return
-        }
-
         // Nothing tracked yet. We need exactly two fingers:
         // one on an enabled edge and one somewhere else (the hold).
         guard active.count == 2 else { return }
@@ -316,11 +263,6 @@ public final class SlideEngine {
     // MARK: - Gesture lifecycle
 
     private func begin(point: CGPoint, now: TimeInterval, config: EngineConfiguration) {
-        guard ModifierState.modifierRequirementSatisfied(config.requireModifier, by: modifiers()) else {
-            gesture = makeGesture(kind: .ignored, point: point, now: now, level: 0, fine: false, config: config)
-            return
-        }
-
         let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
         let fine = isFine(config: config)
 
@@ -630,19 +572,5 @@ private extension Edge {
 
     func primaryAndCross(dx: Double, dy: Double) -> (primary: Double, cross: Double) {
         isVertical ? (dy, dx) : (dx, dy)
-    }
-}
-
-private extension ModifierState {
-    /// Whether the user is holding whatever the setting asks for.
-    static func modifierRequirementSatisfied(_ requirement: ModifierRequirement, by available: ModifierState) -> Bool {
-        switch requirement {
-        case .none: return true
-        case .fn: return available.contains(.fn)
-        case .option: return available.contains(.option)
-        case .control: return available.contains(.control)
-        // Checked with the finger positions in processTwoFinger instead.
-        case .secondFinger: return true
-        }
     }
 }

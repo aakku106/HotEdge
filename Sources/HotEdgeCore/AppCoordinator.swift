@@ -286,9 +286,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         new.mediaStripReverse = settings.mediaStripReverse
         new.quickMuteEnabled = settings.quickMuteEnabled
         new.tapToPlayEnabled = settings.tapToPlayEnabled
-        new.mediaStripOneFinger = settings.mediaStripOneFinger
         new.tripleTapEnabled = settings.tripleTapPlayPause
-        new.requireModifier = settings.requireModifier
         new.fineControlWithModifiers = settings.fineControlWithModifiers
         new.preciseSliding = settings.preciseSliding
 

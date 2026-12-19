@@ -204,7 +204,6 @@ final class SettingsWindowTests: XCTestCase {
         changed.bottomEdge = .seek
         changed.topEdgeEnabled = false
         changed.bottomEdgeEnabled = false
-        changed.requireModifier = .option
         changed.hapticsEnabled = false
         changed.openAtLogin = true
 
@@ -224,7 +223,6 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(persisted.bottomEdge, .seek)
         XCTAssertFalse(persisted.topEdgeEnabled)
         XCTAssertFalse(persisted.bottomEdgeEnabled)
-        XCTAssertEqual(persisted.requireModifier, .option)
         XCTAssertFalse(persisted.hapticsEnabled)
         XCTAssertTrue(persisted.openAtLogin)
     }
