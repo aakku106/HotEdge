@@ -115,11 +115,19 @@ PLIST
 # The same certificate every time means macOS keeps the Accessibility
 # permission after a rebuild. XHotEdge uses the same identity but its own
 # bundle id, so macOS asks for its Accessibility permission separately.
-# Without a certificate, fall back to ad-hoc signing.
+# If that certificate is missing, fall back to an available Apple Development
+# or Developer ID Application identity (also stable across rebuilds). Only use
+# ad-hoc signing as a last resort: ad-hoc grants are tied to the binary hash,
+# so macOS resets Accessibility after every rebuild.
 SIGN_NAME="HotEdge Local Signing"
 SIGN_HASH="$(security find-certificate -c "$SIGN_NAME" -Z 2>/dev/null | awk '/SHA-1/ {print $3; exit}' || true)"
+SIGN_LABEL="\"$SIGN_NAME\""
+if [[ -z "$SIGN_HASH" ]]; then
+    SIGN_HASH="$(security find-identity -v -p codesigning 2>/dev/null | awk '/"(Apple Development|Developer ID Application):/ {print $2; exit}' || true)"
+    SIGN_LABEL="local Apple Development/Developer ID identity"
+fi
 if [[ -n "$SIGN_HASH" ]]; then
-    echo "==> Signing with \"$SIGN_NAME\""
+    echo "==> Signing with $SIGN_LABEL"
     codesign --force --sign "$SIGN_HASH" --timestamp=none "$APP"
 else
     echo "==> Signing (ad-hoc, no identity)"

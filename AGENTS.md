@@ -32,7 +32,9 @@ no third-party dependencies.
   `HUDLayoutTests|SettingsWindowTests`. Review changed images before committing UI work.
 - Bundle: `make app` → `./scripts/build-app.sh` builds release `HotEdge.app`, stamps the
   root `VERSION` file into `Info.plist`, and signs with a local `"HotEdge Local Signing"`
-  cert when present, otherwise ad-hoc. `make run` builds and opens it; `make install`
+  cert when present, otherwise a local Apple Development/Developer ID identity when
+  available, otherwise ad-hoc. Stable signing keeps Accessibility permission across
+  rebuilds; ad-hoc resets it every time. `make run` builds and opens it; `make install`
   (or `./scripts/install.sh`) builds and copies it to `/Applications`. `INSTALL_DIR`
   overrides the destination. No certificates required.
 - Hardware diagnostics: `swift run HotEdge --dump-touches` (30 s of raw contacts),

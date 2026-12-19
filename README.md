@@ -91,9 +91,12 @@ copies their latest settings into XHotEdge, and opens its Settings window.
 **XHotEdge is a local developer test build only — not for daily use.** It may
 contain breaking changes or serious bugs. Your installed `HotEdge.app` is left
 intact (it is quit while you test), and macOS asks for Accessibility permission
-for XHotEdge separately. XHotEdge always keeps its menu bar icon visible and
-never registers itself to open at login, even when copied settings say
-otherwise. Production HotEdge never imports or copies XHotEdge's settings.
+for XHotEdge separately. If a local code-signing certificate or identity is
+available, the dev build signs with it so that permission survives rebuilds;
+otherwise XHotEdge is ad-hoc signed and macOS asks again after each rebuild.
+XHotEdge always keeps its menu bar icon visible and never registers itself to
+open at login, even when copied settings say otherwise. Production HotEdge
+never imports or copies XHotEdge's settings.
 
 ## Good to know
 

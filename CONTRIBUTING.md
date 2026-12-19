@@ -34,8 +34,11 @@ make run             # builds HotEdge.app and opens it
 You need macOS 13 or later and a Swift 6 toolchain (Xcode 16+ is easiest). There
 are no third-party dependencies.
 
-`make app` assembles `HotEdge.app` in the repository root and ad-hoc signs it.
-Because every rebuild replaces the binary and the signature, macOS may ask for
+`make app` assembles `HotEdge.app` in the repository root. It signs with a
+local `"HotEdge Local Signing"` certificate when one exists, otherwise with an
+available Apple Development or Developer ID Application identity so macOS keeps
+Accessibility permission across rebuilds. With no identity at all it falls back
+to ad-hoc signing, where every rebuild changes the signature and macOS asks for
 Accessibility again — that is expected, not a bug.
 
 ## How the code is organised
@@ -101,7 +104,8 @@ visible and never registers itself to open at login, even if copied settings
 have those options set the other way. XHotEdge uses its own preferences domain,
 and production HotEdge never imports or copies settings from XHotEdge. Because
 it has a separate bundle id macOS asks for Accessibility for XHotEdge separately
-(using the local signing certificate keeps that permission across dev rebuilds).
+(using a stable signing certificate or identity keeps that permission across dev
+rebuilds; ad-hoc signing resets it every time).
 
 ## Debugging on real hardware
 
