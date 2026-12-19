@@ -652,9 +652,6 @@ private struct TrackpadRegionInspector: View {
     private var relatedSettings: some View {
         switch region {
         case .leftEdge, .rightEdge:
-            settingRow("Edge Width") {
-                edgeWidthControl
-            }
             settingRow("Bottom Quarter Only") {
                 Toggle("Bottom Quarter Only", isOn: $store.settings.bottomQuarterOnly)
                     .labelsHidden()
@@ -666,9 +663,6 @@ private struct TrackpadRegionInspector: View {
             middleAppRow
 
         case .topEdge, .bottomEdge:
-            settingRow("Edge Width") {
-                edgeWidthControl
-            }
             if edgeAction == .media {
                 mediaSettings()
             }
@@ -731,30 +725,6 @@ private struct TrackpadRegionInspector: View {
         togglePair(
             ("Reverse Swipe", $store.settings.mediaStripReverse),
             ("Tap to Play/Pause", $store.settings.tapToPlayEnabled)
-        )
-    }
-
-    private var edgeWidthControl: some View {
-        HStack(spacing: 8) {
-            Slider(value: edgeWidthBinding, in: 0.05...0.45)
-                .frame(width: 190)
-            Text(String(format: "%.0f%%", store.settings.edgeWidth * 100))
-                .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 40, alignment: .trailing)
-        }
-    }
-
-    private var edgeWidthBinding: Binding<Double> {
-        Binding(
-            get: { store.settings.edgeWidth },
-            set: { raw in
-                let clamped = min(max(raw, 0.05), 0.45)
-                let rounded = (clamped / 0.01).rounded() * 0.01
-                if rounded != store.settings.edgeWidth {
-                    store.settings.edgeWidth = rounded
-                }
-            }
         )
     }
 
@@ -855,11 +825,11 @@ private struct TrackpadRegionInspector: View {
     private var footnote: String {
         switch region {
         case .leftEdge, .rightEdge:
-            return "Rest one finger and slide the edge with another. Edge Width and Bottom Quarter Only apply to both side edges; Sensitivity applies to every edge."
+            return "Rest one finger and slide the edge with another. Bottom Quarter Only applies to both side edges; Sensitivity applies to every edge."
         case .topEdge:
-            return "Rest one finger and slide sideways along the top edge with another. Edge Width sets the top strip size; Sensitivity applies to every edge."
+            return "Rest one finger and slide sideways along the top edge with another. Sensitivity applies to every edge."
         case .bottomEdge:
-            return "Rest one finger and slide sideways along the bottom edge with another. Edge Width sets the bottom strip size; Sensitivity applies to every edge."
+            return "Rest one finger and slide sideways along the bottom edge with another. Sensitivity applies to every edge."
         case .topLeftCorner, .topRightCorner, .bottomLeftCorner, .bottomRightCorner:
             let base = "Corner double-taps use one finger with no second finger or modifier, and work separately from two-finger edge gestures."
             if let corner = region.corner, store.settings.action(for: corner) == .lowPowerMode {
