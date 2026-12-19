@@ -23,75 +23,88 @@ enum TrackpadRegion: String, CaseIterable, Identifiable {
         }
     }
 
-    var gestureLabel: String {
+    /// The configured edge for edge regions; corners and taps return nil.
+    var edge: Edge? {
         switch self {
-        case .leftEdge, .rightEdge: return "Vertical slide"
-        case .topEdge: return "Sideways slide"
-        case .bottomEdge: return "Swipe & double-tap"
-        case .topRightCorner: return "Double-tap"
-        case .centerTap: return "Three-finger tap"
+        case .leftEdge: return .left
+        case .rightEdge: return .right
+        case .topEdge: return .top
+        case .bottomEdge: return .bottom
+        case .topRightCorner, .centerTap: return nil
         }
     }
 
-    var gestureSymbol: String {
-        switch self {
-        case .leftEdge, .rightEdge: return "arrow.up.and.down"
-        case .topEdge: return "arrow.left.and.right"
-        case .bottomEdge: return "hand.draw.fill"
-        case .topRightCorner, .centerTap: return "hand.tap.fill"
+    func gestureLabel(settings: Settings) -> String {
+        guard let edge else {
+            switch self {
+            case .topRightCorner: return "Double-tap"
+            case .centerTap: return "Three-finger tap"
+            default: return ""
+            }
         }
+        let vertical = edge == .left || edge == .right
+        if settings.action(for: edge) == .media {
+            return vertical ? "Vertical swipe & double-tap" : "Sideways swipe & double-tap"
+        }
+        return vertical ? "Vertical slide" : "Sideways slide"
     }
 
-    var fixedActionLabel: String {
-        switch self {
-        case .leftEdge, .rightEdge: return ""
-        case .topEdge: return "Seek"
-        case .bottomEdge: return "Next / Previous Track"
-        case .topRightCorner: return "Mute / Unmute"
-        case .centerTap: return "Play / Pause"
-        }
-    }
-
-    var fixedActionSymbol: String {
-        switch self {
-        case .leftEdge, .rightEdge: return "slider.vertical.3"
-        case .topEdge: return "arrow.left.and.right"
-        case .bottomEdge: return "forward.end.fill"
-        case .topRightCorner: return "speaker.slash.fill"
-        case .centerTap: return "playpause.fill"
-        }
+    func gestureSymbol(settings: Settings) -> String {
+        guard let edge else { return "hand.tap.fill" }
+        if settings.action(for: edge) == .media { return "hand.draw.fill" }
+        return edge == .left || edge == .right ? "arrow.up.and.down" : "arrow.left.and.right"
     }
 
     func actionLabel(settings: Settings) -> String {
+        if let edge {
+            return settings.action(for: edge).label
+        }
         switch self {
-        case .leftEdge: return settings.leftEdge.label
-        case .rightEdge: return settings.rightEdge.label
-        default: return fixedActionLabel
+        case .topRightCorner: return "Mute / Unmute"
+        case .centerTap: return "Play / Pause"
+        default: return ""
         }
     }
 
     func actionSymbol(settings: Settings) -> String {
+        if let edge {
+            return settings.action(for: edge).symbolName
+        }
         switch self {
-        case .leftEdge: return settings.leftEdge.symbolName
-        case .rightEdge: return settings.rightEdge.symbolName
-        default: return fixedActionSymbol
+        case .topRightCorner: return "speaker.slash.fill"
+        case .centerTap: return "playpause.fill"
+        default: return "hand.tap.fill"
         }
     }
 
     func summary(settings: Settings) -> String {
+        if let edge {
+            let action = settings.action(for: edge)
+            let vertical = edge == .left || edge == .right
+            let location = "the \(edge.label.lowercased())"
+            switch action {
+            case .volume, .brightness:
+                let axis = vertical ? "up or down" : "left or right"
+                return "Slide \(axis) along \(location) to change \(action.label.lowercased())."
+            case .seek:
+                if vertical {
+                    return "Slide up along \(location) to move forward, or down to move backward."
+                }
+                return "Slide sideways along \(location) to move through the current song or video."
+            case .media:
+                if vertical {
+                    return "Swipe up or down along \(location) to skip tracks, or double-tap it to play or pause."
+                }
+                return "Swipe sideways along \(location) to skip tracks, or double-tap it to play or pause."
+            }
+        }
         switch self {
-        case .leftEdge:
-            return "Slide up or down along the left edge to change \(settings.leftEdge.label.lowercased())."
-        case .rightEdge:
-            return "Slide up or down along the right edge to change \(settings.rightEdge.label.lowercased())."
-        case .topEdge:
-            return "Slide sideways along the top edge to seek in the current song or video."
-        case .bottomEdge:
-            return "Swipe sideways to skip tracks, or double-tap to play or pause."
         case .topRightCorner:
             return "Double-tap the top-right corner to mute or unmute."
         case .centerTap:
             return "Tap anywhere with three fingers to play or pause."
+        default:
+            return ""
         }
     }
 }
@@ -210,14 +223,14 @@ private struct TrackpadMapView: View {
                     .topEdge,
                     frame: frames[.topEdge] ?? .zero,
                     icon: TrackpadRegion.topEdge.actionSymbol(settings: store.settings),
-                    label: "Seek",
+                    label: TrackpadRegion.topEdge.actionLabel(settings: store.settings),
                     vertical: false
                 )
                 regionButton(
                     .bottomEdge,
                     frame: frames[.bottomEdge] ?? .zero,
                     icon: TrackpadRegion.bottomEdge.actionSymbol(settings: store.settings),
-                    label: "Media",
+                    label: TrackpadRegion.bottomEdge.actionLabel(settings: store.settings),
                     vertical: false
                 )
                 regionButton(
@@ -463,8 +476,8 @@ private struct TrackpadMapView: View {
         switch region {
         case .leftEdge: return settings.leftEdgeEnabled
         case .rightEdge: return settings.rightEdgeEnabled
-        case .topEdge: return settings.topScrubEnabled
-        case .bottomEdge: return settings.mediaStripEnabled
+        case .topEdge: return settings.topEdgeEnabled
+        case .bottomEdge: return settings.bottomEdgeEnabled
         case .topRightCorner: return settings.quickMuteEnabled
         case .centerTap: return settings.tripleTapPlayPause
         }
@@ -498,8 +511,8 @@ private struct TrackpadRegionInspector: View {
 
                 settingRow("Gesture Type") {
                     pill(
-                        title: region.gestureLabel,
-                        icon: region.gestureSymbol
+                        title: region.gestureLabel(settings: store.settings),
+                        icon: region.gestureSymbol(settings: store.settings)
                     )
                 }
             }
@@ -590,8 +603,8 @@ private struct TrackpadRegionInspector: View {
             .opacity(isEnabled ? 1 : 0.5)
         } else {
             pill(
-                title: region.fixedActionLabel,
-                icon: region.fixedActionSymbol
+                title: region.actionLabel(settings: store.settings),
+                icon: region.actionSymbol(settings: store.settings)
             )
         }
     }
@@ -608,10 +621,14 @@ private struct TrackpadRegionInspector: View {
             settingRow("Edge Width") {
                 edgeWidthControl
             }
-            togglePair(
-                ("Bottom Quarter Only", $store.settings.bottomQuarterOnly),
-                ("Flip Vertical Edges", $store.settings.flipVerticalEdges)
-            )
+            settingRow("Bottom Quarter Only") {
+                Toggle("Bottom Quarter Only", isOn: $store.settings.bottomQuarterOnly)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
+            if edgeAction == .media {
+                mediaSettings(includeOneFinger: false)
+            }
             settingRow("Require Modifier") {
                 modifierPicker
             }
@@ -620,43 +637,46 @@ private struct TrackpadRegionInspector: View {
             settingRow("Edge Width") {
                 edgeWidthControl
             }
-            settingRow("Flip Vertical Edges") {
-                Toggle("Flip Vertical Edges", isOn: $store.settings.flipVerticalEdges)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
+            if edgeAction == .media {
+                mediaSettings(includeOneFinger: false)
             }
             settingRow("Require Modifier") {
                 modifierPicker
             }
 
         case .bottomEdge:
-            togglePair(
-                ("Reverse Swipe", $store.settings.mediaStripReverse),
-                ("Tap to Play/Pause", $store.settings.tapToPlayEnabled)
-            )
-            togglePair(
-                ("One-Finger Swipe", $store.settings.mediaStripOneFinger),
-                ("Flip Vertical Edges", $store.settings.flipVerticalEdges)
-            )
             settingRow("Edge Width") {
                 edgeWidthControl
+            }
+            if edgeAction == .media {
+                mediaSettings(includeOneFinger: true)
             }
             settingRow("Require Modifier") {
                 modifierPicker
             }
 
         case .topRightCorner:
-            settingRow("Flip Vertical Edges") {
-                Toggle("Flip Vertical Edges", isOn: $store.settings.flipVerticalEdges)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-            }
             settingRow("Require Modifier") {
                 modifierPicker
             }
 
         case .centerTap:
             EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func mediaSettings(includeOneFinger: Bool) -> some View {
+        togglePair(
+            ("Reverse Swipe", $store.settings.mediaStripReverse),
+            ("Tap to Play/Pause", $store.settings.tapToPlayEnabled)
+        )
+        if includeOneFinger {
+            settingRow("One-Finger Swipe") {
+                Toggle("One-Finger Swipe", isOn: $store.settings.mediaStripOneFinger)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
         }
     }
 
@@ -739,8 +759,8 @@ private struct TrackpadRegionInspector: View {
         switch region {
         case .leftEdge: return settings.leftEdgeEnabled
         case .rightEdge: return settings.rightEdgeEnabled
-        case .topEdge: return settings.topScrubEnabled
-        case .bottomEdge: return settings.mediaStripEnabled
+        case .topEdge: return settings.topEdgeEnabled
+        case .bottomEdge: return settings.bottomEdgeEnabled
         case .topRightCorner: return settings.quickMuteEnabled
         case .centerTap: return settings.tripleTapPlayPause
         }
@@ -753,8 +773,8 @@ private struct TrackpadRegionInspector: View {
                 switch region {
                 case .leftEdge: store.settings.leftEdgeEnabled = value
                 case .rightEdge: store.settings.rightEdgeEnabled = value
-                case .topEdge: store.settings.topScrubEnabled = value
-                case .bottomEdge: store.settings.mediaStripEnabled = value
+                case .topEdge: store.settings.topEdgeEnabled = value
+                case .bottomEdge: store.settings.bottomEdgeEnabled = value
                 case .topRightCorner: store.settings.quickMuteEnabled = value
                 case .centerTap: store.settings.tripleTapPlayPause = value
                 }
@@ -762,35 +782,34 @@ private struct TrackpadRegionInspector: View {
         )
     }
 
+    private var edgeAction: EdgeAction? {
+        guard let edge = region.edge else { return nil }
+        return store.settings.action(for: edge)
+    }
+
     private var actionBinding: Binding<EdgeAction>? {
-        switch region {
-        case .leftEdge:
-            return Binding(
-                get: { store.settings.leftEdge },
-                set: { store.settings.leftEdge = $0 }
-            )
-        case .rightEdge:
-            return Binding(
-                get: { store.settings.rightEdge },
-                set: { store.settings.rightEdge = $0 }
-            )
-        default:
-            return nil
-        }
+        guard let edge = region.edge else { return nil }
+        return Binding(
+            get: { store.settings.action(for: edge) },
+            set: { store.settings.setAction($0, for: edge) }
+        )
     }
 
     private var footnote: String {
         switch region {
         case .leftEdge, .rightEdge:
-            return "Edge Width, Bottom Quarter Only and Flip Vertical Edges are shared by both side edges. More gesture types and custom actions are coming later."
+            return "Edge Width, Bottom Quarter Only and Require Modifier apply to both side edges. Sensitivity in the header applies to every edge."
         case .topEdge:
-            return "Edge Width sets the top strip size and Flip Vertical Edges fixes an inverted vertical axis. More gesture types and custom actions are coming later."
+            return "Edge Width sets the top strip size. Top edge gestures run sideways; Sensitivity in the header applies to every edge."
         case .bottomEdge:
-            return "One-Finger Swipe also skips tracks in Second Finger mode without a holding finger. More actions are coming later."
+            if edgeAction == .media {
+                return "One-Finger Swipe only applies to the bottom edge when it is set to Media, including in Second Finger mode."
+            }
+            return "Edge Width sets the bottom strip size. Bottom edge gestures run sideways; Sensitivity in the header applies to every edge."
         case .topRightCorner:
-            return "Double-tap the top-right corner to mute or unmute. More actions are coming later."
+            return "Double-tap the top-right corner to mute or unmute. Quick Mute can be turned off in the Media tab."
         case .centerTap:
-            return "Three-finger tap works anywhere on the trackpad and in every gesture mode. More actions are coming later."
+            return "Three-finger tap works anywhere on the trackpad and in every gesture mode."
         }
     }
 }

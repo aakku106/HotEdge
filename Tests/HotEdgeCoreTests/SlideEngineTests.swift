@@ -59,7 +59,6 @@ final class SlideEngineTests: XCTestCase {
     private func makeEngine(_ configure: (inout EngineConfiguration) -> Void = { _ in }) -> (SlideEngine, Recorder) {
         let engine = SlideEngine()
         var config = EngineConfiguration()
-        config.mediaStripEnabled = true
         configure(&config)
         engine.configuration = { config }
         engine.modifiers = { [] }
@@ -70,6 +69,10 @@ final class SlideEngineTests: XCTestCase {
 
     private func frame(at time: TimeInterval, x: Double, y: Double, touching: Bool = true) -> TouchFrame {
         TouchFrame(timestamp: time, contacts: [TouchContact(id: 1, x: x, y: y, isTouching: touching)])
+    }
+
+    private func lift(at time: TimeInterval) -> TouchFrame {
+        TouchFrame(timestamp: time, contacts: [])
     }
 
     func testRightHotEdgeChangesVolume() {
@@ -521,5 +524,244 @@ final class SlideEngineTests: XCTestCase {
         let fastLevel = fastRecorder.updates.last?.1 ?? 0
 
         XCTAssertGreaterThan(fastLevel, slowLevel)
+    }
+
+    // MARK: - Unified edge actions
+
+    func testTopAndBottomEdgesChangeAssignedSlidersHorizontally() {
+        let (engine, recorder) = makeEngine {
+            $0.topEdge = .volume
+            $0.bottomEdge = .brightness
+            $0.currentVolume = 0.5
+            $0.currentBrightness = 0.5
+        }
+
+        // Top edge assigned Volume: left-to-right increases.
+        engine.process(frame(at: 0.0, x: 0.4, y: 0.95))
+        engine.process(frame(at: 0.02, x: 0.6, y: 0.95))
+        XCTAssertEqual(recorder.begins, [.volume])
+        XCTAssertGreaterThan(recorder.updates.last?.1 ?? 0, 0.5)
+        engine.process(lift(at: 0.3))
+        XCTAssertEqual(recorder.ends.last?.0, .volume)
+
+        // Bottom edge assigned Brightness: right-to-left decreases.
+        engine.process(frame(at: 1.0, x: 0.6, y: 0.05))
+        engine.process(frame(at: 1.02, x: 0.4, y: 0.05))
+        XCTAssertEqual(recorder.begins.last, .brightness)
+        XCTAssertLessThan(recorder.updates.last?.1 ?? 1, 0.5)
+    }
+
+    func testVolumeCanBeAssignedToEveryEdge() {
+        let edges: [(name: String, start: (Double, Double), end: (Double, Double))] = [
+            ("left", (0.05, 0.2), (0.05, 0.4)),
+            ("right", (0.95, 0.2), (0.95, 0.4)),
+            ("top", (0.4, 0.95), (0.6, 0.95)),
+            ("bottom", (0.4, 0.05), (0.6, 0.05))
+        ]
+        for edge in edges {
+            let (engine, recorder) = makeEngine {
+                $0.leftEdge = .volume
+                $0.rightEdge = .volume
+                $0.topEdge = .volume
+                $0.bottomEdge = .volume
+                $0.currentVolume = 0.5
+            }
+            engine.process(frame(at: 0.0, x: edge.start.0, y: edge.start.1))
+            engine.process(frame(at: 0.02, x: edge.end.0, y: edge.end.1))
+            XCTAssertEqual(recorder.begins, [.volume], edge.name)
+            XCTAssertGreaterThan(recorder.updates.last?.1 ?? 0, 0.5, edge.name)
+        }
+    }
+
+    func testMediaOnSideEdgesFollowsVerticalDirectionAndReverse() {
+        for x in [0.05, 0.95] {
+            let (upEngine, upRecorder) = makeEngine {
+                $0.leftEdge = .media
+                $0.rightEdge = .media
+            }
+            upEngine.process(frame(at: 0.0, x: x, y: 0.4))
+            upEngine.process(frame(at: 0.02, x: x, y: 0.6))
+            XCTAssertEqual(upRecorder.commands, [.next], "up at x=\(x)")
+
+            let (downEngine, downRecorder) = makeEngine {
+                $0.leftEdge = .media
+                $0.rightEdge = .media
+            }
+            downEngine.process(frame(at: 0.0, x: x, y: 0.6))
+            downEngine.process(frame(at: 0.02, x: x, y: 0.4))
+            XCTAssertEqual(downRecorder.commands, [.previous], "down at x=\(x)")
+
+            let (reverseEngine, reverseRecorder) = makeEngine {
+                $0.leftEdge = .media
+                $0.rightEdge = .media
+                $0.mediaStripReverse = true
+            }
+            reverseEngine.process(frame(at: 0.0, x: x, y: 0.4))
+            reverseEngine.process(frame(at: 0.02, x: x, y: 0.6))
+            XCTAssertEqual(reverseRecorder.commands, [.previous], "reverse up at x=\(x)")
+        }
+    }
+
+    func testMediaOnTopAndBottomEdgesFollowsHorizontalDirectionAndReverse() {
+        for y in [0.05, 0.95] {
+            let (nextEngine, nextRecorder) = makeEngine {
+                $0.topEdge = .media
+                $0.bottomEdge = .media
+            }
+            nextEngine.process(frame(at: 0.0, x: 0.6, y: y))
+            nextEngine.process(frame(at: 0.02, x: 0.4, y: y))
+            XCTAssertEqual(nextRecorder.commands, [.next], "left at y=\(y)")
+
+            let (previousEngine, previousRecorder) = makeEngine {
+                $0.topEdge = .media
+                $0.bottomEdge = .media
+            }
+            previousEngine.process(frame(at: 0.0, x: 0.4, y: y))
+            previousEngine.process(frame(at: 0.02, x: 0.6, y: y))
+            XCTAssertEqual(previousRecorder.commands, [.previous], "right at y=\(y)")
+
+            let (reverseEngine, reverseRecorder) = makeEngine {
+                $0.topEdge = .media
+                $0.bottomEdge = .media
+                $0.mediaStripReverse = true
+            }
+            reverseEngine.process(frame(at: 0.0, x: 0.6, y: y))
+            reverseEngine.process(frame(at: 0.02, x: 0.4, y: y))
+            XCTAssertEqual(reverseRecorder.commands, [.previous], "reverse left at y=\(y)")
+        }
+    }
+
+    func testSeekOnSideAndBottomEdgesFollowsEdgeAxis() {
+        let (engine, recorder) = makeEngine {
+            $0.leftEdge = .seek
+            $0.rightEdge = .seek
+            $0.bottomEdge = .seek
+            $0.sensitivity = 1.0
+        }
+
+        // Left edge upwards advances.
+        engine.process(frame(at: 0.0, x: 0.05, y: 0.4))
+        engine.process(frame(at: 0.02, x: 0.05, y: 0.55))
+        engine.process(lift(at: 0.3))
+        XCTAssertEqual(recorder.scrubBegins, 1)
+        XCTAssertEqual(recorder.scrubUpdates.last ?? 0, 0.15 / 0.75, accuracy: 0.0001)
+        XCTAssertEqual(recorder.scrubEnds.last ?? 0, 0.15 / 0.75, accuracy: 0.0001)
+
+        // Right edge downwards rewinds.
+        engine.process(frame(at: 1.0, x: 0.95, y: 0.6))
+        engine.process(frame(at: 1.02, x: 0.95, y: 0.45))
+        engine.process(lift(at: 1.3))
+        XCTAssertEqual(recorder.scrubEnds.last ?? 0, -0.15 / 0.75, accuracy: 0.0001)
+
+        // Bottom edge left-to-right advances.
+        engine.process(frame(at: 2.0, x: 0.4, y: 0.05))
+        engine.process(frame(at: 2.02, x: 0.55, y: 0.05))
+        engine.process(lift(at: 2.3))
+        XCTAssertEqual(recorder.scrubEnds.last ?? 0, 0.15 / 0.75, accuracy: 0.0001)
+    }
+
+    func testDisabledTopAndBottomEdgesIgnoreGestures() {
+        let (engine, recorder) = makeEngine {
+            $0.topEdgeEnabled = false
+            $0.bottomEdgeEnabled = false
+        }
+
+        engine.process(frame(at: 0.0, x: 0.4, y: 0.95))
+        engine.process(frame(at: 0.02, x: 0.6, y: 0.95))
+        engine.process(lift(at: 0.3))
+        engine.process(frame(at: 0.4, x: 0.4, y: 0.05))
+        engine.process(frame(at: 0.42, x: 0.6, y: 0.05))
+        engine.process(lift(at: 0.7))
+
+        XCTAssertTrue(recorder.begins.isEmpty)
+        XCTAssertTrue(recorder.updates.isEmpty)
+        XCTAssertEqual(recorder.scrubBegins, 0)
+        XCTAssertTrue(recorder.scrubUpdates.isEmpty)
+        XCTAssertTrue(recorder.commands.isEmpty)
+    }
+
+    func testOneFingerBottomShortcutOnlyWorksForEnabledMediaBottomEdge() {
+        struct Case {
+            let action: EdgeAction
+            let enabled: Bool
+            let expected: [MediaCommand]
+        }
+        let cases: [Case] = [
+            Case(action: .media, enabled: true, expected: [.next]),
+            Case(action: .media, enabled: false, expected: []),
+            Case(action: .volume, enabled: true, expected: []),
+            Case(action: .seek, enabled: true, expected: [])
+        ]
+        for testCase in cases {
+            let (engine, recorder) = makeEngine {
+                $0.requireModifier = .secondFinger
+                $0.mediaStripOneFinger = true
+                $0.bottomEdge = testCase.action
+                $0.bottomEdgeEnabled = testCase.enabled
+            }
+            engine.process(frame(at: 0.0, x: 0.6, y: 0.05))
+            engine.process(frame(at: 0.02, x: 0.4, y: 0.05))
+            XCTAssertEqual(
+                recorder.commands,
+                testCase.expected,
+                "\(testCase.action) enabled=\(testCase.enabled)"
+            )
+        }
+    }
+
+    func testSecondFingerModeAllowsTopAndBottomEdges() {
+        let (topEngine, topRecorder) = makeEngine {
+            $0.requireModifier = .secondFinger
+            $0.topEdge = .volume
+            $0.currentVolume = 0.5
+        }
+        topEngine.process(twoFingers(at: 0.0, slider: (0.4, 0.95), hold: (0.5, 0.5)))
+        topEngine.process(twoFingers(at: 0.02, slider: (0.55, 0.95), hold: (0.5, 0.5)))
+        topEngine.process(twoFingers(at: 0.04, slider: (0.7, 0.95), hold: (0.5, 0.5)))
+        XCTAssertEqual(topRecorder.begins, [.volume])
+        XCTAssertGreaterThan(topRecorder.updates.last?.1 ?? 0, 0.5)
+
+        let (bottomEngine, bottomRecorder) = makeEngine {
+            $0.requireModifier = .secondFinger
+            $0.bottomEdge = .brightness
+            $0.currentBrightness = 0.5
+        }
+        bottomEngine.process(twoFingers(at: 0.0, slider: (0.4, 0.05), hold: (0.5, 0.5)))
+        bottomEngine.process(twoFingers(at: 0.02, slider: (0.55, 0.05), hold: (0.5, 0.5)))
+        bottomEngine.process(twoFingers(at: 0.04, slider: (0.7, 0.05), hold: (0.5, 0.5)))
+        XCTAssertEqual(bottomRecorder.begins, [.brightness])
+        XCTAssertGreaterThan(bottomRecorder.updates.last?.1 ?? 0, 0.5)
+    }
+
+    func testCornerSlideFallbackUsesRightEdgeAction() {
+        let (seekEngine, seekRecorder) = makeEngine {
+            $0.rightEdge = .seek
+            $0.sensitivity = 1.0
+        }
+        seekEngine.process(frame(at: 0.0, x: 0.95, y: 0.95))
+        seekEngine.process(frame(at: 0.02, x: 0.95, y: 0.85))
+        XCTAssertEqual(seekRecorder.scrubBegins, 1)
+        XCTAssertEqual(seekRecorder.scrubUpdates.last ?? 0, -0.10 / 0.75, accuracy: 0.0001)
+
+        let (mediaEngine, mediaRecorder) = makeEngine {
+            $0.rightEdge = .media
+        }
+        mediaEngine.process(frame(at: 0.0, x: 0.95, y: 0.95))
+        mediaEngine.process(frame(at: 0.02, x: 0.95, y: 0.85))
+        XCTAssertEqual(mediaRecorder.commands, [.previous])
+    }
+
+    func testDoubleTapMediaOnNonBottomEdgePlaysOrPauses() {
+        let (engine, recorder) = makeEngine {
+            $0.leftEdge = .media
+            $0.tapToPlayEnabled = true
+        }
+
+        for index in 0..<2 {
+            let base = Double(index) * 0.2
+            engine.process(frame(at: base + 0.00, x: 0.05, y: 0.5))
+            engine.process(frame(at: base + 0.05, x: 0.05, y: 0.5, touching: false))
+        }
+        XCTAssertEqual(recorder.commands, [.playPause])
     }
 }

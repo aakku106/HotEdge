@@ -45,7 +45,7 @@ enum HUDMetrics {
 
     // Media glyph
 
-    // Time label (top edge scrubbing)
+    // Time label (edge seeking)
 
     static let timeLabelWidth: CGFloat = 84
     static let timeLabelHeight: CGFloat = 18
@@ -264,7 +264,7 @@ final class HUDView: NSView {
         needsLayout = true
     }
 
-    /// Top edge scrubbing: forward/back icon, the position as a bar, and the time.
+    /// Edge seeking: forward/back icon, the position as a bar, and the time.
     func configure(scrubPosition: Double, duration: Double, forward: Bool, appearance: AppearanceMode, animated: Bool) {
         applyAppearance(appearance)
 
@@ -296,7 +296,7 @@ final class HUDView: NSView {
         needsLayout = true
     }
 
-    /// A short status message, e.g. "Nothing playing" when a top-edge seek
+    /// A short status message, e.g. "Nothing playing" when a seek
     /// has no media to control.
     func configure(message: String, appearance: AppearanceMode) {
         applyAppearance(appearance)

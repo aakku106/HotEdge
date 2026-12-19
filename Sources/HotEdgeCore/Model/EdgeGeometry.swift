@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// The three usable edges of the trackpad, in normalised coordinates where
+/// The four usable edges of the trackpad, in normalised coordinates where
 /// `x` goes left → right and `y` goes bottom → top (see `TrackpadMonitor`).
 public enum Edge: String, Codable, CaseIterable, Sendable {
     case left
@@ -75,12 +75,11 @@ public struct EdgeGeometry: Sendable {
         return x >= 1 - cornerSize && y >= 1 - cornerSize
     }
 
-    /// The span of trackpad travel that maps onto a full 0…1 change.
+    /// The span of primary-axis trackpad travel that maps onto a full gesture:
+    /// vertical on the side edges, horizontal on the top and bottom edges.
     public func travelSpan(for edge: Edge) -> Double {
         switch edge {
-        case .bottom:
-            return 0.75 * max(edgeWidth, 0.08)
-        case .top:
+        case .top, .bottom:
             return 0.75
         case .left, .right:
             let usable = bottomQuarterOnly ? 0.25 : 1.0

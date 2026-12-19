@@ -8,7 +8,20 @@ final class EdgeGeometryTests: XCTestCase {
         XCTAssertEqual(geometry.edge(at: CGPoint(x: 0.05, y: 0.5)), .left)
         XCTAssertEqual(geometry.edge(at: CGPoint(x: 0.95, y: 0.5)), .right)
         XCTAssertEqual(geometry.edge(at: CGPoint(x: 0.5, y: 0.05)), .bottom)
+        XCTAssertEqual(geometry.edge(at: CGPoint(x: 0.5, y: 0.95)), .top)
         XCTAssertNil(geometry.edge(at: CGPoint(x: 0.5, y: 0.5)))
+    }
+
+    func testTravelSpanUsesHorizontalSpanForTopAndBottomEdges() {
+        let geometry = EdgeGeometry(edgeWidth: 0.18)
+        XCTAssertEqual(geometry.travelSpan(for: .top), 0.75, accuracy: 0.0001)
+        XCTAssertEqual(geometry.travelSpan(for: .bottom), 0.75, accuracy: 0.0001)
+        XCTAssertEqual(geometry.travelSpan(for: .left), 0.75, accuracy: 0.0001)
+        XCTAssertEqual(geometry.travelSpan(for: .right), 0.75, accuracy: 0.0001)
+
+        let quarter = EdgeGeometry(edgeWidth: 0.18, bottomQuarterOnly: true)
+        XCTAssertEqual(quarter.travelSpan(for: .left), 0.75 * 0.25, accuracy: 0.0001)
+        XCTAssertEqual(quarter.travelSpan(for: .bottom), 0.75, accuracy: 0.0001)
     }
 
     func testCornerPicksNearestEdge() {

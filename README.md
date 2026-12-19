@@ -2,13 +2,16 @@
 
 <img src="Resources/HotEdge-icon-1024.png" alt="HotEdge icon" width="128">
 
-**Control your Mac from the edges of the trackpad.** Slide up and down the sides to change
-volume and brightness, slide along the top to move through a video, swipe along the bottom
-to skip songs, and tap with three fingers to play or pause.
+**Control your Mac from the edges of the trackpad.** By default, slide up and down the
+sides to change volume and brightness, slide along the top to move through a video, swipe
+along the bottom to skip songs, and tap with three fingers to play or pause. You can also
+assign any of Volume, Brightness, Seek or Media to each edge independently.
 
 HotEdge is a free menu bar app for MacBooks (macOS 13 or newer, built-in Force Touch
 trackpad). It is a customized version of [SwipePad](https://github.com/m-alixn/SwipePad),
 which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965.
+
+**Default layout** (every edge can be reassigned in Settings):
 
 ```
             ┌──────── top: seek in the video / song ────────┐
@@ -24,10 +27,11 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
 
 | | |
 |---|---|
-| **Right edge → volume** | Slide up or down. |
-| **Left edge → brightness** | Slide up or down. |
-| **Top edge → seek** | Slide sideways to move backward or forward in the song or video that is playing. The screen shows the time, like `1:50 / 6:04`. |
-| **Bottom edge → next / previous** | One sideways swipe skips one song. |
+| **Right edge → volume (default)** | Slide up or down. |
+| **Left edge → brightness (default)** | Slide up or down. |
+| **Top edge → seek (default)** | Slide sideways to move backward or forward in the song or video that is playing. The screen shows the time, like `1:50 / 6:04`. |
+| **Bottom edge → next / previous (default)** | One sideways swipe skips one song. |
+| **Any edge, any action** | In **Settings → Edges** (or the interactive **Exp** tab), enable or disable each edge independently and assign Volume, Brightness, Seek or Media. Volume and Brightness on the top or bottom edges increase left-to-right; Seek and Media on the left or right edges advance upward. Media edges also support double-tap play/pause and reverse swipe. |
 | **Three-finger tap → play / pause** | One tap with three fingers, anywhere on the trackpad. |
 | **Second Finger mode** | On by default: rest one finger on the trackpad and slide with another. Nothing happens by accident while you use the trackpad normally. |
 | **Pause in chosen apps** | Turn every gesture off automatically while a game or drawing app is in front. |
@@ -57,7 +61,7 @@ Update later with `brew upgrade --cask hotedge`.
    - Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to HotEdge.
    - Then open HotEdge again and click **Open**.
 4. HotEdge appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
-5. For play/pause and next/previous, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, brightness and seeking work without it.
+5. For Media edges and play/pause or next/previous taps, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, Brightness and Seek work without it.
 
 **Tip:** Second Finger mode is on by default to avoid accidental changes. You can change **Require Modifier** in Settings, or add games and drawing apps to **Settings → General → Paused Apps**.
 

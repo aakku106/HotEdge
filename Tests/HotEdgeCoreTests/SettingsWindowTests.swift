@@ -200,40 +200,102 @@ final class SettingsWindowTests: XCTestCase {
         changed.sensitivity = 2.35
         changed.leftEdge = .volume
         changed.rightEdge = .brightness
+        changed.topEdge = .media
+        changed.bottomEdge = .seek
+        changed.topEdgeEnabled = false
+        changed.bottomEdgeEnabled = false
         changed.requireModifier = .option
         changed.hapticsEnabled = false
-        changed.mediaStripEnabled = false
         changed.openAtLogin = true
 
         store.settings = changed
 
         XCTAssertEqual(store.settings.leftEdge, .volume)
         XCTAssertEqual(store.settings.rightEdge, .brightness)
+        XCTAssertEqual(store.settings.topEdge, .media)
+        XCTAssertEqual(store.settings.bottomEdge, .seek)
 
         let persisted = try XCTUnwrap(persistedSettings(fixture), "Settings were not written to the defaults store")
         XCTAssertEqual(persisted, changed)
         XCTAssertEqual(persisted.sensitivity, 2.35)
         XCTAssertEqual(persisted.leftEdge, .volume)
         XCTAssertEqual(persisted.rightEdge, .brightness)
+        XCTAssertEqual(persisted.topEdge, .media)
+        XCTAssertEqual(persisted.bottomEdge, .seek)
+        XCTAssertFalse(persisted.topEdgeEnabled)
+        XCTAssertFalse(persisted.bottomEdgeEnabled)
         XCTAssertEqual(persisted.requireModifier, .option)
         XCTAssertFalse(persisted.hapticsEnabled)
-        XCTAssertFalse(persisted.mediaStripEnabled)
         XCTAssertTrue(persisted.openAtLogin)
     }
 
-    func testEdgeActionsPersistBothEdges() throws {
+    func testEdgeActionsPersistAllEdges() throws {
         let fixture = makeFixture()
-        fixture.store.settings.leftEdge = .volume
-        fixture.store.settings.rightEdge = .brightness
-        XCTAssertEqual(fixture.store.settings.leftEdge, .volume)
-        XCTAssertEqual(fixture.store.settings.rightEdge, .brightness)
+        fixture.store.settings.setAction(.volume, for: .left)
+        fixture.store.settings.setAction(.brightness, for: .right)
+        fixture.store.settings.setAction(.media, for: .top)
+        fixture.store.settings.setAction(.seek, for: .bottom)
 
-        fixture.store.settings.leftEdge = .brightness
-        fixture.store.settings.rightEdge = .volume
+        XCTAssertEqual(fixture.store.settings.action(for: .left), .volume)
+        XCTAssertEqual(fixture.store.settings.action(for: .right), .brightness)
+        XCTAssertEqual(fixture.store.settings.action(for: .top), .media)
+        XCTAssertEqual(fixture.store.settings.action(for: .bottom), .seek)
+
+        fixture.store.settings.setAction(.brightness, for: .left)
+        fixture.store.settings.setAction(.volume, for: .right)
+        fixture.store.settings.setAction(.seek, for: .top)
+        fixture.store.settings.setAction(.media, for: .bottom)
 
         let persisted = try XCTUnwrap(persistedSettings(fixture))
         XCTAssertEqual(persisted.leftEdge, .brightness)
         XCTAssertEqual(persisted.rightEdge, .volume)
+        XCTAssertEqual(persisted.topEdge, .seek)
+        XCTAssertEqual(persisted.bottomEdge, .media)
+    }
+
+    func testEveryConfiguratorRegionAndActionFitsWithoutClipping() {
+        let fixture = makeFixture()
+        let permissionState = PermissionState(isTrusted: true)
+        let controller = SettingsWindowController(store: fixture.store)
+        let window = controller.prepareWindow()
+        let contentHeight = window.contentLayoutRect.height
+
+        XCTAssertLessThanOrEqual(
+            contentHeight,
+            SettingsWindowController.Layout.maximumHeight + 1,
+            "The window must stay within the height cap"
+        )
+
+        for region in TrackpadRegion.allCases {
+            if let edge = region.edge {
+                for action in EdgeAction.allCases {
+                    fixture.store.settings.setAction(action, for: edge)
+                    let height = SettingsWindowController.regionFittingHeight(
+                        of: .exp,
+                        region: region,
+                        store: fixture.store,
+                        permissionState: permissionState
+                    )
+                    XCTAssertLessThanOrEqual(
+                        height,
+                        contentHeight + 0.5,
+                        "\(region.rawValue) with \(action.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
+                    )
+                }
+            } else {
+                let height = SettingsWindowController.regionFittingHeight(
+                    of: .exp,
+                    region: region,
+                    store: fixture.store,
+                    permissionState: permissionState
+                )
+                XCTAssertLessThanOrEqual(
+                    height,
+                    contentHeight + 0.5,
+                    "\(region.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
+                )
+            }
+        }
     }
 
     // MARK: - Snapshots

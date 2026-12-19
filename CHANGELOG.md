@@ -40,12 +40,24 @@ release section below names the project and author responsible for its changes.
 - **Experimental trackpad configurator.** The new **Exp** tab shows a large
   interactive trackpad diagram. Select the left edge, right edge, top edge,
   bottom edge, top-right corner or three-finger tap to toggle it on or off,
-  pick the side-edge action and see its gesture type. The selected region's
+  pick the edge's action and see its gesture type. The selected region's
   related settings appear in its inspector, dimmed while the region is off,
   while the single global sensitivity slider sits outside the inspector in the
-  tab header and applies to all edge slides, seeking and media swipes. Each
-  side edge can now be enabled independently from the other. Defaults preserve
-  existing behaviour.
+  tab header and applies to all edge slides, seeking and media swipes. Every
+  edge can now be enabled independently and assigned any action. Defaults
+  preserve existing behaviour.
+- **Any action on any edge.** Each of the four edges can be enabled or disabled
+  independently and assigned **Volume**, **Brightness**, **Seek** or **Media**.
+  Volume and Brightness slide along the edge's natural axis (left-to-right on
+  the top and bottom edges increases; upward on the side edges increases). Seek
+  and Media on the left and right edges advance upward and rewind downward.
+  Seek on the top and bottom edges advances rightward and rewinds leftward;
+  Media on the top and bottom edges skips to the next track leftward and the
+  previous track rightward (Reverse Swipe flips it). Media edges skip on
+  swipe, play/pause on double-tap, support Reverse Swipe, and the optional
+  one-finger bottom shortcut works only when the bottom edge is enabled and
+  assigned Media. Defaults remain Left = Brightness, Right = Volume,
+  Top = Seek and Bottom = Media.
 
 ### Changed
 - Settings now carries HotEdge's glowing yellow-orange logo accent on buttons,
@@ -53,8 +65,10 @@ release section below names the project and author responsible for its changes.
   drawn so the active tab follows that accent while keeping the same window
   layout and fixed size. The HUD is unchanged.
 - **Reorganized Settings into four focused tabs** instead of six sparse ones:
-  - **Edges** groups edge actions, gesture area and sensitivity/modifier controls.
-  - **Media** groups the bottom media strip, top-edge seek and both tap gestures
+  - **Edges** groups the four edge action pickers, gesture area and
+    sensitivity/modifier controls.
+  - **Media** groups settings for edges assigned Media (Reverse Swipe,
+    Tap to Play/Pause and the one-finger bottom swipe) plus both tap gestures
     (three-finger play/pause and double-tap top-right mute).
   - **Feel** groups sliding behavior, Haptics and the HUD (moved from General).
   - **General** now holds Permissions, Paused Apps (moved from Apps), Startup &
@@ -62,6 +76,15 @@ release section below names the project and author responsible for its changes.
 - Added an **Exp** (experiments) tab before Edges, and removed the redundant
   **Swap Sides** toggle from Edge Actions; the Left Edge and Right Edge pickers
   already cover swapping.
+- **Settings migration for per-edge actions.** Existing `topScrubEnabled` and
+  `mediaStripEnabled` values map onto the new top-edge and bottom-edge enabled
+  flags, with the new keys winning when both are present. Older defaults map
+  onto Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
+
+### Removed
+- **Flip Vertical Edges** has been removed from Settings (including every
+  region in the Exp tab) and from the touch pipeline. Saved
+  `flipVerticalEdges` values are ignored when loading older settings.
 
 ### Fixed
 - **Top-edge seeking now anchors strictly to the current playback position and

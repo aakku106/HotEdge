@@ -4,6 +4,8 @@ import Foundation
 public enum EdgeAction: String, Codable, CaseIterable, Sendable, Identifiable {
     case volume
     case brightness
+    case seek
+    case media
 
     public var id: String { rawValue }
 
@@ -11,6 +13,8 @@ public enum EdgeAction: String, Codable, CaseIterable, Sendable, Identifiable {
         switch self {
         case .volume: return "Volume"
         case .brightness: return "Brightness"
+        case .seek: return "Seek"
+        case .media: return "Media"
         }
     }
 
@@ -18,11 +22,9 @@ public enum EdgeAction: String, Codable, CaseIterable, Sendable, Identifiable {
         switch self {
         case .volume: return "speaker.wave.2.fill"
         case .brightness: return "sun.max.fill"
+        case .seek: return "arrow.left.and.right"
+        case .media: return "forward.end.fill"
         }
-    }
-
-    public var toggled: EdgeAction {
-        self == .volume ? .brightness : .volume
     }
 }
 
@@ -126,20 +128,21 @@ public struct Settings: Codable, Equatable, Sendable {
     // Edges
     public var leftEdge: EdgeAction = .brightness
     public var rightEdge: EdgeAction = .volume
-    /// Each side edge can be switched off independently.
+    public var topEdge: EdgeAction = .seek
+    public var bottomEdge: EdgeAction = .media
+    /// Each edge can be switched off independently.
     public var leftEdgeEnabled: Bool = true
     public var rightEdgeEnabled: Bool = true
+    public var topEdgeEnabled: Bool = true
+    public var bottomEdgeEnabled: Bool = true
     /// How far in from the edge, as a fraction of the trackpad width/height.
     public var edgeWidth: Double = 0.05
     /// Only react in the lower quarter of the left/right edges.
     public var bottomQuarterOnly: Bool = false
-    /// Global sensitivity multiplier shared by all edge slides, top seeking
-    /// and bottom media-strip swipes.
+    /// Global sensitivity multiplier shared by all edge gestures.
     public var sensitivity: Double = 1.1
     /// Require a modifier key to be held before an edge starts responding.
     public var requireModifier: ModifierRequirement = .secondFinger
-    /// Some trackpads report the vertical axis the other way round.
-    public var flipVerticalEdges: Bool = false
 
     // Feel
     public var freezeCursor: Bool = true
@@ -150,13 +153,13 @@ public struct Settings: Codable, Equatable, Sendable {
 
     // Extras
     public var quickMuteEnabled: Bool = true
-    public var mediaStripEnabled: Bool = true
+    /// Flip the default skip direction on edges assigned Media.
     public var mediaStripReverse: Bool = false
+    /// Double-tapping an edge assigned Media plays or pauses.
     public var tapToPlayEnabled: Bool = true
-    /// In Second Finger mode, also let one finger swipe the very bottom edge.
+    /// In Second Finger mode, also let one finger swipe the very bottom edge
+    /// when it is enabled and assigned Media.
     public var mediaStripOneFinger: Bool = false
-    /// Slide sideways along the top edge to move through the current media.
-    public var topScrubEnabled: Bool = true
     /// Tap once with three fingers anywhere to play or pause.
     /// (The name is kept so saved settings still load.)
     public var tripleTapPlayPause: Bool = true
@@ -184,32 +187,47 @@ public struct Settings: Codable, Equatable, Sendable {
 
     public init() {}
 
+    /// Pre-unification keys. The old top-edge seek and bottom media-strip
+    /// switches map onto their edge enabled flags; flipVerticalEdges is ignored.
+    private enum LegacyCodingKeys: String, CodingKey {
+        case topScrubEnabled
+        case mediaStripEnabled
+    }
+
     /// Codable with forgiving decoding: missing keys fall back to the default
     /// value so old settings files keep working after an upgrade.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
         let d = Settings()
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? d.enabled
         leftEdge = try c.decodeIfPresent(EdgeAction.self, forKey: .leftEdge) ?? d.leftEdge
         rightEdge = try c.decodeIfPresent(EdgeAction.self, forKey: .rightEdge) ?? d.rightEdge
+        topEdge = try c.decodeIfPresent(EdgeAction.self, forKey: .topEdge) ?? d.topEdge
+        bottomEdge = try c.decodeIfPresent(EdgeAction.self, forKey: .bottomEdge) ?? d.bottomEdge
         leftEdgeEnabled = try c.decodeIfPresent(Bool.self, forKey: .leftEdgeEnabled) ?? d.leftEdgeEnabled
         rightEdgeEnabled = try c.decodeIfPresent(Bool.self, forKey: .rightEdgeEnabled) ?? d.rightEdgeEnabled
+        let legacyTopEnabled = try legacy.decodeIfPresent(Bool.self, forKey: .topScrubEnabled)
+        topEdgeEnabled = try c.decodeIfPresent(Bool.self, forKey: .topEdgeEnabled)
+            ?? legacyTopEnabled
+            ?? d.topEdgeEnabled
+        let legacyBottomEnabled = try legacy.decodeIfPresent(Bool.self, forKey: .mediaStripEnabled)
+        bottomEdgeEnabled = try c.decodeIfPresent(Bool.self, forKey: .bottomEdgeEnabled)
+            ?? legacyBottomEnabled
+            ?? d.bottomEdgeEnabled
         edgeWidth = try c.decodeIfPresent(Double.self, forKey: .edgeWidth) ?? d.edgeWidth
         bottomQuarterOnly = try c.decodeIfPresent(Bool.self, forKey: .bottomQuarterOnly) ?? d.bottomQuarterOnly
         sensitivity = try c.decodeIfPresent(Double.self, forKey: .sensitivity) ?? d.sensitivity
         requireModifier = try c.decodeIfPresent(ModifierRequirement.self, forKey: .requireModifier) ?? d.requireModifier
-        flipVerticalEdges = try c.decodeIfPresent(Bool.self, forKey: .flipVerticalEdges) ?? d.flipVerticalEdges
         freezeCursor = try c.decodeIfPresent(Bool.self, forKey: .freezeCursor) ?? d.freezeCursor
         preciseSliding = try c.decodeIfPresent(Bool.self, forKey: .preciseSliding) ?? d.preciseSliding
         fineControlWithModifiers = try c.decodeIfPresent(Bool.self, forKey: .fineControlWithModifiers) ?? d.fineControlWithModifiers
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? d.hapticsEnabled
         hapticStrength = try c.decodeIfPresent(HapticStrength.self, forKey: .hapticStrength) ?? d.hapticStrength
         quickMuteEnabled = try c.decodeIfPresent(Bool.self, forKey: .quickMuteEnabled) ?? d.quickMuteEnabled
-        mediaStripEnabled = try c.decodeIfPresent(Bool.self, forKey: .mediaStripEnabled) ?? d.mediaStripEnabled
         mediaStripReverse = try c.decodeIfPresent(Bool.self, forKey: .mediaStripReverse) ?? d.mediaStripReverse
         tapToPlayEnabled = try c.decodeIfPresent(Bool.self, forKey: .tapToPlayEnabled) ?? d.tapToPlayEnabled
         mediaStripOneFinger = try c.decodeIfPresent(Bool.self, forKey: .mediaStripOneFinger) ?? d.mediaStripOneFinger
-        topScrubEnabled = try c.decodeIfPresent(Bool.self, forKey: .topScrubEnabled) ?? d.topScrubEnabled
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon
@@ -305,12 +323,49 @@ public struct Settings: Codable, Equatable, Sendable {
     }
 
     /// The action configured for a given edge.
-    public func action(for edge: Edge) -> EdgeAction? {
+    public func action(for edge: Edge) -> EdgeAction {
         switch edge {
         case .left: return leftEdge
         case .right: return rightEdge
-        case .bottom, .top: return nil
+        case .bottom: return bottomEdge
+        case .top: return topEdge
         }
+    }
+
+    /// Assigns an action to an edge.
+    public mutating func setAction(_ action: EdgeAction, for edge: Edge) {
+        switch edge {
+        case .left: leftEdge = action
+        case .right: rightEdge = action
+        case .bottom: bottomEdge = action
+        case .top: topEdge = action
+        }
+    }
+
+    /// Whether the given edge is enabled.
+    public func isEdgeEnabled(_ edge: Edge) -> Bool {
+        switch edge {
+        case .left: return leftEdgeEnabled
+        case .right: return rightEdgeEnabled
+        case .bottom: return bottomEdgeEnabled
+        case .top: return topEdgeEnabled
+        }
+    }
+
+    /// Enables or disables an edge.
+    public mutating func setEdgeEnabled(_ enabled: Bool, for edge: Edge) {
+        switch edge {
+        case .left: leftEdgeEnabled = enabled
+        case .right: rightEdgeEnabled = enabled
+        case .bottom: bottomEdgeEnabled = enabled
+        case .top: topEdgeEnabled = enabled
+        }
+    }
+
+    /// Whether any enabled edge uses media keys and therefore needs
+    /// Accessibility permission.
+    public var hasEnabledMediaEdge: Bool {
+        Edge.allCases.contains { isEdgeEnabled($0) && action(for: $0) == .media }
     }
 
 }

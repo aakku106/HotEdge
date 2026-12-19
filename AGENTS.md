@@ -49,7 +49,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 125 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
+`swift test` passes: 142 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -58,11 +58,13 @@ no third-party dependencies.
 - `Sources/HotEdgeCore/Model/`: pure, testable logic — `SlideEngine` (consumes
   `TouchFrame`s and emits delegate events; no AppKit/I/O), `EdgeGeometry`, `Settings`
   (JSON in UserDefaults; forgiving decoding: missing keys default, unknown keys ignored,
-  malformed paused-app entries skipped). Add gesture tests to `SlideEngineTests`
-  instead of testing by hand.
+  malformed paused-app entries skipped). `Settings` stores an independent `EdgeAction`
+  (`volume`/`brightness`/`seek`/`media`) and enabled flag for each of the four edges;
+  legacy `topScrubEnabled`/`mediaStripEnabled` map onto the top/bottom enabled flags when
+  loading, and the removed `flipVerticalEdges` key is ignored. Add gesture tests to
+  `SlideEngineTests` instead of testing by hand.
 - `Sources/HotEdgeCore/Multitouch/`: `dlopen`s private `MultitouchSupport.framework`;
-  hardcoded 96-byte `MTTouch` layout; normalized 0…1 coords with y toward the screen;
-  `flipVertical` handles inverted pads.
+  hardcoded 96-byte `MTTouch` layout; normalized 0…1 coords with y toward the screen.
 - `Sources/HotEdgeCore/System/`: CoreAudio volume, private `DisplayServices` brightness
   (key-event fallback), private `MediaRemote` plus `/usr/bin/osascript` JXA for Now Playing
   read/seek, media keys via CGEvent, Accessibility, cursor freezing, `SMAppService` login
@@ -73,9 +75,9 @@ no third-party dependencies.
   assertions), status item (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
   hides the item with `NSStatusItem.isVisible` while the app keeps running, and
   `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
-  SwiftUI settings window (base content 540×515; `measuredHeight()` may grow if a tab
-  needs more, capped at 720 so long paused-app lists scroll instead of stretching the
-  window).
+  SwiftUI settings window (base content 540×515; `measuredHeight()` measures every Exp
+  region across every edge action and may grow if a tab needs more, capped at 720 so long
+  paused-app lists scroll instead of stretching the window).
 - `docs/pause-flow.md` has the frontmost-app/menu-bar pause sequence diagram.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches

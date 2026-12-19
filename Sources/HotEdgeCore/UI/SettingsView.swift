@@ -162,10 +162,16 @@ struct SettingsTabContent: View {
                 LabeledContent("Right Edge") {
                     actionPicker($store.settings.rightEdge)
                 }
+                LabeledContent("Top Edge") {
+                    actionPicker($store.settings.topEdge)
+                }
+                LabeledContent("Bottom Edge") {
+                    actionPicker($store.settings.bottomEdge)
+                }
             } header: {
                 Text("Edge Actions")
             } footer: {
-                Text("Drag along an edge of the trackpad to change its level.")
+                Text("Each edge can use any action. Volume and Brightness change by sliding; Seek moves through playback; Media swipes to skip tracks and double-taps to play or pause.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -178,12 +184,10 @@ struct SettingsTabContent: View {
                 }
                 Toggle("Bottom Quarter Only", isOn: $store.settings.bottomQuarterOnly)
                     .toggleStyle(.switch)
-                Toggle("Flip Vertical Edges", isOn: $store.settings.flipVerticalEdges)
-                    .toggleStyle(.switch)
             } header: {
                 Text("Gesture Area")
             } footer: {
-                Text("Edge Width controls how much of the trackpad counts as an edge. Bottom Quarter Only restricts gestures to the lower quarter, and Flip Vertical Edges fixes a trackpad that reports the axis backwards.")
+                Text("Edge Width controls how much of the trackpad counts as an edge. Bottom Quarter Only restricts side-edge gestures to the lower quarter.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -285,31 +289,17 @@ struct SettingsTabContent: View {
     private var mediaForm: some View {
         Form {
             Section {
-                Toggle("Show Media Strip", isOn: $store.settings.mediaStripEnabled)
-                    .toggleStyle(.switch)
                 Toggle("Reverse Swipe", isOn: $store.settings.mediaStripReverse)
                     .toggleStyle(.switch)
-                    .disabled(!store.settings.mediaStripEnabled)
                 Toggle("Tap to Play/Pause", isOn: $store.settings.tapToPlayEnabled)
                     .toggleStyle(.switch)
                 Toggle("One-Finger Swipe in Second Finger Mode", isOn: $store.settings.mediaStripOneFinger)
                     .toggleStyle(.switch)
-                    .disabled(!store.settings.mediaStripEnabled)
+                    .disabled(!(store.settings.bottomEdgeEnabled && store.settings.bottomEdge == .media))
             } header: {
-                Text("Media Strip")
+                Text("Media Edges")
             } footer: {
-                Text("Swipe along the bottom edge to skip tracks; double-tap to play or pause. With One-Finger Swipe on, a single finger on the very bottom edge also skips tracks, even in Second Finger mode.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Toggle("Slide to Seek", isOn: $store.settings.topScrubEnabled)
-                    .toggleStyle(.switch)
-            } header: {
-                Text("Top Edge")
-            } footer: {
-                Text("Slide sideways along the top edge to move backward or forward in the song or video that is playing.")
+                Text("On any edge assigned Media, swipe to skip tracks and double-tap to play or pause. Reverse Swipe flips the skip direction. With One-Finger Swipe on, a single finger on the very bottom edge also skips tracks when that edge uses Media, even in Second Finger mode.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -355,7 +345,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Permissions")
             } footer: {
-                Text("Accessibility access lets HotEdge send the media keys used by the three-finger tap and the bottom-edge media strip. Volume and brightness work without it.")
+                Text("Accessibility access lets HotEdge send the media keys used by Media edges and the three-finger tap. Volume, Brightness and Seek work without it.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

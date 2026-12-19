@@ -38,7 +38,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private var hapticStrength: HapticStrength = .medium
     private var lastLoginItemPreference: Bool?
 
-    // Top edge scrubbing (main thread only)
+    // Seeking/scrubbing (main thread only)
     /// Where the media was when the scrub started.
     private var scrubStart: NowPlayingController.Position?
     private var scrubOffset: Double = 0
@@ -47,7 +47,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     /// an old lookup is ignored.
     private var scrubSession = 0
     private var lastSeekTime: TimeInterval = 0
-    /// Seconds you move through when the finger crosses the whole top edge.
+    /// Seconds you move through when the finger crosses an edge's full span.
     private static let scrubWindowSeconds: Double = 180
 
     public convenience init(store: SettingsStore = .shared) {
@@ -100,7 +100,6 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         )
 
         monitor.onFrame = { [weak self] frame in self?.handle(frame) }
-        monitor.flipVertical = store.settings.flipVerticalEdges
 
         observers.append(
             NotificationCenter.default.addObserver(
@@ -170,8 +169,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             }
         )
 
-        // Media keys are the only thing that needs Accessibility, so a user who
-        // turns the media strip off is never asked for it.
+        // Media keys are the only thing that needs Accessibility, so a user
+        // who has no enabled Media edge is never asked for it.
         promptForAccessibilityIfNeeded()
 
         if !store.settings.hasCompletedSetup {
@@ -273,18 +272,20 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         var new = EngineConfiguration()
         new.leftEdge = settings.leftEdge
         new.rightEdge = settings.rightEdge
+        new.topEdge = settings.topEdge
+        new.bottomEdge = settings.bottomEdge
         new.leftEdgeEnabled = settings.leftEdgeEnabled
         new.rightEdgeEnabled = settings.rightEdgeEnabled
+        new.topEdgeEnabled = settings.topEdgeEnabled
+        new.bottomEdgeEnabled = settings.bottomEdgeEnabled
         new.edgeWidth = settings.edgeWidth
         new.bottomQuarterOnly = settings.bottomQuarterOnly
         new.sensitivity = settings.sensitivity
         new.currentBrightness = brightness.level
         new.currentVolume = audio.level
-        new.mediaStripEnabled = settings.mediaStripEnabled
         new.mediaStripReverse = settings.mediaStripReverse
         new.quickMuteEnabled = settings.quickMuteEnabled
         new.tapToPlayEnabled = settings.tapToPlayEnabled
-        new.topScrubEnabled = settings.topScrubEnabled
         new.mediaStripOneFinger = settings.mediaStripOneFinger
         new.tripleTapEnabled = settings.tripleTapPlayPause
         new.requireModifier = settings.requireModifier
@@ -298,8 +299,6 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         hapticsEnabled = settings.hapticsEnabled
         hapticStrength = settings.hapticStrength
         stateLock.unlock()
-
-        monitor.flipVertical = settings.flipVerticalEdges
     }
 
     private func currentSnapshot() -> EngineConfiguration {
@@ -439,7 +438,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             invalidateScrubFeedback()
         }
 
-        if settings.mediaStripEnabled {
+        if settings.hasEnabledMediaEdge {
             promptForAccessibilityIfNeeded()
         }
 
@@ -455,7 +454,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private var didPromptForAccessibility = false
 
     private func promptForAccessibilityIfNeeded() {
-        guard store.settings.mediaStripEnabled, !AccessibilityPermission.isTrusted else { return }
+        guard store.settings.hasEnabledMediaEdge, !AccessibilityPermission.isTrusted else { return }
         guard !didPromptForAccessibility else { return }
         didPromptForAccessibility = true
         AccessibilityPermission.requestIfNeeded()
@@ -490,8 +489,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     }
 
     public func requestAccessibility() {
-        // Media keys are the only thing that needs Accessibility, so a user who
-        // turns the media strip off is never asked for it.
+        // Media keys are the only thing that needs Accessibility, so a user
+        // who has no enabled Media edge is never asked for it.
         promptForAccessibilityIfNeeded()
         AccessibilityPermission.openSystemSettings()
     }
@@ -524,6 +523,8 @@ extension AppCoordinator: SlideEngineDelegate {
             case .brightness:
                 self.brightness.setLevel(level)
                 self.hud.show(edge: .brightness, level: self.brightness.level, muted: false)
+            case .seek, .media:
+                break
             }
         }
     }
@@ -576,7 +577,7 @@ extension AppCoordinator: SlideEngineDelegate {
         }
     }
 
-    // MARK: Top edge scrubbing
+    // MARK: Seeking
 
     public func slideEngineDidBeginScrub(_ engine: SlideEngine) {
         let generation = advanceActionGeneration()
@@ -672,6 +673,7 @@ extension AppCoordinator: SlideEngineDelegate {
         switch target {
         case .volume: return audio.level
         case .brightness: return brightness.level
+        case .seek, .media: return 0
         }
     }
 }

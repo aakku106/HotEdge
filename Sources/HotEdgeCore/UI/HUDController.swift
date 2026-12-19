@@ -73,7 +73,7 @@ public final class HUDController {
         }
     }
 
-    /// Top edge scrubbing: time bar plus "1:23 / 6:04".
+    /// Edge seeking: time bar plus "1:23 / 6:04".
     public func showScrub(position: Double, duration: Double, forward: Bool) {
         onMain { [weak self] in
             guard let self else { return }
@@ -88,7 +88,7 @@ public final class HUDController {
         }
     }
 
-    /// A short status message, e.g. "Nothing playing" when a top-edge seek
+    /// A short status message, e.g. "Nothing playing" when a seek
     /// has nothing to control.
     public func showMessage(_ text: String) {
         onMain { [weak self] in

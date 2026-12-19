@@ -6,8 +6,12 @@ final class SettingsTests: XCTestCase {
         var settings = Settings()
         settings.leftEdge = .volume
         settings.rightEdge = .brightness
+        settings.topEdge = .media
+        settings.bottomEdge = .seek
         settings.leftEdgeEnabled = false
         settings.rightEdgeEnabled = false
+        settings.topEdgeEnabled = false
+        settings.bottomEdgeEnabled = false
         settings.edgeWidth = 0.24
         settings.sensitivity = 1.75
         settings.requireModifier = .option
@@ -27,8 +31,14 @@ final class SettingsTests: XCTestCase {
 
         XCTAssertEqual(settings.edgeWidth, 0.05)
         XCTAssertEqual(settings.sensitivity, 1.1)
+        XCTAssertEqual(settings.leftEdge, .brightness)
+        XCTAssertEqual(settings.rightEdge, .volume)
+        XCTAssertEqual(settings.topEdge, .seek)
+        XCTAssertEqual(settings.bottomEdge, .media)
         XCTAssertTrue(settings.leftEdgeEnabled)
         XCTAssertTrue(settings.rightEdgeEnabled)
+        XCTAssertTrue(settings.topEdgeEnabled)
+        XCTAssertTrue(settings.bottomEdgeEnabled)
         XCTAssertEqual(settings.requireModifier, .secondFinger)
         XCTAssertEqual(settings.hapticStrength, .light)
         XCTAssertTrue(settings.tapToPlayEnabled)
@@ -48,8 +58,12 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(decoded.edgeWidth, 0.3)
         XCTAssertEqual(decoded.leftEdge, defaults.leftEdge)
         XCTAssertEqual(decoded.rightEdge, defaults.rightEdge)
+        XCTAssertEqual(decoded.topEdge, defaults.topEdge)
+        XCTAssertEqual(decoded.bottomEdge, defaults.bottomEdge)
         XCTAssertEqual(decoded.leftEdgeEnabled, defaults.leftEdgeEnabled)
         XCTAssertEqual(decoded.rightEdgeEnabled, defaults.rightEdgeEnabled)
+        XCTAssertEqual(decoded.topEdgeEnabled, defaults.topEdgeEnabled)
+        XCTAssertEqual(decoded.bottomEdgeEnabled, defaults.bottomEdgeEnabled)
         XCTAssertEqual(decoded.sensitivity, defaults.sensitivity)
         XCTAssertEqual(decoded.hapticsEnabled, defaults.hapticsEnabled)
         XCTAssertTrue(decoded.showMenuBarIcon, "settings saved before the option keep the icon")
@@ -147,10 +161,78 @@ final class SettingsTests: XCTestCase {
         var settings = Settings()
         settings.leftEdge = .brightness
         settings.rightEdge = .volume
+        settings.topEdge = .media
+        settings.bottomEdge = .seek
 
         XCTAssertEqual(settings.action(for: .left), .brightness)
         XCTAssertEqual(settings.action(for: .right), .volume)
-        XCTAssertNil(settings.action(for: .bottom))
+        XCTAssertEqual(settings.action(for: .top), .media)
+        XCTAssertEqual(settings.action(for: .bottom), .seek)
+
+        settings.setAction(.seek, for: .left)
+        settings.setAction(.media, for: .right)
+        settings.setAction(.volume, for: .top)
+        settings.setAction(.brightness, for: .bottom)
+        XCTAssertEqual(settings.leftEdge, .seek)
+        XCTAssertEqual(settings.rightEdge, .media)
+        XCTAssertEqual(settings.topEdge, .volume)
+        XCTAssertEqual(settings.bottomEdge, .brightness)
+    }
+
+    func testEdgeEnabledHelpersAndMediaRequirement() {
+        var settings = Settings()
+
+        XCTAssertTrue(settings.isEdgeEnabled(.left))
+        XCTAssertTrue(settings.isEdgeEnabled(.right))
+        XCTAssertTrue(settings.isEdgeEnabled(.top))
+        XCTAssertTrue(settings.isEdgeEnabled(.bottom))
+        XCTAssertTrue(settings.hasEnabledMediaEdge, "bottom defaults to Media")
+
+        settings.setEdgeEnabled(false, for: .bottom)
+        XCTAssertFalse(settings.isEdgeEnabled(.bottom))
+        XCTAssertFalse(settings.hasEnabledMediaEdge)
+
+        settings.setEdgeEnabled(false, for: .top)
+        settings.setAction(.media, for: .top)
+        XCTAssertFalse(settings.hasEnabledMediaEdge, "a disabled Media edge does not need Accessibility")
+        settings.setEdgeEnabled(true, for: .top)
+        XCTAssertTrue(settings.hasEnabledMediaEdge)
+
+        settings.setEdgeEnabled(false, for: .top)
+        settings.setAction(.volume, for: .bottom)
+        settings.setEdgeEnabled(true, for: .bottom)
+        XCTAssertFalse(settings.hasEnabledMediaEdge, "enabled Volume edges do not need Accessibility")
+
+        settings.setAction(.media, for: .left)
+        XCTAssertTrue(settings.hasEnabledMediaEdge)
+    }
+
+    func testLegacyEdgeSwitchesMigrateAndFlipVerticalIsIgnored() throws {
+        let json = #"{"topScrubEnabled": false, "mediaStripEnabled": false, "flipVerticalEdges": true}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+
+        XCTAssertFalse(decoded.topEdgeEnabled)
+        XCTAssertFalse(decoded.bottomEdgeEnabled)
+        XCTAssertEqual(decoded.topEdge, .seek)
+        XCTAssertEqual(decoded.bottomEdge, .media)
+        XCTAssertTrue(decoded.leftEdgeEnabled)
+        XCTAssertTrue(decoded.rightEdgeEnabled)
+
+        let encoded = try JSONEncoder().encode(decoded)
+        let text = String(decoding: encoded, as: UTF8.self)
+        XCTAssertFalse(text.contains("flipVerticalEdges"))
+        XCTAssertFalse(text.contains("topScrubEnabled"))
+        XCTAssertFalse(text.contains("mediaStripEnabled"))
+        XCTAssertTrue(text.contains("topEdgeEnabled"))
+        XCTAssertTrue(text.contains("bottomEdgeEnabled"))
+    }
+
+    func testNewEdgeEnabledKeysWinOverLegacySwitches() throws {
+        let json = #"{"topEdgeEnabled": true, "topScrubEnabled": false, "bottomEdgeEnabled": false, "mediaStripEnabled": true}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+
+        XCTAssertTrue(decoded.topEdgeEnabled)
+        XCTAssertFalse(decoded.bottomEdgeEnabled)
     }
 
     func testStorePersistsAcrossInstances() throws {
@@ -162,12 +244,14 @@ final class SettingsTests: XCTestCase {
 
         let store = SettingsStore(defaults: defaults)
         store.settings.sensitivity = 2.1
-        store.settings.mediaStripEnabled = false
+        store.settings.topEdge = .volume
+        store.settings.bottomEdgeEnabled = false
         store.settings.addPausedApp(PausedApp(bundleIdentifier: "com.example.Game", name: "Game"))
 
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertEqual(reloaded.settings.sensitivity, 2.1)
-        XCTAssertFalse(reloaded.settings.mediaStripEnabled)
+        XCTAssertEqual(reloaded.settings.topEdge, .volume)
+        XCTAssertFalse(reloaded.settings.bottomEdgeEnabled)
         XCTAssertEqual(reloaded.settings.pausedApps, [
             PausedApp(bundleIdentifier: "com.example.Game", name: "Game")
         ])
@@ -191,7 +275,8 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(store.settings.leftEdge, .volume)
         XCTAssertEqual(store.settings.rightEdge, .brightness)
         XCTAssertEqual(store.settings.sensitivity, 1.9)
-        XCTAssertFalse(store.settings.mediaStripEnabled)
+        XCTAssertFalse(store.settings.bottomEdgeEnabled)
+        XCTAssertTrue(store.settings.topEdgeEnabled)
         XCTAssertTrue(store.settings.mediaStripOneFinger)
         XCTAssertFalse(store.settings.tripleTapPlayPause)
         XCTAssertTrue(store.settings.openAtLogin)
@@ -224,12 +309,14 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(store.settings.edgeWidth, 0.27)
         XCTAssertEqual(store.settings.sensitivity, 1.6)
         XCTAssertEqual(store.settings.requireModifier, .option)
-        XCTAssertFalse(store.settings.mediaStripEnabled)
+        XCTAssertFalse(store.settings.bottomEdgeEnabled)
         XCTAssertEqual(store.settings.appearance, .dark)
         XCTAssertTrue(store.settings.openAtLogin)
         // Options that only arrived in later forks use their defaults.
         XCTAssertFalse(store.settings.mediaStripOneFinger)
-        XCTAssertTrue(store.settings.topScrubEnabled)
+        XCTAssertTrue(store.settings.topEdgeEnabled)
+        XCTAssertEqual(store.settings.topEdge, .seek)
+        XCTAssertEqual(store.settings.bottomEdge, .media)
         XCTAssertTrue(store.settings.tripleTapPlayPause)
         XCTAssertTrue(store.settings.leftEdgeEnabled)
         XCTAssertTrue(store.settings.rightEdgeEnabled)
@@ -262,7 +349,7 @@ final class SettingsTests: XCTestCase {
 
         let store = SettingsStore(defaults: defaults, legacyDefaults: [swipePad, slideSense])
         XCTAssertEqual(store.settings.sensitivity, 1.9)
-        XCTAssertFalse(store.settings.mediaStripEnabled)
+        XCTAssertFalse(store.settings.bottomEdgeEnabled)
     }
 
     func testMigrationSkipsMalformedLegacyDataAndFallsBack() throws {
@@ -286,7 +373,7 @@ final class SettingsTests: XCTestCase {
 
         let store = SettingsStore(defaults: defaults, legacyDefaults: [swipePad, slideSense])
         XCTAssertEqual(store.settings.sensitivity, 1.4)
-        XCTAssertFalse(store.settings.topScrubEnabled)
+        XCTAssertFalse(store.settings.topEdgeEnabled)
         XCTAssertNotNil(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
     }
 
@@ -302,7 +389,7 @@ final class SettingsTests: XCTestCase {
 
         var current = Settings()
         current.sensitivity = 0.65
-        current.mediaStripEnabled = false
+        current.bottomEdgeEnabled = false
         defaults.set(
             try JSONEncoder().encode(current),
             forKey: "io.github.aakku106.hotedge.settings.v1"
@@ -318,7 +405,7 @@ final class SettingsTests: XCTestCase {
 
         let store = SettingsStore(defaults: defaults, legacyDefaults: [swipePad, slideSense])
         XCTAssertEqual(store.settings.sensitivity, 0.65)
-        XCTAssertFalse(store.settings.mediaStripEnabled)
+        XCTAssertFalse(store.settings.bottomEdgeEnabled)
 
         let storedData = try XCTUnwrap(defaults.data(forKey: "io.github.aakku106.hotedge.settings.v1"))
         XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: storedData).sensitivity, 0.65)

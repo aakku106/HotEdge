@@ -5,8 +5,6 @@ are all welcome.
 
 ## Good first issues
 
-- A trackpad whose vertical axis is reported the other way round (the **Flip
-  vertical edges** setting exists for this — telling us your model helps).
 - Magic Mouse support: `TrackpadMonitor` already enumerates every multitouch
   device; the missing piece is choosing the right edge geometry per device.
 - Copy review of the settings footnotes and the README.
@@ -114,8 +112,8 @@ swift run HotEdge --demo-hud      # cycles the HUD on screen
 ```
 
 `--dump-touches` prints normalised coordinates with `y` pointing towards the
-screen. If an edge feels inverted on your Mac, note your model and what you saw
-in the issue — it usually means the vertical axis needs flipping.
+screen. If an edge gesture responds along the wrong axis on your Mac, include
+your model and the raw contact output in the issue.
 
 ## Pull requests
 

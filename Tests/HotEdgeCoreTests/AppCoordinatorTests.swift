@@ -710,7 +710,7 @@ final class AppCoordinatorTests: XCTestCase {
 
     func testDisableDropsQueuedSlideEffectsAndReleasesCursor() {
         let harness = makeHarness { store in
-            store.settings.mediaStripEnabled = false
+            store.settings.bottomEdgeEnabled = false
         }
         let coordinator = harness.coordinator
 
@@ -799,6 +799,63 @@ final class AppCoordinatorTests: XCTestCase {
         drainMainQueue()
         XCTAssertFalse(harness.audio.setLevels.isEmpty)
         XCTAssertTrue(harness.brightness.setLevels.isEmpty)
+    }
+
+    func testTopEdgeVolumeAndBottomEdgeSeekRewireLiveGestures() {
+        let harness = makeHarness()
+        let coordinator = harness.coordinator
+        let store = harness.store
+
+        store.settings.topEdge = .volume
+        store.settings.bottomEdge = .seek
+        coordinator.settingsDidChange()
+
+        // Top edge assigned Volume: left-to-right raises the level.
+        coordinator.handle(frame(at: 0.0, x: 0.4, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.6, y: 0.95))
+        drainMainQueue()
+        XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+        XCTAssertGreaterThan(harness.audio.level, 0.5)
+        XCTAssertTrue(harness.brightness.setLevels.isEmpty)
+        coordinator.handle(lift(at: 0.3))
+        drainMainQueue()
+
+        // Bottom edge assigned Seek: moving right advances the playback anchor.
+        harness.nowPlaying.respondsImmediately = true
+        harness.nowPlaying.response = NowPlayingController.Position(elapsed: 60, duration: 240)
+        coordinator.handle(frame(at: 1.0, x: 0.4, y: 0.05))
+        coordinator.handle(frame(at: 1.02, x: 0.5, y: 0.05))
+        coordinator.handle(lift(at: 1.25))
+        drainMainQueue()
+        XCTAssertEqual(harness.nowPlaying.seeks.last ?? -1, 86.4, accuracy: 0.001)
+    }
+
+    func testSideEdgeMediaAndSeekRewireLiveGestures() {
+        let harness = makeHarness()
+        let coordinator = harness.coordinator
+        let store = harness.store
+        harness.nowPlaying.respondsImmediately = true
+        harness.nowPlaying.response = NowPlayingController.Position(elapsed: 60, duration: 240)
+
+        store.settings.leftEdge = .media
+        store.settings.rightEdge = .seek
+        coordinator.settingsDidChange()
+
+        // Left edge assigned Media: swiping up skips to the next track.
+        coordinator.handle(frame(at: 0.0, x: 0.05, y: 0.4))
+        coordinator.handle(frame(at: 0.02, x: 0.05, y: 0.6))
+        drainMainQueue()
+        XCTAssertEqual(harness.mediaKeys.commands, [.next])
+        XCTAssertEqual(harness.hud.media.count, 1)
+        coordinator.handle(lift(at: 0.3))
+        drainMainQueue()
+
+        // Right edge assigned Seek: sliding up advances playback.
+        coordinator.handle(frame(at: 1.0, x: 0.95, y: 0.4))
+        coordinator.handle(frame(at: 1.02, x: 0.95, y: 0.5))
+        coordinator.handle(lift(at: 1.25))
+        drainMainQueue()
+        XCTAssertEqual(harness.nowPlaying.seeks.last ?? -1, 86.4, accuracy: 0.001)
     }
 
     // MARK: - Threading

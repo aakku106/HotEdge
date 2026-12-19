@@ -172,18 +172,65 @@ public final class SettingsWindowController {
         store: SettingsStore,
         permissionState: PermissionState
     ) -> CGFloat {
-        // The custom configurator shows extra controls for some selected
-        // regions, so measure every region and fit the tallest one.
-        let regions: [TrackpadRegion] = tab == .exp ? TrackpadRegion.allCases : [.leftEdge]
-        let heights = regions.map { region in
-            regionFittingHeight(
+        guard tab == .exp else {
+            return regionFittingHeight(
                 of: tab,
-                region: region,
+                region: .leftEdge,
                 store: store,
                 permissionState: permissionState
             )
         }
+
+        // The custom configurator shows extra controls for some selected
+        // regions and some edge actions (Media edges add related toggles), so
+        // measure every region, every edge assignment and fit the tallest one.
+        var heights = TrackpadRegion.allCases
+            .filter { $0.edge == nil }
+            .map { region in
+                regionFittingHeight(
+                    of: tab,
+                    region: region,
+                    store: store,
+                    permissionState: permissionState
+                )
+            }
+        for region in TrackpadRegion.allCases {
+            guard let edge = region.edge else { continue }
+            for action in EdgeAction.allCases {
+                let variant = variantStore(from: store, edge: edge, action: action)
+                heights.append(
+                    regionFittingHeight(
+                        of: tab,
+                        region: region,
+                        store: variant,
+                        permissionState: permissionState
+                    )
+                )
+            }
+        }
         return heights.max() ?? 0
+    }
+
+    /// A throwaway store with one edge assigned a specific action, used to
+    /// measure the tallest configurator layout without touching the live store.
+    private static func variantStore(
+        from store: SettingsStore,
+        edge: Edge,
+        action: EdgeAction
+    ) -> SettingsStore {
+        let suiteName = "HotEdgeMeasure.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else { return store }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let variant = SettingsStore(
+            defaults: defaults,
+            legacyDefaults: [],
+            isDeveloperBuild: store.isDeveloperBuild
+        )
+        var settings = store.settings
+        settings.setAction(action, for: edge)
+        variant.settings = settings
+        return variant
     }
 
     static func regionFittingHeight(

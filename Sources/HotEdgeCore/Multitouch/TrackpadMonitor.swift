@@ -170,9 +170,6 @@ public final class TrackpadMonitor {
     /// Set before calling `start()`. Delivered on the framework's touch thread.
     public var onFrame: ((TouchFrame) -> Void)?
 
-    /// Flip the vertical axis for trackpads that report it the other way up.
-    public var flipVertical = false
-
     public static var isAvailable: Bool { MultitouchLibrary.shared != nil }
 
     private var devices: [MTDeviceRef] = []
@@ -270,13 +267,11 @@ public final class TrackpadMonitor {
 
         for index in 0..<count {
             let record = records[index]
-            var y = Double(record.normalized.position.y)
-            if flipVertical { y = 1 - y }
             contacts.append(
                 TouchContact(
                     id: record.identifier,
                     x: Double(record.normalized.position.x),
-                    y: y,
+                    y: Double(record.normalized.position.y),
                     isTouching: record.isTouching
                 )
             )
