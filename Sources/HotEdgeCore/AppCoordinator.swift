@@ -639,6 +639,8 @@ extension AppCoordinator: SlideEngineDelegate {
         scrubStart = nil
         scrubOffset = 0
         scrubFinished = false
+        // A new gesture should not inherit the previous gesture's throttle.
+        lastSeekTime = 0
     }
 
     /// Shows the new time in the HUD and moves the media there.
@@ -647,13 +649,16 @@ extension AppCoordinator: SlideEngineDelegate {
 
         // Short songs: the whole edge = the whole song. Long videos: 3 minutes.
         let window = min(start.duration, Self.scrubWindowSeconds)
+        // Anchor to where playback was when the gesture began; scrubOffset is
+        // the finger's relative displacement from its initial position.
         let target = min(max(start.elapsed + scrubOffset * window, 0), max(start.duration - 1, 0))
 
         hud.showScrub(position: target, duration: start.duration, forward: scrubOffset >= 0)
 
-        // Seek a few times a second while sliding, and once more at the end.
+        // Seek a few times a second once the finger has actually moved, and
+        // once more at the end. Merely resolving the anchor must not seek.
         let now = ProcessInfo.processInfo.systemUptime
-        if final || now - lastSeekTime > 0.2 {
+        if final || (scrubOffset != 0 && now - lastSeekTime > 0.2) {
             lastSeekTime = now
             nowPlaying.seek(to: target)
             seekHaptic(final: final)

@@ -438,6 +438,36 @@ final class SlideEngineTests: XCTestCase {
 
     // MARK: - Region sensitivity
 
+    func testTopEdgeScrubOffsetIsRelativeToInitialTouchPosition() {
+        let (firstEngine, firstRecorder) = makeEngine()
+        firstEngine.process(frame(at: 0.0, x: 0.25, y: 0.95))
+        firstEngine.process(frame(at: 0.02, x: 0.40, y: 0.95))
+        firstEngine.process(TouchFrame(timestamp: 0.2, contacts: []))
+
+        let (secondEngine, secondRecorder) = makeEngine()
+        secondEngine.process(frame(at: 0.0, x: 0.55, y: 0.95))
+        secondEngine.process(frame(at: 0.02, x: 0.70, y: 0.95))
+        secondEngine.process(TouchFrame(timestamp: 0.2, contacts: []))
+
+        let expected = 0.15 / 0.75
+        XCTAssertEqual(firstRecorder.scrubUpdates.last ?? 0, expected, accuracy: 0.0001)
+        XCTAssertEqual(secondRecorder.scrubUpdates.last ?? 0, expected, accuracy: 0.0001)
+        XCTAssertEqual(firstRecorder.scrubEnds.last ?? 0, expected, accuracy: 0.0001)
+        XCTAssertEqual(secondRecorder.scrubEnds.last ?? 0, expected, accuracy: 0.0001)
+    }
+
+    func testTopEdgeScrubMovingLeftRewinds() {
+        let (engine, recorder) = makeEngine()
+
+        engine.process(frame(at: 0.0, x: 0.55, y: 0.95))
+        engine.process(frame(at: 0.02, x: 0.40, y: 0.95))
+        engine.process(TouchFrame(timestamp: 0.2, contacts: []))
+
+        let expected = -0.15 / 0.75
+        XCTAssertEqual(recorder.scrubUpdates.last ?? 0, expected, accuracy: 0.0001)
+        XCTAssertEqual(recorder.scrubEnds.last ?? 0, expected, accuracy: 0.0001)
+    }
+
     func testTopScrubUsesGlobalSensitivityForUpdateAndEnd() {
         let (engine, recorder) = makeEngine { $0.sensitivity = 2.0 }
 

@@ -428,6 +428,127 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertEqual(nowPlaying.seeks.last ?? -1, 86.4, accuracy: 0.001)
     }
 
+    func testScrubStartingAtTenPercentPreservesPlaybackAnchor() {
+        let harness = makeHarness()
+        let nowPlaying = harness.nowPlaying
+        let coordinator = harness.coordinator
+
+        // Placing a finger on the top edge without sliding must not seek.
+        coordinator.handle(frame(at: 0.0, x: 0.10, y: 0.95))
+        drainMainQueue()
+        XCTAssertTrue(nowPlaying.pendingCompletions.isEmpty)
+        XCTAssertTrue(nowPlaying.seeks.isEmpty)
+        XCTAssertTrue(harness.hud.scrubs.isEmpty)
+
+        // Starting at 10% while playback is at 40% (96 s of 240 s).
+        coordinator.handle(frame(at: 0.02, x: 0.15, y: 0.95))
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+        XCTAssertEqual(nowPlaying.pendingCompletions.count, 1)
+
+        nowPlaying.complete(with: NowPlayingController.Position(elapsed: 96, duration: 240))
+        drainMainQueue()
+
+        // +5% displacement over the 0.75 scrub span, scaled by the default
+        // 1.1× sensitivity, adds 13.2 s to the 96 s anchor — not 10% (24 s).
+        XCTAssertEqual(harness.hud.scrubs.last?.position ?? -1, 109.2, accuracy: 0.001)
+        XCTAssertEqual(nowPlaying.seeks.last ?? -1, 109.2, accuracy: 0.001)
+        XCTAssertEqual(harness.hud.scrubs.last?.forward, true)
+        XCTAssertFalse(nowPlaying.seeks.contains { abs($0 - 24) < 0.001 })
+    }
+
+    func testScrubMovingLeftRewindsRelativeToAnchor() {
+        let harness = makeHarness()
+        let nowPlaying = harness.nowPlaying
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.50, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.40, y: 0.95))
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+        nowPlaying.complete(with: NowPlayingController.Position(elapsed: 96, duration: 240))
+        drainMainQueue()
+
+        // -10% displacement subtracts 26.4 s from the 96 s anchor.
+        XCTAssertEqual(harness.hud.scrubs.last?.position ?? -1, 69.6, accuracy: 0.001)
+        XCTAssertEqual(nowPlaying.seeks.last ?? -1, 69.6, accuracy: 0.001)
+        XCTAssertEqual(harness.hud.scrubs.last?.forward, false)
+    }
+
+    func testScrubStartingPositionDoesNotAffectRelativeResult() {
+        let starts: [(start: Double, end: Double)] = [(0.10, 0.15), (0.60, 0.65)]
+        for (start, end) in starts {
+            let harness = makeHarness()
+            let nowPlaying = harness.nowPlaying
+            let coordinator = harness.coordinator
+
+            coordinator.handle(frame(at: 0.0, x: start, y: 0.95))
+            coordinator.handle(frame(at: 0.02, x: end, y: 0.95))
+            coordinator.handle(lift(at: 0.25))
+            drainMainQueue()
+            nowPlaying.complete(with: NowPlayingController.Position(elapsed: 96, duration: 240))
+            drainMainQueue()
+
+            XCTAssertEqual(
+                nowPlaying.seeks.last ?? -1,
+                109.2,
+                accuracy: 0.001,
+                "A 5% slide from \(start) should seek the same amount as from 0.10"
+            )
+        }
+    }
+
+    func testScrubClampsToPlaybackBoundaries() {
+        let cases: [(elapsed: Double, start: Double, end: Double, expected: Double)] = [
+            (5, 0.50, 0.10, 0),
+            (235, 0.50, 0.90, 239)
+        ]
+        for testCase in cases {
+            let harness = makeHarness()
+            let nowPlaying = harness.nowPlaying
+            let coordinator = harness.coordinator
+
+            coordinator.handle(frame(at: 0.0, x: testCase.start, y: 0.95))
+            coordinator.handle(frame(at: 0.02, x: testCase.end, y: 0.95))
+            coordinator.handle(lift(at: 0.25))
+            drainMainQueue()
+            nowPlaying.complete(
+                with: NowPlayingController.Position(elapsed: testCase.elapsed, duration: 240)
+            )
+            drainMainQueue()
+
+            let target = nowPlaying.seeks.last ?? -1
+            XCTAssertEqual(target, testCase.expected, accuracy: 0.001)
+            XCTAssertGreaterThanOrEqual(target, 0)
+            XCTAssertLessThanOrEqual(target, 240)
+        }
+    }
+
+    func testNewScrubUsesLatestPlaybackPosition() {
+        let harness = makeHarness()
+        let nowPlaying = harness.nowPlaying
+        let coordinator = harness.coordinator
+        nowPlaying.respondsImmediately = true
+        nowPlaying.response = NowPlayingController.Position(elapsed: 60, duration: 240)
+
+        coordinator.handle(frame(at: 0.0, x: 0.40, y: 0.95))
+        coordinator.handle(frame(at: 0.02, x: 0.50, y: 0.95))
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+        XCTAssertEqual(nowPlaying.seeks.last ?? -1, 86.4, accuracy: 0.001)
+
+        // The media has moved on since the previous gesture. The new gesture
+        // must anchor to the fresh lookup and seek immediately despite the
+        // previous gesture's throttle window.
+        nowPlaying.response = NowPlayingController.Position(elapsed: 180, duration: 240)
+        coordinator.handle(frame(at: 1.0, x: 0.40, y: 0.95))
+        coordinator.handle(frame(at: 1.02, x: 0.50, y: 0.95))
+        drainMainQueue()
+
+        XCTAssertEqual(harness.hud.scrubs.last?.position ?? -1, 206.4, accuracy: 0.001)
+        XCTAssertEqual(nowPlaying.seeks.last ?? -1, 206.4, accuracy: 0.001)
+    }
+
     func testCompletedScrubShowsNothingPlayingWhenLookupReturnsNil() {
         let harness = makeHarness()
         let nowPlaying = harness.nowPlaying
@@ -510,6 +631,9 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertTrue(harness.haptics.buzzes.isEmpty)
         let seeksBeforeFinal = harness.nowPlaying.seeks.count
         XCTAssertEqual(seeksBeforeFinal, 1)
+        // The immediate lookup resolves the 60 s anchor, then the 10% slide
+        // seeks 26.4 s forward; it must not stop at the anchor's 60 s.
+        XCTAssertEqual(harness.nowPlaying.seeks.last ?? -1, 86.4, accuracy: 0.001)
 
         coordinator.handle(lift(at: 0.25))
         drainMainQueue()

@@ -63,6 +63,17 @@ release section below names the project and author responsible for its changes.
   **Swap Sides** toggle from Edge Actions; the Left Edge and Right Edge pickers
   already cover swapping.
 
+### Fixed
+- **Top-edge seeking now anchors strictly to the current playback position and
+  relative finger movement.** Starting a scrub at any trackpad position keeps
+  the playback anchor fetched for that gesture, and progress is calculated only
+  from how far the finger has moved left or right from where the gesture began,
+  preserving the existing sensitivity and clamping. An immediate position lookup
+  no longer issues an unnecessary seek at the anchor before the finger moves,
+  and a new scrub resets the previous gesture's seek throttle so it can seek
+  immediately. Bug discovered and reported by **Aakku (Adarasha Gaihre)**;
+  technical bug report and implementation instructions written by **ChatGPT**.
+
 ## [0.0.1] — 2026-12-18
 
 *HotEdge fork — changes by [aakku106](https://github.com/aakku106).*
