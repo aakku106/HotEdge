@@ -62,4 +62,33 @@ final class EdgeGeometryTests: XCTestCase {
         XCTAssertNil(geometry.edge(at: CGPoint(x: -0.2, y: 0.5)))
         XCTAssertNil(geometry.edge(at: CGPoint(x: 0.5, y: 1.4)))
     }
+
+    func testMiddleEdgeDetectsOffCenterPointsAndExcludesCorners() {
+        let geometry = EdgeGeometry(edgeWidth: 0.2)
+        XCTAssertEqual(geometry.middleEdge(at: CGPoint(x: 0.05, y: 0.5)), .left)
+        XCTAssertEqual(geometry.middleEdge(at: CGPoint(x: 0.95, y: 0.5)), .right)
+        XCTAssertEqual(geometry.middleEdge(at: CGPoint(x: 0.3, y: 0.95)), .top)
+        XCTAssertEqual(geometry.middleEdge(at: CGPoint(x: 0.7, y: 0.05)), .bottom)
+
+        XCTAssertNil(geometry.middleEdge(at: CGPoint(x: 0.05, y: 0.95)))
+        XCTAssertNil(geometry.middleEdge(at: CGPoint(x: 0.95, y: 0.95)))
+        XCTAssertNil(geometry.middleEdge(at: CGPoint(x: 0.05, y: 0.05)))
+        XCTAssertNil(geometry.middleEdge(at: CGPoint(x: 0.95, y: 0.05)))
+        XCTAssertNil(geometry.middleEdge(at: CGPoint(x: 0.5, y: 0.5)))
+        XCTAssertNil(geometry.middleEdge(at: CGPoint(x: -0.2, y: 0.5)))
+    }
+
+    func testMiddleEdgeIgnoresBottomQuarterOnly() {
+        let geometry = EdgeGeometry(edgeWidth: 0.2, bottomQuarterOnly: true)
+        XCTAssertNil(geometry.edge(at: CGPoint(x: 0.05, y: 0.7)))
+        XCTAssertEqual(geometry.middleEdge(at: CGPoint(x: 0.05, y: 0.7)), .left)
+        XCTAssertEqual(geometry.middleEdge(at: CGPoint(x: 0.95, y: 0.7)), .right)
+    }
+
+    func testEdgeMiddleTitles() {
+        XCTAssertEqual(Edge.left.middleTitle, "Left Middle")
+        XCTAssertEqual(Edge.right.middleTitle, "Right Middle")
+        XCTAssertEqual(Edge.top.middleTitle, "Top Middle")
+        XCTAssertEqual(Edge.bottom.middleTitle, "Bottom Middle")
+    }
 }

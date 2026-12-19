@@ -2,13 +2,15 @@
 
 <img src="Resources/HotEdge-icon-1024.png" alt="HotEdge icon" width="128">
 
-**Control your Mac from the edges of the trackpad.** Every edge gesture uses two fingers:
-rest one finger on the trackpad and slide with the other. By default, slide up and down
-the sides to change volume and brightness, slide along the top to move through a video,
-swipe along the bottom to skip songs, and tap with three fingers to play or pause.
-Double-tap a corner with one finger to lock the screen, mute, enable Low Power Mode or
-show the desktop. You can also assign any of Volume, Brightness, Seek or Media to each
-edge independently and choose each corner's action.
+**Control your Mac from the edges of the trackpad.** Every edge slide gesture uses two
+fingers: rest one finger on the trackpad and slide with the other. By default, slide up
+and down the sides to change volume and brightness, slide along the top to move through a
+video, swipe along the bottom to skip songs, and tap with three fingers to play or pause.
+Double-tap the middle of an edge to open an app — defaults are Top Middle → Finder,
+Bottom Middle → Music, Left Middle → Alacritty and Right Middle → Safari — or double-tap
+a corner with one finger to lock the screen, mute, enable Low Power Mode or show the
+desktop. You can also assign any of Volume, Brightness, Seek or Media to each edge
+independently and choose each middle app and corner action.
 
 HotEdge is a free menu bar app for MacBooks (macOS 13 or newer, built-in Force Touch
 trackpad). It is a customized version of [SwipePad](https://github.com/m-alixn/SwipePad),
@@ -24,6 +26,7 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
             │                                               │
             └──────── bottom: next / previous song ─────────┘
                    tap with 3 fingers anywhere = play / pause
+  middle double-taps: top Finder · bottom Music · left Alacritty · right Safari
   corner double-taps (1 finger): TL lock · TR mute · BL low power · BR show desktop
 ```
 
@@ -35,10 +38,11 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
 | **Left edge → brightness (default)** | Slide up or down. |
 | **Top edge → seek (default)** | Slide sideways to move backward or forward in the song or video that is playing. The screen shows the time, like `1:50 / 6:04`. |
 | **Bottom edge → next / previous (default)** | One sideways swipe skips one song. |
-| **Any edge, any action** | In **Settings → Edges** (or the interactive **Exp** tab), enable or disable each edge independently and assign Volume, Brightness, Seek or Media. Volume and Brightness on the top or bottom edges increase left-to-right; Seek and Media on the left or right edges advance upward. Media edges also support double-tap play/pause and reverse swipe. |
+| **Any edge, any action** | In **Settings → Edges** (or the interactive **Exp** tab), enable or disable each edge independently and assign Volume, Brightness, Seek or Media. Volume and Brightness on the top or bottom edges increase left-to-right; Seek and Media on the left or right edges advance upward. Media edges also support double-tap play/pause (when their middle app is off) and reverse swipe. |
+| **Edge middle double-taps → app launch** | Double-tap the middle of any edge to open its assigned app — with one finger or with a second resting finger, and with no modifier required. Defaults: **Top Middle** Finder, **Bottom Middle** Music, **Left Middle** Alacritty, **Right Middle** Safari. The middle region excludes corners, and each edge has its own app chooser and enable switch in **Settings → Media** (or the **Exp** tab). An enabled middle app takes priority over Media edge double-tap play/pause; the edge itself must also be enabled. |
 | **Corner double-taps → one finger** | Double-tap any corner with one finger. Defaults: **Top Left** Lock Screen, **Top Right** Mute / Unmute, **Bottom Left** Enable Low Power Mode, **Bottom Right** Show Desktop. Each corner has its own action picker and enable switch in **Settings → Media** (or the **Exp** tab), separate from the two-finger edge gestures. Enabling Low Power Mode asks for administrator approval unless passwordless `sudo` is configured. |
 | **Three-finger tap → play / pause** | One tap with three fingers, anywhere on the trackpad. |
-| **Two-finger edge gestures** | Rest one finger on the trackpad and slide or tap an edge with the other. One-finger touches outside the corner double-taps are ignored, so nothing happens by accident while you use the trackpad normally. |
+| **Two-finger edge gestures** | Rest one finger on the trackpad and slide or tap an edge with the other. One-finger touches outside the corner and edge-middle double-taps are ignored, so nothing happens by accident while you use the trackpad normally. |
 | **Fine control** | Hold **⇧⌥** while sliding for finer steps. |
 | **Pause in chosen apps** | Turn every gesture off automatically while a game or drawing app is in front. |
 | **Menu-bar pause** | Pause all gestures for 1 hour or until you choose Resume. |
@@ -69,7 +73,7 @@ Update later with `brew upgrade --cask hotedge`.
 4. HotEdge appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
 5. For Media edges and play/pause or next/previous taps, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, Brightness and Seek work without it.
 
-**Tip:** Every edge gesture uses two fingers to avoid accidental changes. Hold **⇧⌥** while sliding for fine control, or add games and drawing apps to **Settings → General → Paused Apps**.
+**Tip:** Every edge slide and swipe gesture uses two fingers to avoid accidental changes; edge-middle and corner double-taps work with one finger. Hold **⇧⌥** while sliding for fine control, or add games and drawing apps to **Settings → General → Paused Apps**.
 
 Prebuilt releases are for Apple silicon Macs. On an Intel Mac, build from source below.
 
@@ -109,6 +113,7 @@ never imports or copies XHotEdge's settings.
 - **Upgrading from SlideSense or SwipePad?** HotEdge copies your saved settings the first time it opens (SwipePad's settings first if both were used). macOS will ask for Accessibility again because the app has a new bundle id.
 - **Local and private by design.** The HotEdge app makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything it does runs locally on your Mac; new versions are installed manually or through Homebrew.
 - **Corner double-taps** need only one finger and are separate from the two-finger edge gestures. Enabling Low Power Mode tries passwordless `sudo pmset` first and otherwise asks for administrator approval with a macOS prompt. Lock Screen and Show Desktop use local macOS system APIs.
+- **Edge middle double-taps** launch the app assigned to each edge's middle region. They work with one finger or with a second resting finger, ignore the corner areas and do not require a modifier. An enabled middle app takes priority over Media edge double-tap play/pause; turn the middle app switch off to get play/pause back on a Media edge.
 - **Seeking** uses Apple's private "Now Playing" system. It works on current macOS, but a future macOS update could block it.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
 

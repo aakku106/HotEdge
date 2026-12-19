@@ -46,6 +46,16 @@ release section below names the project and author responsible for its changes.
   tab header and applies to all edge slides, seeking and media swipes. Every
   edge and corner can now be enabled independently and assigned any action.
   Defaults preserve existing behaviour.
+- **Configurable edge-middle double-tap app launches.** Double-tap the middle
+  of any edge to open its assigned app, with one finger or with a second resting
+  finger and no modifier required. Defaults are Top Middle → Finder, Bottom
+  Middle → Music, Left Middle → Alacritty and Right Middle → Safari. The middle
+  region excludes corners but spans the rest of the edge, and each edge has an
+  independent app chooser and enable switch in **Settings → Media** and the
+  **Exp** tab. An enabled middle app takes precedence over Media edge
+  double-tap play/pause (which remains when the middle app switch is off), and
+  the edge itself must be enabled. Launches show an "Opening …" HUD message and
+  haptic confirmation, or "Couldn't Open …" when the app is missing or fails.
 - **Configurable one-finger corner double-taps.** Double-tap any corner with
   one finger, with no second finger or modifier required. Each corner has an
   independent action picker and enabled switch in **Settings → Media**, the
@@ -77,9 +87,10 @@ release section below names the project and author responsible for its changes.
   - **Edges** groups the four edge action pickers, gesture area and
     sensitivity controls.
   - **Media** groups settings for edges assigned Media (Reverse Swipe and
-    Tap to Play/Pause), a **Corner Double-Taps** section with an action picker
-    and enable switch for each of the four corners, and a **Tap Gestures**
-    section for the three-finger tap.
+    Tap to Play/Pause), an **Edge Middle Double-Taps** section with an app
+    picker and enable switch for each of the four edges, a **Corner
+    Double-Taps** section with an action picker and enable switch for each of
+    the four corners, and a **Tap Gestures** section for the three-finger tap.
   - **Feel** groups sliding behavior, Haptics and the HUD (moved from General).
   - **General** now holds Permissions, Paused Apps (moved from Apps), Startup &
     Menu Bar (Open at Login moved from Startup), and Application actions.

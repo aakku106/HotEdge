@@ -47,7 +47,7 @@ Accessibility again — that is expected, not a bug.
 Sources/HotEdgeCore/
   Model/       Settings, edge geometry, SlideEngine (pure, fully unit-tested)
   Multitouch/  dlopen bindings for MultitouchSupport + TrackpadMonitor
-  System/      CoreAudio, DisplayServices, media keys, haptics, permissions
+  System/      CoreAudio, DisplayServices, media keys, app launching, haptics, permissions
   UI/          Menu bar item, settings window, HUD
 Sources/HotEdge/     entry point, --dump-touches, --diagnose, --demo-hud
 Tests/HotEdgeCoreTests/
@@ -57,8 +57,8 @@ docs/                screenshots and developer notes ([pause flow](docs/pause-fl
 Two rules keep this maintainable:
 
 1. **Hardware behind a protocol.** Anything that talks to the system (`LevelController`,
-   `StatusItemDataSource`, `PermissionState`) is injectable, so tests never touch
-   real hardware.
+   `StatusItemDataSource`, `SystemActionPerforming`, `ApplicationLaunching`,
+   `PermissionState`) is injectable, so tests never touch real hardware.
 2. **Gestures are data.** `SlideEngine` takes `TouchFrame`s and emits events; no
    AppKit, no I/O. If you add a gesture, add frames to
    `Tests/HotEdgeCoreTests/SlideEngineTests.swift` instead of testing by hand.
@@ -79,7 +79,7 @@ commit only what changed.
 
 There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),
 settings content 540 wide with a 515 pt base height (measured height grows when a
-tab needs more; currently 667 pt on newer macOS), every control on the same trailing
+tab needs more; currently 704 pt on newer macOS), every control on the same trailing
 edge. If you change a metric on purpose, update `HUDMetrics`/`Layout` and the
 expectation together.
 

@@ -286,7 +286,28 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Media Edges")
             } footer: {
-                Text("On any edge assigned Media, swipe to skip tracks and double-tap to play or pause. Reverse Swipe flips the skip direction. Like every edge gesture, Media uses two fingers: rest one finger on the trackpad and swipe or tap the edge with the other.")
+                Text("On Media edges, swipe with two fingers to skip tracks and double-tap to play or pause. An enabled middle app owns double-taps in that region.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 14),
+                        GridItem(.flexible(), spacing: 14)
+                    ],
+                    alignment: .leading,
+                    spacing: 8
+                ) {
+                    ForEach(Self.middleAppEdgeOrder, id: \.self) { edge in
+                        middleEdgeAppCell(edge)
+                    }
+                }
+            } header: {
+                Text("Edge Middle Double-Taps")
+            } footer: {
+                Text("Double-tap an edge’s middle to open its app; corners stay separate.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -314,7 +335,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Corner Double-Taps")
             } footer: {
-                Text("Double-tap a corner with one finger to run its action. Corners are independent of the two-finger edge gestures. Enabling Low Power Mode asks for administrator approval unless passwordless sudo is configured.")
+                Text("Double-tap a corner with one finger to run its action, separate from edges. Low Power Mode asks for administrator approval unless passwordless sudo is configured.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -331,6 +352,11 @@ struct SettingsTabContent: View {
             }
         }
         .formStyle(.grouped)
+        .alert(appPickerState.failureTitle, isPresented: $appPickerState.isFailureShown) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(appPickerState.failureMessage)
+        }
     }
 
     // MARK: - General
@@ -450,7 +476,7 @@ struct SettingsTabContent: View {
         } message: {
             Text("All settings will return to their defaults.")
         }
-        .alert("Couldn’t Add App", isPresented: $appPickerState.isFailureShown) {
+        .alert(appPickerState.failureTitle, isPresented: $appPickerState.isFailureShown) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(appPickerState.failureMessage)
@@ -494,6 +520,7 @@ struct SettingsTabContent: View {
         store.settings = updated
 
         if !failed.isEmpty {
+            appPickerState.failureTitle = "Couldn’t Add App"
             appPickerState.failureMessage = failed.count == 1
                 ? "“\(failed[0])” has no bundle identifier, so HotEdge can’t pause in it."
                 : "These apps have no bundle identifier, so HotEdge can’t pause in them: \(failed.joined(separator: ", "))."
@@ -501,11 +528,60 @@ struct SettingsTabContent: View {
         }
     }
 
-    private func appIcon(for app: PausedApp) -> NSImage {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleIdentifier) {
-            return NSWorkspace.shared.icon(forFile: url.path)
+    private func chooseMiddleApp(for edge: Edge) {
+        guard let message = pickMiddleApp(for: edge, store: store) else { return }
+        appPickerState.failureTitle = "Couldn’t Choose App"
+        appPickerState.failureMessage = message
+        appPickerState.isFailureShown = true
+    }
+
+    private static let middleAppEdgeOrder: [Edge] = [.left, .right, .top, .bottom]
+
+    private func middleEdgeAppCell(_ edge: Edge) -> some View {
+        let app = store.settings.middleApp(for: edge)
+        return HStack(spacing: 6) {
+            Button {
+                chooseMiddleApp(for: edge)
+            } label: {
+                HStack(spacing: 5) {
+                    Text(edge.middleTitle)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Image(nsImage: AppIcon.image(forBundleIdentifier: app.bundleIdentifier))
+                        .resizable()
+                        .frame(width: 16, height: 16)
+                    Text(app.name)
+                        .font(.system(size: 11.5))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 2)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .controlSize(.small)
+            .hotEdgeGlassButton()
+            .help("Choose the app to open when double-tapping the middle of the \(edge.label.lowercased()).")
+
+            Toggle("\(edge.middleTitle) App", isOn: middleEnabledBinding(edge))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
         }
-        return NSImage(named: NSImage.applicationIconName) ?? NSImage()
+    }
+
+    private func middleEnabledBinding(_ edge: Edge) -> Binding<Bool> {
+        Binding(
+            get: { store.settings.isMiddleEnabled(edge) },
+            set: { store.settings.setMiddleEnabled($0, for: edge) }
+        )
+    }
+
+    private func appIcon(for app: PausedApp) -> NSImage {
+        AppIcon.image(forBundleIdentifier: app.bundleIdentifier)
     }
 
     private func actionPicker(_ selection: Binding<EdgeAction>) -> some View {
@@ -578,6 +654,7 @@ final class RestoreAlertState: ObservableObject {
 /// Whether the Paused Apps section's "couldn't add app" alert is showing.
 final class AppPickerState: ObservableObject {
     @Published var isFailureShown = false
+    @Published var failureTitle = "Couldn’t Add App"
     @Published var failureMessage = ""
 }
 

@@ -228,6 +228,28 @@ final class AppCoordinatorTests: XCTestCase {
         }
     }
 
+    private final class StubAppLauncher: ApplicationLaunching {
+        var succeeds = true
+        var completesImmediately = true
+        private(set) var launched: [EdgeMiddleApp] = []
+        private(set) var pendingCompletions: [(Bool) -> Void] = []
+
+        func launch(_ app: EdgeMiddleApp, completion: @escaping (Bool) -> Void) {
+            launched.append(app)
+            if completesImmediately {
+                completion(succeeds)
+            } else {
+                pendingCompletions.append(completion)
+            }
+        }
+
+        func complete(with succeeded: Bool) {
+            guard !pendingCompletions.isEmpty else { return }
+            let completion = pendingCompletions.removeFirst()
+            completion(succeeded)
+        }
+    }
+
     private struct Harness {
         let coordinator: AppCoordinator
         let store: SettingsStore
@@ -239,6 +261,7 @@ final class AppCoordinatorTests: XCTestCase {
         let nowPlaying: StubNowPlaying
         let haptics: StubHaptics
         let systemActions: StubSystemActions
+        let appLauncher: StubAppLauncher
     }
 
     // MARK: - Helpers
@@ -258,6 +281,7 @@ final class AppCoordinatorTests: XCTestCase {
         let nowPlaying = StubNowPlaying()
         let haptics = StubHaptics()
         let systemActions = StubSystemActions()
+        let appLauncher = StubAppLauncher()
         let coordinator = AppCoordinator(
             store: store,
             audio: audio,
@@ -267,7 +291,8 @@ final class AppCoordinatorTests: XCTestCase {
             mediaKeys: mediaKeys,
             nowPlaying: nowPlaying,
             haptics: haptics,
-            systemActions: systemActions
+            systemActions: systemActions,
+            appLauncher: appLauncher
         )
         return Harness(
             coordinator: coordinator,
@@ -279,7 +304,8 @@ final class AppCoordinatorTests: XCTestCase {
             mediaKeys: mediaKeys,
             nowPlaying: nowPlaying,
             haptics: haptics,
-            systemActions: systemActions
+            systemActions: systemActions,
+            appLauncher: appLauncher
         )
     }
 
@@ -322,6 +348,28 @@ final class AppCoordinatorTests: XCTestCase {
             let base = time + Double(index) * 0.15
             coordinator.handle(singleFinger(at: base, x: x, y: y))
             coordinator.handle(lift(at: base + 0.05))
+        }
+    }
+
+    private func doubleTapMiddle(
+        on coordinator: AppCoordinator,
+        at time: TimeInterval,
+        x: Double,
+        y: Double
+    ) {
+        doubleTapCorner(on: coordinator, at: time, x: x, y: y)
+    }
+
+    private func doubleTapMiddleWithTwoFingers(
+        on coordinator: AppCoordinator,
+        at time: TimeInterval,
+        x: Double,
+        y: Double
+    ) {
+        for index in 0..<2 {
+            let base = time + Double(index) * 0.15
+            coordinator.handle(frame(at: base, x: x, y: y))
+            coordinator.handle(lift(at: base + 0.07))
         }
     }
 
@@ -482,6 +530,139 @@ final class AppCoordinatorTests: XCTestCase {
         drainMainQueue()
 
         XCTAssertEqual(harness.audio.toggleMuteCount, 1)
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
+    }
+
+    // MARK: - Edge-middle app launches
+
+    func testDefaultMiddleDoubleTapsLaunchTheirApps() {
+        let harness = makeHarness()
+        let coordinator = harness.coordinator
+        let points: [(x: Double, y: Double)] = [
+            (0.5, 0.95), // top -> Finder
+            (0.5, 0.05), // bottom -> Music
+            (0.03, 0.5), // left -> Alacritty
+            (0.97, 0.5)  // right -> Safari
+        ]
+        for (index, point) in points.enumerated() {
+            doubleTapMiddle(on: coordinator, at: Double(index), x: point.x, y: point.y)
+            drainMainQueue()
+        }
+
+        XCTAssertEqual(harness.appLauncher.launched, [.finder, .music, .alacritty, .safari])
+        XCTAssertEqual(
+            harness.hud.messages,
+            ["Opening Finder", "Opening Music", "Opening Alacritty", "Opening Safari"]
+        )
+        XCTAssertEqual(harness.haptics.buzzes, [.light, .light, .light, .light])
+        XCTAssertTrue(harness.haptics.ticks.isEmpty)
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+        XCTAssertTrue(harness.brightness.setLevels.isEmpty)
+        XCTAssertTrue(harness.mediaKeys.commands.isEmpty)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+        XCTAssertEqual(harness.freezer.beginCount, 0)
+    }
+
+    func testMiddleDoubleTapWorksWithTwoFingers() {
+        let harness = makeHarness()
+        doubleTapMiddleWithTwoFingers(
+            on: harness.coordinator,
+            at: 0.0,
+            x: 0.97,
+            y: 0.5
+        )
+        drainMainQueue()
+
+        XCTAssertEqual(harness.appLauncher.launched, [.safari])
+        XCTAssertEqual(harness.hud.messages, ["Opening Safari"])
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
+        XCTAssertTrue(harness.mediaKeys.commands.isEmpty)
+    }
+
+    func testRemappedDisabledAndEdgeDisabledMiddleAppsRewireLiveGestures() {
+        let custom = EdgeMiddleApp(bundleIdentifier: "com.example.Editor", name: "Editor")
+        let harness = makeHarness { store in
+            store.settings.setMiddleApp(custom, for: .left)
+            store.settings.setMiddleEnabled(false, for: .right)
+            store.settings.setEdgeEnabled(false, for: .top)
+        }
+        let coordinator = harness.coordinator
+        coordinator.settingsDidChange()
+
+        doubleTapMiddle(on: coordinator, at: 0.0, x: 0.03, y: 0.5)
+        drainMainQueue()
+        doubleTapMiddle(on: coordinator, at: 1.0, x: 0.97, y: 0.5)
+        drainMainQueue()
+        doubleTapMiddle(on: coordinator, at: 2.0, x: 0.5, y: 0.95)
+        drainMainQueue()
+        doubleTapMiddle(on: coordinator, at: 3.0, x: 0.5, y: 0.05)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.appLauncher.launched, [custom, .music])
+        XCTAssertEqual(harness.hud.messages, ["Opening Editor", "Opening Music"])
+        XCTAssertEqual(harness.haptics.buzzes, [.light, .light])
+    }
+
+    func testMiddleAppFailureShowsMessage() {
+        let harness = makeHarness()
+        harness.appLauncher.succeeds = false
+        harness.coordinator.slideEngine(SlideEngine(), didRecognizeMiddleApp: .safari)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.appLauncher.launched, [.safari])
+        XCTAssertEqual(harness.hud.messages, ["Opening Safari", "Couldn't Open Safari"])
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
+    }
+
+    func testMiddleAppShowsOpeningUntilAsyncCompletion() {
+        let harness = makeHarness()
+        harness.appLauncher.completesImmediately = false
+        harness.coordinator.slideEngine(SlideEngine(), didRecognizeMiddleApp: .finder)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.appLauncher.launched, [.finder])
+        XCTAssertEqual(harness.hud.messages, ["Opening Finder"])
+        XCTAssertEqual(harness.appLauncher.pendingCompletions.count, 1)
+
+        harness.appLauncher.complete(with: false)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.hud.messages, ["Opening Finder", "Couldn't Open Finder"])
+    }
+
+    func testStaleMiddleAppFailureDoesNotOverwriteNewerAction() {
+        let harness = makeHarness()
+        harness.appLauncher.completesImmediately = false
+        harness.coordinator.slideEngine(SlideEngine(), didRecognizeMiddleApp: .finder)
+        drainMainQueue()
+        XCTAssertEqual(harness.appLauncher.pendingCompletions.count, 1)
+
+        harness.coordinator.slideEngine(SlideEngine(), didRecognizeCornerAction: .showDesktop)
+        drainMainQueue()
+        harness.appLauncher.complete(with: false)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.hud.messages, ["Opening Finder", "Show Desktop"])
+    }
+
+    func testPauseDropsQueuedMiddleAppLaunchEvenAfterResume() {
+        let harness = makeHarness(configure: pausedStore)
+        let coordinator = harness.coordinator
+
+        doubleTapMiddle(on: coordinator, at: 0.0, x: 0.97, y: 0.5)
+        coordinator.refreshPausedState(for: "com.example.paused")
+        coordinator.refreshPausedState(for: "com.example.other")
+        drainMainQueue()
+
+        XCTAssertTrue(harness.appLauncher.launched.isEmpty)
+        XCTAssertTrue(harness.hud.messages.isEmpty)
+        XCTAssertTrue(harness.haptics.buzzes.isEmpty)
+
+        doubleTapMiddle(on: coordinator, at: 1.0, x: 0.97, y: 0.5)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.appLauncher.launched, [.safari])
+        XCTAssertEqual(harness.hud.messages, ["Opening Safari"])
         XCTAssertEqual(harness.haptics.buzzes, [.light])
     }
 

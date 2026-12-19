@@ -14,6 +14,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private let nowPlaying: any NowPlayingControlling
     private let haptics: any HapticPerforming
     private let systemActions: any SystemActionPerforming
+    private let appLauncher: any ApplicationLaunching
 
     private var statusItem: StatusItemController!
     private var settingsWindow: SettingsWindowController!
@@ -61,7 +62,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             mediaKeys: MediaKeyController.shared,
             nowPlaying: NowPlayingController.shared,
             haptics: Haptics.shared,
-            systemActions: SystemActionController.shared
+            systemActions: SystemActionController.shared,
+            appLauncher: ApplicationLaunchController.shared
         )
     }
 
@@ -75,7 +77,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         mediaKeys: any MediaKeySending,
         nowPlaying: any NowPlayingControlling,
         haptics: any HapticPerforming,
-        systemActions: any SystemActionPerforming = SystemActionController.shared
+        systemActions: any SystemActionPerforming = SystemActionController.shared,
+        appLauncher: any ApplicationLaunching = ApplicationLaunchController.shared
     ) {
         self.store = store
         self.audio = audio
@@ -86,6 +89,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         self.nowPlaying = nowPlaying
         self.haptics = haptics
         self.systemActions = systemActions
+        self.appLauncher = appLauncher
         super.init()
 
         engine.delegate = self
@@ -296,6 +300,14 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         new.topRightCornerEnabled = settings.topRightCornerEnabled
         new.bottomLeftCornerEnabled = settings.bottomLeftCornerEnabled
         new.bottomRightCornerEnabled = settings.bottomRightCornerEnabled
+        new.leftMiddleApp = settings.leftMiddleApp
+        new.rightMiddleApp = settings.rightMiddleApp
+        new.topMiddleApp = settings.topMiddleApp
+        new.bottomMiddleApp = settings.bottomMiddleApp
+        new.leftMiddleEnabled = settings.leftMiddleEnabled
+        new.rightMiddleEnabled = settings.rightMiddleEnabled
+        new.topMiddleEnabled = settings.topMiddleEnabled
+        new.bottomMiddleEnabled = settings.bottomMiddleEnabled
         new.tapToPlayEnabled = settings.tapToPlayEnabled
         new.tripleTapEnabled = settings.tripleTapPlayPause
         new.fineControlWithModifiers = settings.fineControlWithModifiers
@@ -618,6 +630,29 @@ extension AppCoordinator: SlideEngineDelegate {
                 }
             }
             self.confirmActionHaptic()
+        }
+    }
+
+    public func slideEngine(_ engine: SlideEngine, didRecognizeMiddleApp app: EdgeMiddleApp) {
+        let generation = advanceActionGeneration()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.invalidateScrubFeedback()
+            self.hud.showMessage("Opening \(app.name)")
+            self.confirmActionHaptic()
+            self.appLauncher.launch(app) { [weak self] succeeded in
+                guard let self else { return }
+                guard !succeeded else { return }
+                let finish = {
+                    guard self.isCurrentAction(generation) else { return }
+                    self.hud.showMessage("Couldn't Open \(app.name)")
+                }
+                if Thread.isMainThread {
+                    finish()
+                } else {
+                    DispatchQueue.main.async(execute: finish)
+                }
+            }
         }
     }
 

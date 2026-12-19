@@ -503,6 +503,7 @@ private struct TrackpadRegionInspector: View {
     @ObservedObject var store: SettingsStore
     let region: TrackpadRegion
     @Environment(\.colorScheme) private var colorScheme
+    @StateObject private var appPickerState = AppPickerState()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -552,6 +553,11 @@ private struct TrackpadRegionInspector: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.07), lineWidth: 1)
         )
+        .alert(appPickerState.failureTitle, isPresented: $appPickerState.isFailureShown) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(appPickerState.failureMessage)
+        }
     }
 
     private var header: some View {
@@ -657,6 +663,7 @@ private struct TrackpadRegionInspector: View {
             if edgeAction == .media {
                 mediaSettings()
             }
+            middleAppRow
 
         case .topEdge, .bottomEdge:
             settingRow("Edge Width") {
@@ -665,10 +672,58 @@ private struct TrackpadRegionInspector: View {
             if edgeAction == .media {
                 mediaSettings()
             }
+            middleAppRow
 
         case .topLeftCorner, .topRightCorner, .bottomLeftCorner, .bottomRightCorner, .centerTap:
             EmptyView()
         }
+    }
+
+    @ViewBuilder
+    private var middleAppRow: some View {
+        if let edge = region.edge {
+            let app = store.settings.middleApp(for: edge)
+            settingRow("Middle Double-Tap") {
+                HStack(spacing: 8) {
+                    Button {
+                        chooseMiddleApp(for: edge)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(nsImage: AppIcon.image(forBundleIdentifier: app.bundleIdentifier))
+                                .resizable()
+                                .frame(width: 16, height: 16)
+                            Text(app.name)
+                                .font(.system(size: 12))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                                .frame(maxWidth: 150, alignment: .leading)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Choose the app to open when double-tapping the middle of the \(edge.label.lowercased()).")
+
+                    Toggle("\(edge.middleTitle) App", isOn: middleEnabledBinding(edge))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    private func chooseMiddleApp(for edge: Edge) {
+        guard let message = pickMiddleApp(for: edge, store: store) else { return }
+        appPickerState.failureTitle = "Couldn’t Choose App"
+        appPickerState.failureMessage = message
+        appPickerState.isFailureShown = true
+    }
+
+    private func middleEnabledBinding(_ edge: Edge) -> Binding<Bool> {
+        Binding(
+            get: { store.settings.isMiddleEnabled(edge) },
+            set: { store.settings.setMiddleEnabled($0, for: edge) }
+        )
     }
 
     @ViewBuilder

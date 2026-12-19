@@ -51,7 +51,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 167 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
+`swift test` passes: 196 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -60,18 +60,24 @@ no third-party dependencies.
 - `Sources/HotEdgeCore/Model/`: pure, testable logic — `SlideEngine` (consumes
   `TouchFrame`s and emits delegate events; no AppKit/I/O), `EdgeGeometry`, `Settings`
   (JSON in UserDefaults; forgiving decoding: missing keys default, unknown keys ignored,
-  malformed paused-app entries skipped). Every edge gesture uses the unified two-finger
-  model: one finger on an enabled edge and one still hold finger away from the edges;
-  keyboard modifiers are only Shift + Option for fine control. `Settings` stores an
-  independent `EdgeAction` (`volume`/`brightness`/`seek`/`media`) and enabled flag for each
-  of the four edges, plus an independent `CornerAction` (`mute`/`lockScreen`/
-  `lowPowerMode`/`showDesktop`) and enabled flag for each corner (defaults: Top Left =
-  Lock Screen, Top Right = Mute / Unmute, Bottom Left = Enable Low Power Mode, Bottom
-  Right = Show Desktop). One-finger corner double-taps are separate from two-finger edge
-  gestures. Legacy `topScrubEnabled`/`mediaStripEnabled` map onto the top/bottom enabled
-  flags, legacy `quickMuteEnabled` maps onto `topRightCornerEnabled` (new key wins), and
-  the removed `flipVerticalEdges`, `requireModifier` and `mediaStripOneFinger` keys are
-  ignored. Add gesture tests to `SlideEngineTests` instead of testing by hand.
+  malformed paused-app entries skipped, malformed middle-app entries fall back to their
+  defaults). Every edge slide/swipe gesture uses the unified two-finger model: one finger
+  on an enabled edge and one still hold finger away from the edges; keyboard modifiers are
+  only Shift + Option for fine control. `Settings` stores an independent `EdgeAction`
+  (`volume`/`brightness`/`seek`/`media`) and enabled flag for each of the four edges, plus
+  an independent `CornerAction` (`mute`/`lockScreen`/`lowPowerMode`/`showDesktop`) and
+  enabled flag for each corner (defaults: Top Left = Lock Screen, Top Right = Mute /
+  Unmute, Bottom Left = Enable Low Power Mode, Bottom Right = Show Desktop), plus an
+  independent `EdgeMiddleApp` and enabled flag for each edge's middle double-tap
+  (defaults: Top Middle = Finder, Bottom Middle = Music, Left Middle = Alacritty, Right
+  Middle = Safari). One-finger corner double-taps and edge-middle app double-taps are
+  separate from two-finger edge gestures; middle double-taps work with one or two fingers,
+  exclude corners, ignore `bottomQuarterOnly`, and an enabled middle app takes precedence
+  over Media edge double-tap play/pause. Legacy `topScrubEnabled`/`mediaStripEnabled` map
+  onto the top/bottom enabled flags, legacy `quickMuteEnabled` maps onto
+  `topRightCornerEnabled` (new key wins), and the removed `flipVerticalEdges`,
+  `requireModifier` and `mediaStripOneFinger` keys are ignored. Add gesture tests to
+  `SlideEngineTests` instead of testing by hand.
 - `Sources/HotEdgeCore/Multitouch/`: `dlopen`s private `MultitouchSupport.framework`;
   hardcoded 96-byte `MTTouch` layout; normalized 0…1 coords with y toward the screen.
 - `Sources/HotEdgeCore/System/`: CoreAudio volume, private `DisplayServices` brightness
@@ -80,18 +86,23 @@ no third-party dependencies.
   item, haptics. Corner actions also live here: Lock Screen via `SACLockScreenImmediate`
   in private `login.framework`, Show Desktop via `CoreDockSendNotification`, and Low
   Power Mode via `/usr/bin/pmset -a lowpowermode 1` using passwordless `sudo -n` or an
-  administrator-privilege `/usr/bin/osascript` prompt. **No networking in the app**:
-  HotEdge is deliberately local and private — do not add network calls, analytics or
-  telemetry (the GitHub updater was removed).
+  administrator-privilege `/usr/bin/osascript` prompt. Middle-edge app launches go through
+  `ApplicationLaunching` (`ApplicationLaunchController` in production), which opens the
+  bundle via `NSWorkspace`. **No networking in the app**: HotEdge is deliberately local
+  and private — do not add network calls, analytics or telemetry (the GitHub updater was
+  removed).
 - `Sources/HotEdgeCore/UI/`: HUD (`HUDMetrics`: 300×64, 16 segments, exact layout
   assertions), status item (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
   hides the item with `NSStatusItem.isVisible` while the app keeps running, and
   `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
   SwiftUI settings window (base content 540×515; `measuredHeight()` measures every Exp
   region across every edge action and every corner action and may grow if a tab needs
-  more — currently 667 pt — capped at 720 so long paused-app lists scroll instead of
-  stretching the window). The Media tab has a **Corner Double-Taps** section with an
-  action picker and enable switch per corner, separate from three-finger taps.
+  more — currently 704 pt — capped at 720 so long paused-app lists scroll instead of
+  stretching the window). The Media tab has an **Edge Middle Double-Taps** grid with an
+  app chooser and enable switch per edge, a **Corner Double-Taps** section with an action
+  picker and enable switch per corner, and a **Tap Gestures** section for the
+  three-finger tap. The shared `AppIcon`/`MiddleAppPicker` helpers back the middle-app
+  controls in the Media and Exp tabs.
 - `docs/pause-flow.md` has the frontmost-app/menu-bar pause sequence diagram.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
@@ -99,10 +110,12 @@ no third-party dependencies.
   while the frontmost app is in `Settings.pausedApps` or the menu-bar pause is active
   (`pausedUntilResumed` / `pausedUntil`, with a one-shot timer to expire the timed pause),
   dropping gestures and releasing the frozen cursor. Corner actions route through
-  `SystemActionPerforming` (`SystemActionController` in production) and show HUD/haptic
-  feedback. Hardware/system access sits behind protocols or injection points
-  (`LevelController`, `StatusItemDataSource`, `SystemActionPerforming`,
-  `PermissionState`) so tests never touch real hardware or trigger permission prompts.
+  `SystemActionPerforming` (`SystemActionController` in production) and middle-edge app
+  launches route through `ApplicationLaunching` (`ApplicationLaunchController` in
+  production); both show HUD/haptic feedback. Hardware/system access sits behind
+  protocols or injection points (`LevelController`, `StatusItemDataSource`,
+  `SystemActionPerforming`, `ApplicationLaunching`, `PermissionState`) so tests never
+  touch real hardware or trigger permission prompts.
 
 ## Conventions and constraints
 

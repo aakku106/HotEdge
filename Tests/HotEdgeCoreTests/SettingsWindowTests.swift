@@ -271,6 +271,30 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertFalse(persisted.isCornerEnabled(.bottomRight))
     }
 
+    func testMiddleAppsPersistAllEdges() throws {
+        let fixture = makeFixture()
+        let editor = EdgeMiddleApp(bundleIdentifier: "com.example.Editor", name: "Editor")
+        let terminal = EdgeMiddleApp(bundleIdentifier: "com.example.Terminal", name: "Terminal")
+        let notes = EdgeMiddleApp(bundleIdentifier: "com.example.Notes", name: "Notes")
+        let browser = EdgeMiddleApp(bundleIdentifier: "com.example.Browser", name: "Browser")
+        fixture.store.settings.setMiddleApp(editor, for: .left)
+        fixture.store.settings.setMiddleApp(terminal, for: .right)
+        fixture.store.settings.setMiddleApp(notes, for: .top)
+        fixture.store.settings.setMiddleApp(browser, for: .bottom)
+        fixture.store.settings.setMiddleEnabled(false, for: .right)
+        fixture.store.settings.setMiddleEnabled(false, for: .top)
+
+        let persisted = try XCTUnwrap(persistedSettings(fixture))
+        XCTAssertEqual(persisted.middleApp(for: .left), editor)
+        XCTAssertEqual(persisted.middleApp(for: .right), terminal)
+        XCTAssertEqual(persisted.middleApp(for: .top), notes)
+        XCTAssertEqual(persisted.middleApp(for: .bottom), browser)
+        XCTAssertTrue(persisted.isMiddleEnabled(.left))
+        XCTAssertFalse(persisted.isMiddleEnabled(.right))
+        XCTAssertFalse(persisted.isMiddleEnabled(.top))
+        XCTAssertTrue(persisted.isMiddleEnabled(.bottom))
+    }
+
     func testEveryConfiguratorRegionAndActionFitsWithoutClipping() {
         let fixture = makeFixture()
         let permissionState = PermissionState(isTrusted: true)

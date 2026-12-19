@@ -161,6 +161,42 @@ public extension PausedApp {
     }
 }
 
+/// An application assigned to an edge's middle double-tap.
+public struct EdgeMiddleApp: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public var bundleIdentifier: String
+    public var name: String
+
+    public var id: String { bundleIdentifier }
+
+    public init(bundleIdentifier: String, name: String) {
+        self.bundleIdentifier = bundleIdentifier
+        self.name = name
+    }
+}
+
+public extension EdgeMiddleApp {
+    static let finder = EdgeMiddleApp(bundleIdentifier: "com.apple.finder", name: "Finder")
+    static let music = EdgeMiddleApp(bundleIdentifier: "com.apple.Music", name: "Music")
+    static let alacritty = EdgeMiddleApp(bundleIdentifier: "org.alacritty", name: "Alacritty")
+    static let safari = EdgeMiddleApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
+
+    /// Builds an entry from a picked `.app` bundle, or returns `nil` when the
+    /// bundle has no usable identifier.
+    init?(applicationURL url: URL) {
+        guard let bundle = Bundle(url: url),
+              let identifier = bundle.bundleIdentifier,
+              !identifier.isEmpty else {
+            return nil
+        }
+        let fallback = url.deletingPathExtension().lastPathComponent
+        let candidate = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? fallback
+        let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.init(bundleIdentifier: identifier, name: trimmed.isEmpty ? fallback : trimmed)
+    }
+}
+
 /// The menu-bar pause that is currently configured, if any.
 public enum PauseOption: Equatable, Sendable {
     case none
@@ -209,6 +245,17 @@ public struct Settings: Codable, Equatable, Sendable {
     public var topRightCornerEnabled: Bool = true
     public var bottomLeftCornerEnabled: Bool = true
     public var bottomRightCornerEnabled: Bool = true
+
+    // Edge middle double-taps
+    /// Double-tapping the middle of each edge launches its assigned app.
+    public var leftMiddleApp: EdgeMiddleApp = .alacritty
+    public var rightMiddleApp: EdgeMiddleApp = .safari
+    public var topMiddleApp: EdgeMiddleApp = .finder
+    public var bottomMiddleApp: EdgeMiddleApp = .music
+    public var leftMiddleEnabled: Bool = true
+    public var rightMiddleEnabled: Bool = true
+    public var topMiddleEnabled: Bool = true
+    public var bottomMiddleEnabled: Bool = true
 
     // Extras
     /// Flip the default skip direction on edges assigned Media.
@@ -292,6 +339,14 @@ public struct Settings: Codable, Equatable, Sendable {
             ?? d.topRightCornerEnabled
         bottomLeftCornerEnabled = try c.decodeIfPresent(Bool.self, forKey: .bottomLeftCornerEnabled) ?? d.bottomLeftCornerEnabled
         bottomRightCornerEnabled = try c.decodeIfPresent(Bool.self, forKey: .bottomRightCornerEnabled) ?? d.bottomRightCornerEnabled
+        leftMiddleApp = Self.validMiddleApp(try? c.decode(EdgeMiddleApp.self, forKey: .leftMiddleApp), fallback: d.leftMiddleApp)
+        rightMiddleApp = Self.validMiddleApp(try? c.decode(EdgeMiddleApp.self, forKey: .rightMiddleApp), fallback: d.rightMiddleApp)
+        topMiddleApp = Self.validMiddleApp(try? c.decode(EdgeMiddleApp.self, forKey: .topMiddleApp), fallback: d.topMiddleApp)
+        bottomMiddleApp = Self.validMiddleApp(try? c.decode(EdgeMiddleApp.self, forKey: .bottomMiddleApp), fallback: d.bottomMiddleApp)
+        leftMiddleEnabled = try c.decodeIfPresent(Bool.self, forKey: .leftMiddleEnabled) ?? d.leftMiddleEnabled
+        rightMiddleEnabled = try c.decodeIfPresent(Bool.self, forKey: .rightMiddleEnabled) ?? d.rightMiddleEnabled
+        topMiddleEnabled = try c.decodeIfPresent(Bool.self, forKey: .topMiddleEnabled) ?? d.topMiddleEnabled
+        bottomMiddleEnabled = try c.decodeIfPresent(Bool.self, forKey: .bottomMiddleEnabled) ?? d.bottomMiddleEnabled
         mediaStripReverse = try c.decodeIfPresent(Bool.self, forKey: .mediaStripReverse) ?? d.mediaStripReverse
         tapToPlayEnabled = try c.decodeIfPresent(Bool.self, forKey: .tapToPlayEnabled) ?? d.tapToPlayEnabled
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
@@ -316,6 +371,21 @@ public struct Settings: Codable, Equatable, Sendable {
         pausedUntilResumed = try c.decodeIfPresent(Bool.self, forKey: .pausedUntilResumed) ?? d.pausedUntilResumed
         pausedUntil = try c.decodeIfPresent(Date.self, forKey: .pausedUntil) ?? d.pausedUntil
         hasCompletedSetup = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedSetup) ?? d.hasCompletedSetup
+    }
+
+    /// Validates one decoded middle-edge app, falling back to its default when
+    /// the key is missing or malformed so a bad entry never discards the other
+    /// settings.
+    private static func validMiddleApp(
+        _ app: EdgeMiddleApp?,
+        fallback: EdgeMiddleApp
+    ) -> EdgeMiddleApp {
+        guard let app,
+              !app.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !app.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return fallback
+        }
+        return app
     }
 
     // MARK: - Pause
@@ -465,6 +535,46 @@ public struct Settings: Codable, Equatable, Sendable {
         case .topRight: topRightCornerEnabled = enabled
         case .bottomLeft: bottomLeftCornerEnabled = enabled
         case .bottomRight: bottomRightCornerEnabled = enabled
+        }
+    }
+
+    /// The app launched by double-tapping the middle of an edge.
+    public func middleApp(for edge: Edge) -> EdgeMiddleApp {
+        switch edge {
+        case .left: return leftMiddleApp
+        case .right: return rightMiddleApp
+        case .top: return topMiddleApp
+        case .bottom: return bottomMiddleApp
+        }
+    }
+
+    /// Assigns the app launched by double-tapping an edge's middle.
+    public mutating func setMiddleApp(_ app: EdgeMiddleApp, for edge: Edge) {
+        switch edge {
+        case .left: leftMiddleApp = app
+        case .right: rightMiddleApp = app
+        case .top: topMiddleApp = app
+        case .bottom: bottomMiddleApp = app
+        }
+    }
+
+    /// Whether middle double-tap app launching is enabled for an edge.
+    public func isMiddleEnabled(_ edge: Edge) -> Bool {
+        switch edge {
+        case .left: return leftMiddleEnabled
+        case .right: return rightMiddleEnabled
+        case .top: return topMiddleEnabled
+        case .bottom: return bottomMiddleEnabled
+        }
+    }
+
+    /// Enables or disables middle double-tap app launching for an edge.
+    public mutating func setMiddleEnabled(_ enabled: Bool, for edge: Edge) {
+        switch edge {
+        case .left: leftMiddleEnabled = enabled
+        case .right: rightMiddleEnabled = enabled
+        case .top: topMiddleEnabled = enabled
+        case .bottom: bottomMiddleEnabled = enabled
         }
     }
 

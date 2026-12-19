@@ -16,6 +16,16 @@ public enum Edge: String, Codable, CaseIterable, Sendable {
         case .top: return "Top edge"
         }
     }
+
+    /// Human-readable name for the edge's middle double-tap region.
+    public var middleTitle: String {
+        switch self {
+        case .left: return "Left Middle"
+        case .right: return "Right Middle"
+        case .bottom: return "Bottom Middle"
+        case .top: return "Top Middle"
+        }
+    }
 }
 
 /// Pure geometry helpers. All input points are normalised to 0…1.
@@ -84,6 +94,20 @@ public struct EdgeGeometry: Sendable {
             if nearBottom { return .bottomRight }
         }
         return nil
+    }
+
+    /// The middle region of an edge containing the point, excluding corners.
+    /// Unlike `edge(at:)`, this ignores `bottomQuarterOnly` because that option
+    /// only shortens side-edge sliding spans; the whole middle of each edge is
+    /// available for a double-tap app launch.
+    public func middleEdge(at point: CGPoint) -> Edge? {
+        guard corner(at: point) == nil else { return nil }
+        let slidingGeometry = EdgeGeometry(
+            edgeWidth: edgeWidth,
+            bottomQuarterOnly: false,
+            cornerSize: cornerSize
+        )
+        return slidingGeometry.edge(at: point)
     }
 
     /// The span of primary-axis trackpad travel that maps onto a full gesture:

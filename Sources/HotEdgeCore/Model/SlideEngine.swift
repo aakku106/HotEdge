@@ -25,6 +25,14 @@ public struct EngineConfiguration: Equatable, Sendable {
     public var topRightCornerEnabled: Bool = true
     public var bottomLeftCornerEnabled: Bool = true
     public var bottomRightCornerEnabled: Bool = true
+    public var leftMiddleApp: EdgeMiddleApp = .alacritty
+    public var rightMiddleApp: EdgeMiddleApp = .safari
+    public var topMiddleApp: EdgeMiddleApp = .finder
+    public var bottomMiddleApp: EdgeMiddleApp = .music
+    public var leftMiddleEnabled: Bool = true
+    public var rightMiddleEnabled: Bool = true
+    public var topMiddleEnabled: Bool = true
+    public var bottomMiddleEnabled: Bool = true
     public var tapToPlayEnabled: Bool = false
     public var fineControlWithModifiers: Bool = true
     public var preciseSliding: Bool = false
@@ -73,6 +81,31 @@ public struct EngineConfiguration: Equatable, Sendable {
     func enabledCornerAction(for corner: Corner) -> CornerAction? {
         isCornerEnabled(corner) ? action(for: corner) : nil
     }
+
+    func middleApp(for edge: Edge) -> EdgeMiddleApp {
+        switch edge {
+        case .left: return leftMiddleApp
+        case .right: return rightMiddleApp
+        case .top: return topMiddleApp
+        case .bottom: return bottomMiddleApp
+        }
+    }
+
+    func isMiddleEnabled(_ edge: Edge) -> Bool {
+        switch edge {
+        case .left: return leftMiddleEnabled
+        case .right: return rightMiddleEnabled
+        case .top: return topMiddleEnabled
+        case .bottom: return bottomMiddleEnabled
+        }
+    }
+
+    /// The app a middle-edge double-tap launches, or nil when the edge or its
+    /// middle double-tap switch is off.
+    func enabledMiddleApp(for edge: Edge) -> EdgeMiddleApp? {
+        guard isEdgeEnabled(edge), isMiddleEnabled(edge) else { return nil }
+        return middleApp(for: edge)
+    }
 }
 
 /// Things the engine can ask the app to do.
@@ -91,6 +124,8 @@ public protocol SlideEngineDelegate: AnyObject {
     func slideEngine(_ engine: SlideEngine, didRecognize command: MediaCommand)
     /// A one-finger double-tap in a corner triggered its configured action.
     func slideEngine(_ engine: SlideEngine, didRecognizeCornerAction action: CornerAction)
+    /// A double-tap in an edge's middle region launched its configured app.
+    func slideEngine(_ engine: SlideEngine, didRecognizeMiddleApp app: EdgeMiddleApp)
 
     /// An edge assigned Seek: a slide started.
     func slideEngineDidBeginScrub(_ engine: SlideEngine)
@@ -106,6 +141,7 @@ public protocol SlideEngineDelegate: AnyObject {
 
 /// Empty defaults, so a delegate only has to implement what it uses.
 public extension SlideEngineDelegate {
+    func slideEngine(_ engine: SlideEngine, didRecognizeMiddleApp app: EdgeMiddleApp) {}
     func slideEngineDidBeginScrub(_ engine: SlideEngine) {}
     func slideEngine(_ engine: SlideEngine, didUpdateScrub offset: Double) {}
     func slideEngine(_ engine: SlideEngine, didEndScrub offset: Double) {}
@@ -143,6 +179,16 @@ public final class SlideEngine {
         var maxMove: Double
     }
 
+    private struct MiddleTapCandidate {
+        let edge: Edge
+        let id: Int32
+        let startTime: TimeInterval
+        let startX: Double
+        let startY: Double
+        var maxMove: Double
+        var rejected: Bool
+    }
+
     private struct Gesture {
         var kind: Kind
         var startX: Double
@@ -168,6 +214,10 @@ public final class SlideEngine {
     // One-finger corner double-tap
     private var cornerTap: CornerTapCandidate?
     private var pendingCornerTap: (corner: Corner, time: TimeInterval)?
+
+    // Edge-middle double-tap app launch
+    private var middleTap: MiddleTapCandidate?
+    private var pendingMiddleTap: (edge: Edge, time: TimeInterval)?
 
     // Three-finger tap
     private var tapStart: TimeInterval?
@@ -205,7 +255,10 @@ public final class SlideEngine {
         // Corner double-taps are one-finger gestures, separate from edges.
         processCornerTap(frame, config: config)
 
-        // Every edge gesture uses two fingers.
+        // Middle-edge double-taps work with one finger or one resting helper.
+        processMiddleTap(frame, config: config)
+
+        // Every edge slide/swipe gesture uses two fingers.
         processEdgeGesture(frame, config: config)
     }
 
@@ -217,6 +270,8 @@ public final class SlideEngine {
         holdStart = nil
         cornerTap = nil
         pendingCornerTap = nil
+        middleTap = nil
+        pendingMiddleTap = nil
         tapStart = nil
         tapMaxFingers = 0
         tapStartPoints.removeAll()
@@ -441,8 +496,12 @@ public final class SlideEngine {
                 delegate?.slideEngine(self, didEndSlide: target, level: gesture.emittedLevel)
             }
 
-        case .media:
-            if isTap, config.tapToPlayEnabled {
+        case let .media(edge):
+            // An enabled middle-edge app owns double-taps in its middle region;
+            // Media play/pause remains when that app switch is off.
+            let start = CGPoint(x: gesture.startX, y: gesture.startY)
+            let middleAppOwnsTap = middleAppTakesPrecedence(at: start, on: edge, config: config)
+            if isTap, config.tapToPlayEnabled, !middleAppOwnsTap {
                 if now - lastMediaTap < 0.45 {
                     lastMediaTap = -10
                     delegate?.slideEngine(self, didRecognize: .playPause)
@@ -546,6 +605,106 @@ public final class SlideEngine {
             startY: Double(contact.y),
             maxMove: 0
         )
+    }
+
+    // MARK: - Edge-middle double-taps
+
+    /// Double-tapping the middle of any edge launches that edge's configured
+    /// app. It works with one finger or with a second resting finger, but a
+    /// third finger cancels the candidate so three-finger taps stay separate.
+    private func processMiddleTap(_ frame: TouchFrame, config: EngineConfiguration) {
+        let active = frame.activeContacts
+
+        if var candidate = middleTap {
+            if active.count > 2 {
+                middleTap = nil
+                pendingMiddleTap = nil
+                return
+            }
+            guard let contact = active.first(where: { $0.id == candidate.id }) else {
+                middleTap = nil
+                finishMiddleTap(candidate, at: frame.timestamp, config: config)
+                return
+            }
+            let moved = hypot(Double(contact.x) - candidate.startX, Double(contact.y) - candidate.startY)
+            candidate.maxMove = max(candidate.maxMove, moved)
+            if candidate.maxMove > 0.03 {
+                candidate.rejected = true
+                pendingMiddleTap = nil
+            }
+            middleTap = candidate
+            return
+        }
+
+        guard active.count <= 2 else {
+            pendingMiddleTap = nil
+            return
+        }
+        guard !active.isEmpty else { return }
+
+        let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
+        var matches: [(contact: TouchContact, edge: Edge)] = []
+        for contact in active {
+            let point = CGPoint(x: contact.x, y: contact.y)
+            guard let edge = geometry.middleEdge(at: point),
+                  config.enabledMiddleApp(for: edge) != nil else {
+                continue
+            }
+            matches.append((contact, edge))
+        }
+
+        // Two contacts in middle regions are ambiguous; require one edge finger
+        // and at most one resting second finger, matching the edge-slide rule.
+        // Any touch outside a middle region also breaks a pending double-tap.
+        guard matches.count == 1, let match = matches.first else {
+            pendingMiddleTap = nil
+            return
+        }
+        middleTap = MiddleTapCandidate(
+            edge: match.edge,
+            id: match.contact.id,
+            startTime: frame.timestamp,
+            startX: Double(match.contact.x),
+            startY: Double(match.contact.y),
+            maxMove: 0,
+            rejected: false
+        )
+    }
+
+    private func finishMiddleTap(
+        _ candidate: MiddleTapCandidate,
+        at now: TimeInterval,
+        config: EngineConfiguration
+    ) {
+        let duration = now - candidate.startTime
+        guard !candidate.rejected,
+              duration < 0.4,
+              candidate.maxMove < 0.03,
+              let app = config.enabledMiddleApp(for: candidate.edge) else {
+            pendingMiddleTap = nil
+            return
+        }
+        if let pending = pendingMiddleTap,
+           pending.edge == candidate.edge,
+           now >= pending.time,
+           now - pending.time < 0.45 {
+            pendingMiddleTap = nil
+            delegate?.slideEngine(self, didRecognizeMiddleApp: app)
+        } else {
+            pendingMiddleTap = (candidate.edge, now)
+        }
+    }
+
+    /// True when the point sits in an edge's middle region whose app launch is
+    /// enabled, so the legacy Media double-tap must not also fire.
+    private func middleAppTakesPrecedence(
+        at point: CGPoint,
+        on edge: Edge,
+        config: EngineConfiguration
+    ) -> Bool {
+        guard config.enabledMiddleApp(for: edge) != nil else { return false }
+        let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
+        return geometry.middleEdge(at: point) == edge
     }
 
     // MARK: - Three-finger tap

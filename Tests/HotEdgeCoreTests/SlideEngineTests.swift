@@ -10,6 +10,7 @@ private final class Recorder: SlideEngineDelegate {
     var ticks: [(EdgeAction, Double)] = []
     var commands: [MediaCommand] = []
     var cornerActions: [CornerAction] = []
+    var middleApps: [EdgeMiddleApp] = []
     var scrubBegins = 0
     var scrubUpdates: [Double] = []
     var scrubEnds: [Double] = []
@@ -41,6 +42,10 @@ private final class Recorder: SlideEngineDelegate {
 
     func slideEngine(_ engine: SlideEngine, didRecognizeCornerAction action: CornerAction) {
         cornerActions.append(action)
+    }
+
+    func slideEngine(_ engine: SlideEngine, didRecognizeMiddleApp app: EdgeMiddleApp) {
+        middleApps.append(app)
     }
 
     func slideEngineDidBeginScrub(_ engine: SlideEngine) {
@@ -111,6 +116,35 @@ final class SlideEngineTests: XCTestCase {
     }
 
     private func doubleTapCorner(
+        _ engine: SlideEngine,
+        at time: TimeInterval,
+        x: Double,
+        y: Double
+    ) {
+        tapCorner(engine, at: time, x: x, y: y)
+        tapCorner(engine, at: time + 0.15, x: x, y: y)
+    }
+
+    /// An off-centre point in each edge's middle region, clear of the corners.
+    private func middlePoint(_ edge: Edge) -> (x: Double, y: Double) {
+        switch edge {
+        case .left: return (0.03, 0.70)
+        case .right: return (0.97, 0.30)
+        case .top: return (0.30, 0.97)
+        case .bottom: return (0.70, 0.03)
+        }
+    }
+
+    private func doubleTapMiddle(
+        _ engine: SlideEngine,
+        at time: TimeInterval,
+        edge: Edge
+    ) {
+        let point = middlePoint(edge)
+        doubleTapMiddle(engine, at: time, x: point.x, y: point.y)
+    }
+
+    private func doubleTapMiddle(
         _ engine: SlideEngine,
         at time: TimeInterval,
         x: Double,
@@ -459,7 +493,7 @@ final class SlideEngineTests: XCTestCase {
         }
     }
 
-    func testOneFingerCornerDoubleTapTriggersActionWhileMediaEdgeDoubleTapIsIgnored() {
+    func testOneFingerCornerDoubleTapTriggersActionWhileMiddleEdgeLaunchesApp() {
         let (engine, recorder) = makeEngine {
             $0.leftEdge = .media
             $0.tapToPlayEnabled = true
@@ -468,8 +502,8 @@ final class SlideEngineTests: XCTestCase {
         // One-finger double-tap in the top-right corner runs its action.
         doubleTapCorner(engine, at: 0.0, x: 0.95, y: 0.95)
 
-        // One-finger double-tap on an edge assigned Media is still ignored;
-        // edge gestures need two fingers.
+        // A one-finger double-tap in the middle of a Media edge launches its
+        // middle app without sending a Media play/pause command.
         for index in 0..<2 {
             let base = 1.0 + Double(index) * 0.2
             engine.process(singleFinger(at: base + 0.00, x: 0.05, y: 0.5))
@@ -477,6 +511,7 @@ final class SlideEngineTests: XCTestCase {
         }
 
         XCTAssertEqual(recorder.cornerActions, [.mute])
+        XCTAssertEqual(recorder.middleApps, [.alacritty])
         XCTAssertTrue(recorder.commands.isEmpty)
         XCTAssertTrue(recorder.begins.isEmpty)
     }
@@ -506,11 +541,15 @@ final class SlideEngineTests: XCTestCase {
             let point = cornerPoint(corner)
             doubleTapCorner(engine, at: clock, x: point.x, y: point.y)
         }
+        for (index, edge) in Edge.allCases.enumerated() {
+            doubleTapMiddle(engine, at: 10.0 + Double(index), edge: edge)
+        }
 
         XCTAssertTrue(recorder.begins.isEmpty)
         XCTAssertTrue(recorder.updates.isEmpty)
         XCTAssertTrue(recorder.commands.isEmpty)
         XCTAssertTrue(recorder.cornerActions.isEmpty)
+        XCTAssertTrue(recorder.middleApps.isEmpty)
         XCTAssertFalse(engine.isTrackingSlide)
     }
 
@@ -958,6 +997,7 @@ final class SlideEngineTests: XCTestCase {
         let (engine, recorder) = makeEngine {
             $0.leftEdge = .media
             $0.tapToPlayEnabled = true
+            $0.leftMiddleEnabled = false
         }
 
         for index in 0..<2 {
@@ -966,5 +1006,193 @@ final class SlideEngineTests: XCTestCase {
             engine.process(frame(at: base + 0.05, x: 0.05, y: 0.5, touching: false))
         }
         XCTAssertEqual(recorder.commands, [.playPause])
+        XCTAssertTrue(recorder.middleApps.isEmpty)
+    }
+
+    // MARK: - Edge-middle double-taps
+
+    func testMiddleDoubleTapLaunchesDefaultAppForEachEdge() {
+        let (engine, recorder) = makeEngine()
+        let order: [Edge] = [.top, .bottom, .left, .right]
+        for (index, edge) in order.enumerated() {
+            doubleTapMiddle(engine, at: Double(index) * 1.0, edge: edge)
+        }
+
+        XCTAssertEqual(recorder.middleApps, [.finder, .music, .alacritty, .safari])
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
+        XCTAssertTrue(recorder.commands.isEmpty)
+        XCTAssertTrue(recorder.begins.isEmpty)
+        XCTAssertTrue(recorder.updates.isEmpty)
+        XCTAssertEqual(recorder.scrubBegins, 0)
+    }
+
+    func testMiddleDoubleTapWorksNearCornerBoundariesOffCenter() {
+        let (engine, recorder) = makeEngine()
+        let points: [(x: Double, y: Double)] = [
+            (0.20, 0.85), // top, just clear of the top-left corner
+            (0.80, 0.15), // bottom, just clear of the bottom-right corner
+            (0.17, 0.80), // left, just below the top-left corner
+            (0.83, 0.20)  // right, just above the bottom-right corner
+        ]
+        for (index, point) in points.enumerated() {
+            doubleTapMiddle(engine, at: Double(index) * 1.0, x: point.x, y: point.y)
+        }
+
+        XCTAssertEqual(recorder.middleApps, [.finder, .music, .alacritty, .safari])
+    }
+
+    func testMiddleDoubleTapWorksWithPreExistingRestingFinger() {
+        let (engine, recorder) = makeEngine()
+        let hold = TouchContact(id: 2, x: 0.5, y: 0.5, isTouching: true)
+        let point = middlePoint(.right)
+        engine.process(TouchFrame(timestamp: 0.0, contacts: [hold]))
+
+        for index in 0..<2 {
+            let base = 0.2 + Double(index) * 0.15
+            engine.process(TouchFrame(timestamp: base, contacts: [
+                TouchContact(id: 1, x: point.x, y: point.y, isTouching: true),
+                hold
+            ]))
+            engine.process(TouchFrame(timestamp: base + 0.05, contacts: [hold]))
+        }
+        engine.process(lift(at: 0.65))
+
+        XCTAssertEqual(recorder.middleApps, [.safari])
+    }
+
+    func testMiddleDoubleTapWorksWithSimultaneousTwoFingers() {
+        let (engine, recorder) = makeEngine()
+        let point = middlePoint(.left)
+        for index in 0..<2 {
+            let base = Double(index) * 0.15
+            engine.process(frame(at: base, x: point.x, y: point.y))
+            engine.process(frame(at: base + 0.04, x: point.x, y: point.y))
+            engine.process(lift(at: base + 0.07))
+        }
+
+        XCTAssertEqual(recorder.middleApps, [.alacritty])
+    }
+
+    func testBottomQuarterOnlyDoesNotBlockSideMiddleDoubleTap() {
+        let (engine, recorder) = makeEngine { $0.bottomQuarterOnly = true }
+        doubleTapMiddle(engine, at: 0.0, edge: .left)
+
+        XCTAssertEqual(recorder.middleApps, [.alacritty])
+    }
+
+    func testMiddleAppsCanBeRemappedAndDisabledIndependently() {
+        let custom = EdgeMiddleApp(bundleIdentifier: "com.example.Editor", name: "Editor")
+        let (engine, recorder) = makeEngine {
+            $0.leftMiddleApp = custom
+            $0.rightMiddleEnabled = false
+            $0.topEdgeEnabled = false
+        }
+        doubleTapMiddle(engine, at: 0.0, edge: .right)
+        doubleTapMiddle(engine, at: 1.0, edge: .top)
+        doubleTapMiddle(engine, at: 2.0, edge: .left)
+        doubleTapMiddle(engine, at: 3.0, edge: .bottom)
+
+        XCTAssertEqual(recorder.middleApps, [custom, .music])
+    }
+
+    func testMiddleDoubleTapIsSeparateFromCornerActions() {
+        let (engine, recorder) = makeEngine()
+        doubleTapCorner(engine, at: 0.0, x: 0.95, y: 0.95)
+        doubleTapMiddle(engine, at: 1.0, edge: .top)
+
+        XCTAssertEqual(recorder.cornerActions, [.mute])
+        XCTAssertEqual(recorder.middleApps, [.finder])
+    }
+
+    func testSlowMiddleTapsDoNotLaunch() {
+        let (engine, recorder) = makeEngine()
+        let point = middlePoint(.top)
+        for index in 0..<2 {
+            let base = Double(index) * 0.6
+            engine.process(singleFinger(at: base, x: point.x, y: point.y))
+            engine.process(singleFinger(at: base + 0.45, x: point.x, y: point.y))
+            engine.process(lift(at: base + 0.48))
+        }
+
+        XCTAssertTrue(recorder.middleApps.isEmpty)
+    }
+
+    func testMiddleDoubleTapOutsideWindowDoesNotLaunch() {
+        let (engine, recorder) = makeEngine()
+        let point = middlePoint(.bottom)
+        tapCorner(engine, at: 0.0, x: point.x, y: point.y)
+        tapCorner(engine, at: 0.6, x: point.x, y: point.y)
+
+        XCTAssertTrue(recorder.middleApps.isEmpty)
+    }
+
+    func testMovingMiddleTapDoesNotLaunch() {
+        let (engine, recorder) = makeEngine()
+        let point = middlePoint(.left)
+        engine.process(singleFinger(at: 0.0, x: point.x, y: point.y))
+        engine.process(singleFinger(at: 0.02, x: point.x + 0.08, y: point.y))
+        engine.process(lift(at: 0.05))
+
+        // The moving tap must not count as the first half of a double-tap.
+        tapCorner(engine, at: 0.15, x: point.x, y: point.y)
+        XCTAssertTrue(recorder.middleApps.isEmpty)
+
+        // A normal double-tap still works afterwards.
+        doubleTapMiddle(engine, at: 1.0, edge: .left)
+        XCTAssertEqual(recorder.middleApps, [.alacritty])
+    }
+
+    func testMiddleDoubleTapAcrossDifferentEdgesDoesNotLaunch() {
+        let (engine, recorder) = makeEngine()
+        let left = middlePoint(.left)
+        let top = middlePoint(.top)
+        tapCorner(engine, at: 0.0, x: left.x, y: left.y)
+        tapCorner(engine, at: 0.15, x: top.x, y: top.y)
+
+        XCTAssertTrue(recorder.middleApps.isEmpty)
+    }
+
+    func testTapOutsideMiddleBreaksPendingMiddleDoubleTap() {
+        let (engine, recorder) = makeEngine()
+        let point = middlePoint(.left)
+        tapCorner(engine, at: 0.0, x: point.x, y: point.y)
+        tapCorner(engine, at: 0.15, x: 0.5, y: 0.5)
+        tapCorner(engine, at: 0.30, x: point.x, y: point.y)
+
+        XCTAssertTrue(recorder.middleApps.isEmpty)
+    }
+
+    func testThirdFingerCancelsMiddleTapAndPendingTap() {
+        let (engine, recorder) = makeEngine { $0.tripleTapEnabled = false }
+        let point = middlePoint(.left)
+        tapCorner(engine, at: 0.0, x: point.x, y: point.y)
+
+        engine.process(singleFinger(at: 0.15, x: point.x, y: point.y))
+        engine.process(TouchFrame(timestamp: 0.17, contacts: [
+            TouchContact(id: 1, x: point.x, y: point.y, isTouching: true),
+            TouchContact(id: 2, x: 0.5, y: 0.5, isTouching: true),
+            TouchContact(id: 3, x: 0.6, y: 0.5, isTouching: true)
+        ]))
+        engine.process(lift(at: 0.20))
+
+        tapCorner(engine, at: 0.30, x: point.x, y: point.y)
+        XCTAssertTrue(recorder.middleApps.isEmpty)
+    }
+
+    func testMiddleAppTakesPrecedenceOverMediaDoubleTap() {
+        let (engine, recorder) = makeEngine {
+            $0.leftEdge = .media
+            $0.tapToPlayEnabled = true
+        }
+
+        for index in 0..<2 {
+            let base = Double(index) * 0.15
+            engine.process(frame(at: base, x: 0.05, y: 0.5))
+            engine.process(frame(at: base + 0.05, x: 0.05, y: 0.5))
+            engine.process(lift(at: base + 0.08))
+        }
+
+        XCTAssertEqual(recorder.middleApps, [.alacritty])
+        XCTAssertTrue(recorder.commands.isEmpty)
     }
 }

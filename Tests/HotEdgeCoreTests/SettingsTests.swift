@@ -176,6 +176,100 @@ final class SettingsTests: XCTestCase {
         XCTAssertNil(PausedApp(applicationURL: root.appendingPathComponent("Missing.app")))
     }
 
+    func testMiddleAppDefaults() {
+        let settings = Settings()
+        XCTAssertEqual(settings.middleApp(for: .top), .finder)
+        XCTAssertEqual(settings.middleApp(for: .bottom), .music)
+        XCTAssertEqual(settings.middleApp(for: .left), .alacritty)
+        XCTAssertEqual(settings.middleApp(for: .right), .safari)
+        XCTAssertEqual(EdgeMiddleApp.finder.bundleIdentifier, "com.apple.finder")
+        XCTAssertEqual(EdgeMiddleApp.music.bundleIdentifier, "com.apple.Music")
+        XCTAssertEqual(EdgeMiddleApp.alacritty.bundleIdentifier, "org.alacritty")
+        XCTAssertEqual(EdgeMiddleApp.safari.bundleIdentifier, "com.apple.Safari")
+        for edge in Edge.allCases {
+            XCTAssertTrue(settings.isMiddleEnabled(edge), "\(edge) middle app should be enabled by default")
+        }
+    }
+
+    func testMiddleAppHelpersAndRoundTrip() throws {
+        var settings = Settings()
+        let editor = EdgeMiddleApp(bundleIdentifier: "com.example.Editor", name: "Editor")
+        let terminal = EdgeMiddleApp(bundleIdentifier: "com.example.Terminal", name: "Terminal")
+        let notes = EdgeMiddleApp(bundleIdentifier: "com.example.Notes", name: "Notes")
+        let browser = EdgeMiddleApp(bundleIdentifier: "com.example.Browser", name: "Browser")
+        settings.setMiddleApp(editor, for: .left)
+        settings.setMiddleApp(terminal, for: .right)
+        settings.setMiddleApp(notes, for: .top)
+        settings.setMiddleApp(browser, for: .bottom)
+        settings.setMiddleEnabled(false, for: .left)
+        settings.setMiddleEnabled(false, for: .bottom)
+
+        XCTAssertEqual(settings.leftMiddleApp, editor)
+        XCTAssertEqual(settings.rightMiddleApp, terminal)
+        XCTAssertEqual(settings.topMiddleApp, notes)
+        XCTAssertEqual(settings.bottomMiddleApp, browser)
+        XCTAssertEqual(settings.middleApp(for: .left), editor)
+        XCTAssertEqual(settings.middleApp(for: .right), terminal)
+        XCTAssertEqual(settings.middleApp(for: .top), notes)
+        XCTAssertEqual(settings.middleApp(for: .bottom), browser)
+        XCTAssertFalse(settings.isMiddleEnabled(.left))
+        XCTAssertTrue(settings.isMiddleEnabled(.right))
+        XCTAssertTrue(settings.isMiddleEnabled(.top))
+        XCTAssertFalse(settings.isMiddleEnabled(.bottom))
+
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(Settings.self, from: data)
+        XCTAssertEqual(decoded, settings)
+    }
+
+    func testForgivingMiddleAppDecoding() throws {
+        let json = #"""
+        {
+            "sensitivity": 1.4,
+            "leftMiddleApp": {"bundleIdentifier": "", "name": "Empty ID"},
+            "rightMiddleApp": 42,
+            "topMiddleApp": {"bundleIdentifier": "com.example.Custom", "name": "Custom"},
+            "bottomMiddleApp": {"bundleIdentifier": "com.example.OnlyID"},
+            "leftMiddleEnabled": false,
+            "bottomMiddleEnabled": false
+        }
+        """#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+        let defaults = Settings()
+
+        XCTAssertEqual(decoded.sensitivity, 1.4)
+        XCTAssertEqual(decoded.leftMiddleApp, defaults.leftMiddleApp)
+        XCTAssertEqual(decoded.rightMiddleApp, defaults.rightMiddleApp)
+        XCTAssertEqual(decoded.topMiddleApp, EdgeMiddleApp(bundleIdentifier: "com.example.Custom", name: "Custom"))
+        XCTAssertEqual(decoded.bottomMiddleApp, defaults.bottomMiddleApp)
+        XCTAssertFalse(decoded.leftMiddleEnabled)
+        XCTAssertTrue(decoded.rightMiddleEnabled)
+        XCTAssertTrue(decoded.topMiddleEnabled)
+        XCTAssertFalse(decoded.bottomMiddleEnabled)
+    }
+
+    func testMiddleAppFromApplicationBundle() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HotEdgeMiddleTests-\(UUID().uuidString)", isDirectory: true)
+        let appURL = root.appendingPathComponent("Example App.app", isDirectory: true)
+        let contents = appURL.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let plist: [String: Any] = [
+            "CFBundleIdentifier": "com.example.MiddleApp",
+            "CFBundleDisplayName": "Middle App",
+            "CFBundleName": "MiddleApp"
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try data.write(to: contents.appendingPathComponent("Info.plist"))
+
+        let app = try XCTUnwrap(EdgeMiddleApp(applicationURL: appURL))
+        XCTAssertEqual(app.bundleIdentifier, "com.example.MiddleApp")
+        XCTAssertEqual(app.name, "Middle App")
+        XCTAssertNil(EdgeMiddleApp(applicationURL: root.appendingPathComponent("Missing.app")))
+    }
+
     func testActionForEdge() {
         var settings = Settings()
         settings.leftEdge = .brightness
