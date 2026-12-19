@@ -40,11 +40,12 @@ release section below names the project and author responsible for its changes.
 - **Experimental trackpad configurator.** The new **Exp** tab shows a large
   interactive trackpad diagram. Select the left edge, right edge, top edge,
   bottom edge, top-right corner or three-finger tap to toggle it on or off,
-  pick the side-edge action and adjust the single global sensitivity, while the
-  other regions show their current action and gesture type. Each side edge can
-  now be enabled independently from the other, and sensitivity applies across
-  all edge slides, seeking and media swipes. Defaults preserve existing
-  behaviour.
+  pick the side-edge action and see its gesture type. The selected region's
+  related settings appear in its inspector, dimmed while the region is off,
+  while the single global sensitivity slider sits outside the inspector in the
+  tab header and applies to all edge slides, seeking and media swipes. Each
+  side edge can now be enabled independently from the other. Defaults preserve
+  existing behaviour.
 
 ### Changed
 - Settings now carries HotEdge's glowing yellow-orange logo accent on buttons,

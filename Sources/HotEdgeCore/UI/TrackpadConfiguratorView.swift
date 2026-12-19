@@ -62,14 +62,6 @@ enum TrackpadRegion: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Tap regions have no travel distance to scale.
-    var supportsSensitivity: Bool {
-        switch self {
-        case .leftEdge, .rightEdge, .topEdge, .bottomEdge: return true
-        case .topRightCorner, .centerTap: return false
-        }
-    }
-
     func actionLabel(settings: Settings) -> String {
         switch self {
         case .leftEdge: return settings.leftEdge.label
@@ -134,7 +126,7 @@ struct TrackpadConfiguratorView: View {
                 selectedRegion: $state.selectedRegion,
                 hoveredRegion: $state.hoveredRegion
             )
-            .frame(width: 430, height: 258)
+            .frame(width: 430, height: 236)
             .frame(maxWidth: .infinity)
 
             TrackpadRegionInspector(store: store, region: state.selectedRegion)
@@ -146,24 +138,56 @@ struct TrackpadConfiguratorView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 10) {
                 Text("Trackpad")
                     .font(.system(size: 15, weight: .semibold))
+                Spacer(minLength: 8)
+                Text("EXPERIMENTAL")
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(0.6)
+                    .foregroundStyle(HotEdgeTheme.accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(HotEdgeTheme.accent.opacity(0.12)))
+                    .overlay(Capsule().stroke(HotEdgeTheme.accent.opacity(0.28), lineWidth: 0.5))
+            }
+
+            HStack(alignment: .center, spacing: 10) {
                 Text("Select a region to configure its gesture.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                HStack(spacing: 6) {
+                    Text("Sensitivity")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                    Slider(value: globalSensitivityBinding, in: 0.5...2.5)
+                        .frame(width: 92)
+                    Text(String(format: "%.2f×", store.settings.sensitivity))
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 38, alignment: .trailing)
+                }
+                .help("Global sensitivity — applies to every edge slide, seek and media swipe.")
             }
-            Spacer(minLength: 8)
-            Text("EXPERIMENTAL")
-                .font(.system(size: 9, weight: .bold))
-                .tracking(0.6)
-                .foregroundStyle(HotEdgeTheme.accent)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(HotEdgeTheme.accent.opacity(0.12)))
-                .overlay(Capsule().stroke(HotEdgeTheme.accent.opacity(0.28), lineWidth: 0.5))
         }
+    }
+
+    private var globalSensitivityBinding: Binding<Double> {
+        Binding(
+            get: { store.settings.sensitivity },
+            set: { raw in
+                let clamped = min(max(raw, 0.5), 2.5)
+                let rounded = (clamped / 0.05).rounded() * 0.05
+                if rounded != store.settings.sensitivity {
+                    store.settings.sensitivity = rounded
+                }
+            }
+        )
     }
 }
 
@@ -455,13 +479,13 @@ private struct TrackpadRegionInspector: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             header
 
             Divider()
                 .opacity(0.6)
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 7) {
                 settingRow("Enabled") {
                     Toggle("Enabled", isOn: enabledBinding)
                         .labelsHidden()
@@ -478,8 +502,14 @@ private struct TrackpadRegionInspector: View {
                         icon: region.gestureSymbol
                     )
                 }
+            }
 
-                sensitivityRow
+            if hasRelatedSettings {
+                Divider()
+                    .opacity(0.4)
+                relatedSettings
+                    .disabled(!isEnabled)
+                    .opacity(isEnabled ? 1 : 0.5)
             }
 
             Text(footnote)
@@ -487,7 +517,7 @@ private struct TrackpadRegionInspector: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
+        .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Color(nsColor: .controlBackgroundColor))
@@ -542,7 +572,7 @@ private struct TrackpadRegionInspector: View {
             Spacer(minLength: 12)
             content()
         }
-        .frame(minHeight: 24)
+        .frame(minHeight: 22)
     }
 
     @ViewBuilder
@@ -566,25 +596,128 @@ private struct TrackpadRegionInspector: View {
         }
     }
 
-    private var sensitivityRow: some View {
-        settingRow(region.supportsSensitivity ? "Global Sensitivity" : "Sensitivity") {
-            if let binding = sensitivityBinding {
-                HStack(spacing: 8) {
-                    Slider(value: snapped(binding), in: 0.5...2.5)
-                        .frame(width: 190)
-                    Text(String(format: "%.2f×", binding.wrappedValue))
-                        .font(.system(size: 12).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(width: 46, alignment: .trailing)
+    private var hasRelatedSettings: Bool {
+        if case .centerTap = region { return false }
+        return true
+    }
+
+    @ViewBuilder
+    private var relatedSettings: some View {
+        switch region {
+        case .leftEdge, .rightEdge:
+            settingRow("Edge Width") {
+                edgeWidthControl
+            }
+            togglePair(
+                ("Bottom Quarter Only", $store.settings.bottomQuarterOnly),
+                ("Flip Vertical Edges", $store.settings.flipVerticalEdges)
+            )
+            settingRow("Require Modifier") {
+                modifierPicker
+            }
+
+        case .topEdge:
+            settingRow("Edge Width") {
+                edgeWidthControl
+            }
+            settingRow("Flip Vertical Edges") {
+                Toggle("Flip Vertical Edges", isOn: $store.settings.flipVerticalEdges)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
+            settingRow("Require Modifier") {
+                modifierPicker
+            }
+
+        case .bottomEdge:
+            togglePair(
+                ("Reverse Swipe", $store.settings.mediaStripReverse),
+                ("Tap to Play/Pause", $store.settings.tapToPlayEnabled)
+            )
+            togglePair(
+                ("One-Finger Swipe", $store.settings.mediaStripOneFinger),
+                ("Flip Vertical Edges", $store.settings.flipVerticalEdges)
+            )
+            settingRow("Edge Width") {
+                edgeWidthControl
+            }
+            settingRow("Require Modifier") {
+                modifierPicker
+            }
+
+        case .topRightCorner:
+            settingRow("Flip Vertical Edges") {
+                Toggle("Flip Vertical Edges", isOn: $store.settings.flipVerticalEdges)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
+            settingRow("Require Modifier") {
+                modifierPicker
+            }
+
+        case .centerTap:
+            EmptyView()
+        }
+    }
+
+    private var edgeWidthControl: some View {
+        HStack(spacing: 8) {
+            Slider(value: edgeWidthBinding, in: 0.05...0.45)
+                .frame(width: 190)
+            Text(String(format: "%.0f%%", store.settings.edgeWidth * 100))
+                .font(.system(size: 12).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 40, alignment: .trailing)
+        }
+    }
+
+    private var edgeWidthBinding: Binding<Double> {
+        Binding(
+            get: { store.settings.edgeWidth },
+            set: { raw in
+                let clamped = min(max(raw, 0.05), 0.45)
+                let rounded = (clamped / 0.01).rounded() * 0.01
+                if rounded != store.settings.edgeWidth {
+                    store.settings.edgeWidth = rounded
                 }
-                .disabled(!isEnabled)
-                .opacity(isEnabled ? 1 : 0.5)
-            } else {
-                Text("Not used for taps")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+            }
+        )
+    }
+
+    private var modifierPicker: some View {
+        Picker("Require Modifier", selection: $store.settings.requireModifier) {
+            ForEach(ModifierRequirement.allCases) { modifier in
+                Text(modifier.label).tag(modifier)
             }
         }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+
+    private func togglePair(
+        _ first: (title: String, binding: Binding<Bool>),
+        _ second: (title: String, binding: Binding<Bool>)
+    ) -> some View {
+        HStack(spacing: 12) {
+            toggleCell(first.title, isOn: first.binding)
+            toggleCell(second.title, isOn: second.binding)
+        }
+        .frame(minHeight: 22)
+    }
+
+    private func toggleCell(_ title: String, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 12.5))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            Spacer(minLength: 4)
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func pill(title: String, icon: String) -> some View {
@@ -646,33 +779,18 @@ private struct TrackpadRegionInspector: View {
         }
     }
 
-    private var sensitivityBinding: Binding<Double>? {
-        guard region.supportsSensitivity else { return nil }
-        return Binding(
-            get: { store.settings.sensitivity },
-            set: { store.settings.sensitivity = $0 }
-        )
-    }
-
-    private func snapped(_ binding: Binding<Double>) -> Binding<Double> {
-        Binding(
-            get: { binding.wrappedValue },
-            set: { raw in
-                let clamped = min(max(raw, 0.5), 2.5)
-                let rounded = (clamped / 0.05).rounded() * 0.05
-                if rounded != binding.wrappedValue {
-                    binding.wrappedValue = rounded
-                }
-            }
-        )
-    }
-
     private var footnote: String {
         switch region {
-        case .leftEdge, .rightEdge, .topEdge, .bottomEdge:
-            return "One global sensitivity applies to every edge slide, seek and media swipe. More gesture types and custom actions are coming later."
-        case .topRightCorner, .centerTap:
-            return "Tap gestures do not use sensitivity. More actions are coming later."
+        case .leftEdge, .rightEdge:
+            return "Edge Width, Bottom Quarter Only and Flip Vertical Edges are shared by both side edges. More gesture types and custom actions are coming later."
+        case .topEdge:
+            return "Edge Width sets the top strip size and Flip Vertical Edges fixes an inverted vertical axis. More gesture types and custom actions are coming later."
+        case .bottomEdge:
+            return "One-Finger Swipe also skips tracks in Second Finger mode without a holding finger. More actions are coming later."
+        case .topRightCorner:
+            return "Double-tap the top-right corner to mute or unmute. More actions are coming later."
+        case .centerTap:
+            return "Three-finger tap works anywhere on the trackpad and in every gesture mode. More actions are coming later."
         }
     }
 }

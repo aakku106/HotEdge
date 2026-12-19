@@ -172,6 +172,26 @@ public final class SettingsWindowController {
         store: SettingsStore,
         permissionState: PermissionState
     ) -> CGFloat {
+        // The custom configurator shows extra controls for some selected
+        // regions, so measure every region and fit the tallest one.
+        let regions: [TrackpadRegion] = tab == .exp ? TrackpadRegion.allCases : [.leftEdge]
+        let heights = regions.map { region in
+            regionFittingHeight(
+                of: tab,
+                region: region,
+                store: store,
+                permissionState: permissionState
+            )
+        }
+        return heights.max() ?? 0
+    }
+
+    static func regionFittingHeight(
+        of tab: SettingsTab,
+        region: TrackpadRegion,
+        store: SettingsStore,
+        permissionState: PermissionState
+    ) -> CGFloat {
         // Pinning the width is what makes this useful: without it SwiftUI
         // reports the form's natural width (wider than the window) and the
         // footnotes would not be wrapped, so the height would come out short.
@@ -182,7 +202,8 @@ public final class SettingsWindowController {
             tab: tab,
             store: store,
             permissionState: permissionState,
-            onQuit: {}
+            onQuit: {},
+            initialRegion: region
         )
         .frame(width: Layout.width)
         let hosting = NSHostingView(rootView: view)

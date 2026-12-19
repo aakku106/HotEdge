@@ -124,6 +124,7 @@ struct SettingsTabContent: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
     var onQuit: () -> Void = { NSApp.terminate(nil) }
+    var initialRegion: TrackpadRegion = .leftEdge
 
     // @StateObject instead of @State: the @State macro needs a SwiftUI
     // plugin that only ships with full Xcode, not the Command Line Tools.
@@ -147,7 +148,7 @@ struct SettingsTabContent: View {
     // MARK: - Exp
 
     private var expForm: some View {
-        TrackpadConfiguratorView(store: store)
+        TrackpadConfiguratorView(store: store, initialRegion: initialRegion)
     }
 
     // MARK: - Edges

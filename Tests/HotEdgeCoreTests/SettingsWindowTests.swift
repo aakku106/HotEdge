@@ -89,6 +89,34 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
+    func testEveryConfiguratorRegionFitsWithoutClipping() {
+        let fixture = makeFixture()
+        let permissionState = PermissionState(isTrusted: true)
+        let controller = SettingsWindowController(store: fixture.store)
+        let window = controller.prepareWindow()
+        let contentHeight = window.contentLayoutRect.height
+
+        XCTAssertLessThanOrEqual(
+            contentHeight,
+            SettingsWindowController.Layout.maximumHeight + 1,
+            "The window must stay within the height cap"
+        )
+
+        for region in TrackpadRegion.allCases {
+            let height = SettingsWindowController.regionFittingHeight(
+                of: .exp,
+                region: region,
+                store: fixture.store,
+                permissionState: permissionState
+            )
+            XCTAssertLessThanOrEqual(
+                height,
+                contentHeight + 0.5,
+                "\(region.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
+            )
+        }
+    }
+
     func testDeveloperBuildTabsFitWithoutClipping() {
         let fixture = makeFixture(isDeveloperBuild: true)
         let permissionState = PermissionState(isTrusted: true)
