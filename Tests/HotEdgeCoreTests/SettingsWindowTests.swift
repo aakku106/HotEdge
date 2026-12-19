@@ -251,6 +251,26 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(persisted.bottomEdge, .media)
     }
 
+    func testCornerActionsPersistAllCorners() throws {
+        let fixture = makeFixture()
+        fixture.store.settings.setAction(.showDesktop, for: .topLeft)
+        fixture.store.settings.setAction(.lowPowerMode, for: .topRight)
+        fixture.store.settings.setAction(.lockScreen, for: .bottomLeft)
+        fixture.store.settings.setAction(.mute, for: .bottomRight)
+        fixture.store.settings.setCornerEnabled(false, for: .topRight)
+        fixture.store.settings.setCornerEnabled(false, for: .bottomRight)
+
+        let persisted = try XCTUnwrap(persistedSettings(fixture))
+        XCTAssertEqual(persisted.action(for: .topLeft), .showDesktop)
+        XCTAssertEqual(persisted.action(for: .topRight), .lowPowerMode)
+        XCTAssertEqual(persisted.action(for: .bottomLeft), .lockScreen)
+        XCTAssertEqual(persisted.action(for: .bottomRight), .mute)
+        XCTAssertTrue(persisted.isCornerEnabled(.topLeft))
+        XCTAssertFalse(persisted.isCornerEnabled(.topRight))
+        XCTAssertTrue(persisted.isCornerEnabled(.bottomLeft))
+        XCTAssertFalse(persisted.isCornerEnabled(.bottomRight))
+    }
+
     func testEveryConfiguratorRegionAndActionFitsWithoutClipping() {
         let fixture = makeFixture()
         let permissionState = PermissionState(isTrusted: true)
@@ -268,6 +288,21 @@ final class SettingsWindowTests: XCTestCase {
             if let edge = region.edge {
                 for action in EdgeAction.allCases {
                     fixture.store.settings.setAction(action, for: edge)
+                    let height = SettingsWindowController.regionFittingHeight(
+                        of: .exp,
+                        region: region,
+                        store: fixture.store,
+                        permissionState: permissionState
+                    )
+                    XCTAssertLessThanOrEqual(
+                        height,
+                        contentHeight + 0.5,
+                        "\(region.rawValue) with \(action.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
+                    )
+                }
+            } else if let corner = region.corner {
+                for action in CornerAction.allCases {
+                    fixture.store.settings.setAction(action, for: corner)
                     let height = SettingsWindowController.regionFittingHeight(
                         of: .exp,
                         region: region,

@@ -17,7 +17,14 @@ public struct EngineConfiguration: Equatable, Sendable {
     public var currentBrightness: Double = 0.5
     public var currentVolume: Double = 0.5
     public var mediaStripReverse: Bool = false
-    public var quickMuteEnabled: Bool = true
+    public var topLeftCornerAction: CornerAction = .lockScreen
+    public var topRightCornerAction: CornerAction = .mute
+    public var bottomLeftCornerAction: CornerAction = .lowPowerMode
+    public var bottomRightCornerAction: CornerAction = .showDesktop
+    public var topLeftCornerEnabled: Bool = true
+    public var topRightCornerEnabled: Bool = true
+    public var bottomLeftCornerEnabled: Bool = true
+    public var bottomRightCornerEnabled: Bool = true
     public var tapToPlayEnabled: Bool = false
     public var fineControlWithModifiers: Bool = true
     public var preciseSliding: Bool = false
@@ -44,6 +51,28 @@ public struct EngineConfiguration: Equatable, Sendable {
         case .bottom: return bottomEdgeEnabled
         }
     }
+
+    func action(for corner: Corner) -> CornerAction {
+        switch corner {
+        case .topLeft: return topLeftCornerAction
+        case .topRight: return topRightCornerAction
+        case .bottomLeft: return bottomLeftCornerAction
+        case .bottomRight: return bottomRightCornerAction
+        }
+    }
+
+    func isCornerEnabled(_ corner: Corner) -> Bool {
+        switch corner {
+        case .topLeft: return topLeftCornerEnabled
+        case .topRight: return topRightCornerEnabled
+        case .bottomLeft: return bottomLeftCornerEnabled
+        case .bottomRight: return bottomRightCornerEnabled
+        }
+    }
+
+    func enabledCornerAction(for corner: Corner) -> CornerAction? {
+        isCornerEnabled(corner) ? action(for: corner) : nil
+    }
 }
 
 /// Things the engine can ask the app to do.
@@ -51,7 +80,6 @@ public enum MediaCommand: Sendable, Equatable {
     case playPause
     case next
     case previous
-    case mute
 }
 
 public protocol SlideEngineDelegate: AnyObject {
@@ -61,6 +89,8 @@ public protocol SlideEngineDelegate: AnyObject {
     /// Fired once every time the level crosses a haptic step.
     func slideEngine(_ engine: SlideEngine, didTick target: EdgeAction, level: Double)
     func slideEngine(_ engine: SlideEngine, didRecognize command: MediaCommand)
+    /// A one-finger double-tap in a corner triggered its configured action.
+    func slideEngine(_ engine: SlideEngine, didRecognizeCornerAction action: CornerAction)
 
     /// An edge assigned Seek: a slide started.
     func slideEngineDidBeginScrub(_ engine: SlideEngine)
@@ -101,8 +131,16 @@ public final class SlideEngine {
         case level(target: EdgeAction, edge: Edge, startLevel: Double)
         case media(edge: Edge)
         case scrub(edge: Edge)
-        case corner
         case ignored
+    }
+
+    private struct CornerTapCandidate {
+        let corner: Corner
+        let id: Int32
+        let startTime: TimeInterval
+        let startX: Double
+        let startY: Double
+        var maxMove: Double
     }
 
     private struct Gesture {
@@ -125,8 +163,11 @@ public final class SlideEngine {
     private var slidingID: Int32?
     /// Where the holding finger started.
     private var holdStart: CGPoint?
-    private var lastCornerTap: TimeInterval = -10
     private var lastMediaTap: TimeInterval = -10
+
+    // One-finger corner double-tap
+    private var cornerTap: CornerTapCandidate?
+    private var pendingCornerTap: (corner: Corner, time: TimeInterval)?
 
     // Three-finger tap
     private var tapStart: TimeInterval?
@@ -161,6 +202,9 @@ public final class SlideEngine {
         // The three-finger tap works anywhere, so it is checked first.
         trackTaps(frame, config: config)
 
+        // Corner double-taps are one-finger gestures, separate from edges.
+        processCornerTap(frame, config: config)
+
         // Every edge gesture uses two fingers.
         processEdgeGesture(frame, config: config)
     }
@@ -171,6 +215,8 @@ public final class SlideEngine {
         gesture = nil
         slidingID = nil
         holdStart = nil
+        cornerTap = nil
+        pendingCornerTap = nil
         tapStart = nil
         tapMaxFingers = 0
         tapStartPoints.removeAll()
@@ -266,11 +312,6 @@ public final class SlideEngine {
         let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
         let fine = isFine(config: config)
 
-        if config.quickMuteEnabled, geometry.isQuickMuteCorner(point) {
-            gesture = makeGesture(kind: .corner, point: point, now: now, level: 0, fine: fine, config: config)
-            return
-        }
-
         guard let edge = geometry.edge(at: point) else {
             gesture = makeGesture(kind: .ignored, point: point, now: now, level: 0, fine: fine, config: config)
             return
@@ -304,30 +345,6 @@ public final class SlideEngine {
     private func update(_ gesture: inout Gesture, point: CGPoint, now: TimeInterval, config: EngineConfiguration) {
         let dx = point.x - gesture.startX
         let dy = point.y - gesture.startY
-
-        // Touching down inside the Quick Mute corner and then sliding down is
-        // the right edge's gesture, not a failed tap.
-        if case .corner = gesture.kind, abs(dy) > 0.012, abs(dy) > abs(dx) {
-            guard config.rightEdgeEnabled else {
-                gesture.kind = .ignored
-                return
-            }
-            switch config.rightEdge {
-            case .volume, .brightness:
-                let target = config.rightEdge
-                let level = target == .volume ? config.currentVolume : config.currentBrightness
-                let steps = isFine(config: config) ? 64.0 : 16.0
-                gesture.kind = .level(target: target, edge: .right, startLevel: level)
-                gesture.emittedLevel = (level * steps).rounded() / steps
-                gesture.lastStep = Int((level * steps).rounded())
-            case .seek:
-                gesture.kind = .scrub(edge: .right)
-            case .media:
-                gesture.kind = .media(edge: .right)
-            }
-            update(&gesture, point: point, now: now, config: config)
-            return
-        }
 
         switch gesture.kind {
         case let .level(target, edge, startLevel):
@@ -408,7 +425,7 @@ public final class SlideEngine {
             let offset = primary / span * config.sensitivity
             delegate?.slideEngine(self, didUpdateScrub: offset)
 
-        case .corner, .ignored:
+        case .ignored:
             break
         }
     }
@@ -431,16 +448,6 @@ public final class SlideEngine {
                     delegate?.slideEngine(self, didRecognize: .playPause)
                 } else {
                     lastMediaTap = now
-                }
-            }
-
-        case .corner:
-            if isTap {
-                if now - lastCornerTap < 0.45 {
-                    lastCornerTap = -10
-                    delegate?.slideEngine(self, didRecognize: .mute)
-                } else {
-                    lastCornerTap = now
                 }
             }
 
@@ -467,6 +474,78 @@ public final class SlideEngine {
         if case let .level(target, _, _) = gesture.kind, gesture.moved {
             delegate?.slideEngine(self, didCancelSlide: target)
         }
+    }
+
+    // MARK: - Corner double-taps
+
+    /// One-finger double-tap in a corner runs that corner's configured action.
+    /// Corner taps never feed the two-finger edge path, and any extra finger
+    /// cancels the candidate so multi-finger gestures stay untouched.
+    private func processCornerTap(_ frame: TouchFrame, config: EngineConfiguration) {
+        let active = frame.activeContacts
+
+        if active.isEmpty {
+            guard let candidate = cornerTap else { return }
+            cornerTap = nil
+            let duration = frame.timestamp - candidate.startTime
+            guard duration < 0.4,
+                  candidate.maxMove < 0.03,
+                  let action = config.enabledCornerAction(for: candidate.corner) else {
+                pendingCornerTap = nil
+                return
+            }
+            if let pending = pendingCornerTap,
+               pending.corner == candidate.corner,
+               frame.timestamp >= pending.time,
+               frame.timestamp - pending.time < 0.45 {
+                pendingCornerTap = nil
+                delegate?.slideEngine(self, didRecognizeCornerAction: action)
+            } else {
+                pendingCornerTap = (candidate.corner, frame.timestamp)
+            }
+            return
+        }
+
+        // A corner tap is strictly one finger. A second finger turns the touch
+        // into a two-finger edge gesture or a multi-finger system gesture.
+        guard active.count == 1, let contact = active.first else {
+            cornerTap = nil
+            pendingCornerTap = nil
+            return
+        }
+
+        if var candidate = cornerTap {
+            guard contact.id == candidate.id else {
+                cornerTap = nil
+                pendingCornerTap = nil
+                return
+            }
+            let moved = hypot(Double(contact.x) - candidate.startX, Double(contact.y) - candidate.startY)
+            candidate.maxMove = max(candidate.maxMove, moved)
+            if candidate.maxMove > 0.03 {
+                cornerTap = nil
+                pendingCornerTap = nil
+                return
+            }
+            cornerTap = candidate
+            return
+        }
+
+        let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
+        let point = CGPoint(x: contact.x, y: contact.y)
+        guard let corner = geometry.corner(at: point),
+              config.isCornerEnabled(corner) else {
+            pendingCornerTap = nil
+            return
+        }
+        cornerTap = CornerTapCandidate(
+            corner: corner,
+            id: contact.id,
+            startTime: frame.timestamp,
+            startX: Double(contact.x),
+            startY: Double(contact.y),
+            maxMove: 0
+        )
     }
 
     // MARK: - Three-finger tap

@@ -5,8 +5,10 @@
 **Control your Mac from the edges of the trackpad.** Every edge gesture uses two fingers:
 rest one finger on the trackpad and slide with the other. By default, slide up and down
 the sides to change volume and brightness, slide along the top to move through a video,
-swipe along the bottom to skip songs, and tap with three fingers to play or pause. You
-can also assign any of Volume, Brightness, Seek or Media to each edge independently.
+swipe along the bottom to skip songs, and tap with three fingers to play or pause.
+Double-tap a corner with one finger to lock the screen, mute, enable Low Power Mode or
+show the desktop. You can also assign any of Volume, Brightness, Seek or Media to each
+edge independently and choose each corner's action.
 
 HotEdge is a free menu bar app for MacBooks (macOS 13 or newer, built-in Force Touch
 trackpad). It is a customized version of [SwipePad](https://github.com/m-alixn/SwipePad),
@@ -22,6 +24,7 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
             │                                               │
             └──────── bottom: next / previous song ─────────┘
                    tap with 3 fingers anywhere = play / pause
+  corner double-taps (1 finger): TL lock · TR mute · BL low power · BR show desktop
 ```
 
 ## Features
@@ -33,8 +36,9 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
 | **Top edge → seek (default)** | Slide sideways to move backward or forward in the song or video that is playing. The screen shows the time, like `1:50 / 6:04`. |
 | **Bottom edge → next / previous (default)** | One sideways swipe skips one song. |
 | **Any edge, any action** | In **Settings → Edges** (or the interactive **Exp** tab), enable or disable each edge independently and assign Volume, Brightness, Seek or Media. Volume and Brightness on the top or bottom edges increase left-to-right; Seek and Media on the left or right edges advance upward. Media edges also support double-tap play/pause and reverse swipe. |
+| **Corner double-taps → one finger** | Double-tap any corner with one finger. Defaults: **Top Left** Lock Screen, **Top Right** Mute / Unmute, **Bottom Left** Enable Low Power Mode, **Bottom Right** Show Desktop. Each corner has its own action picker and enable switch in **Settings → Media** (or the **Exp** tab), separate from the two-finger edge gestures. Enabling Low Power Mode asks for administrator approval unless passwordless `sudo` is configured. |
 | **Three-finger tap → play / pause** | One tap with three fingers, anywhere on the trackpad. |
-| **Two-finger edge gestures** | Rest one finger on the trackpad and slide or tap an edge with the other. Single-finger touches are ignored, so nothing happens by accident while you use the trackpad normally. |
+| **Two-finger edge gestures** | Rest one finger on the trackpad and slide or tap an edge with the other. One-finger touches outside the corner double-taps are ignored, so nothing happens by accident while you use the trackpad normally. |
 | **Fine control** | Hold **⇧⌥** while sliding for finer steps. |
 | **Pause in chosen apps** | Turn every gesture off automatically while a game or drawing app is in front. |
 | **Menu-bar pause** | Pause all gestures for 1 hour or until you choose Resume. |
@@ -104,6 +108,7 @@ never imports or copies XHotEdge's settings.
 
 - **Upgrading from SlideSense or SwipePad?** HotEdge copies your saved settings the first time it opens (SwipePad's settings first if both were used). macOS will ask for Accessibility again because the app has a new bundle id.
 - **Local and private by design.** The HotEdge app makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything it does runs locally on your Mac; new versions are installed manually or through Homebrew.
+- **Corner double-taps** need only one finger and are separate from the two-finger edge gestures. Enabling Low Power Mode tries passwordless `sudo pmset` first and otherwise asks for administrator approval with a macOS prompt. Lock Screen and Show Desktop use local macOS system APIs.
 - **Seeking** uses Apple's private "Now Playing" system. It works on current macOS, but a future macOS update could block it.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
 

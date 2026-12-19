@@ -7,19 +7,23 @@ enum TrackpadRegion: String, CaseIterable, Identifiable {
     case rightEdge
     case topEdge
     case bottomEdge
+    case topLeftCorner
     case topRightCorner
+    case bottomLeftCorner
+    case bottomRightCorner
     case centerTap
 
     var id: String { rawValue }
 
     var title: String {
+        if let corner { return corner.title }
         switch self {
         case .leftEdge: return "Left Edge"
         case .rightEdge: return "Right Edge"
         case .topEdge: return "Top Edge"
         case .bottomEdge: return "Bottom Edge"
-        case .topRightCorner: return "Top-Right Corner"
         case .centerTap: return "Three-Finger Tap"
+        default: return ""
         }
     }
 
@@ -30,17 +34,27 @@ enum TrackpadRegion: String, CaseIterable, Identifiable {
         case .rightEdge: return .right
         case .topEdge: return .top
         case .bottomEdge: return .bottom
-        case .topRightCorner, .centerTap: return nil
+        case .topLeftCorner, .topRightCorner, .bottomLeftCorner, .bottomRightCorner, .centerTap:
+            return nil
+        }
+    }
+
+    /// The configured corner for corner regions; edges and taps return nil.
+    var corner: Corner? {
+        switch self {
+        case .topLeftCorner: return .topLeft
+        case .topRightCorner: return .topRight
+        case .bottomLeftCorner: return .bottomLeft
+        case .bottomRightCorner: return .bottomRight
+        case .leftEdge, .rightEdge, .topEdge, .bottomEdge, .centerTap:
+            return nil
         }
     }
 
     func gestureLabel(settings: Settings) -> String {
         guard let edge else {
-            switch self {
-            case .topRightCorner: return "Double-tap"
-            case .centerTap: return "Three-finger tap"
-            default: return ""
-            }
+            if corner != nil { return "One-finger double-tap" }
+            return self == .centerTap ? "Three-finger tap" : ""
         }
         let vertical = edge == .left || edge == .right
         if settings.action(for: edge) == .media {
@@ -59,22 +73,35 @@ enum TrackpadRegion: String, CaseIterable, Identifiable {
         if let edge {
             return settings.action(for: edge).label
         }
-        switch self {
-        case .topRightCorner: return "Mute / Unmute"
-        case .centerTap: return "Play / Pause"
-        default: return ""
+        if let corner {
+            return settings.action(for: corner).label
         }
+        return self == .centerTap ? "Play / Pause" : ""
     }
 
     func actionSymbol(settings: Settings) -> String {
         if let edge {
             return settings.action(for: edge).symbolName
         }
-        switch self {
-        case .topRightCorner: return "speaker.slash.fill"
-        case .centerTap: return "playpause.fill"
-        default: return "hand.tap.fill"
+        if let corner {
+            return settings.action(for: corner).symbolName
         }
+        return self == .centerTap ? "playpause.fill" : "hand.tap.fill"
+    }
+
+    /// Compact label drawn inside the trackpad diagram.
+    func mapLabel(settings: Settings) -> String {
+        if let corner {
+            return settings.action(for: corner).shortLabel
+        }
+        if let edge {
+            switch edge {
+            case .left: return "L"
+            case .right: return "R"
+            case .top, .bottom: return settings.action(for: edge).label
+            }
+        }
+        return self == .centerTap ? "3-Finger Tap" : ""
     }
 
     func summary(settings: Settings) -> String {
@@ -98,14 +125,11 @@ enum TrackpadRegion: String, CaseIterable, Identifiable {
                 return "Swipe sideways along \(location) to skip tracks, or double-tap it to play or pause."
             }
         }
-        switch self {
-        case .topRightCorner:
-            return "Double-tap the top-right corner to mute or unmute."
-        case .centerTap:
-            return "Tap anywhere with three fingers to play or pause."
-        default:
-            return ""
+        if let corner {
+            let action = settings.action(for: corner)
+            return "Double-tap the \(corner.positionLabel) corner with one finger to \(action.label.lowercased())."
         }
+        return self == .centerTap ? "Tap anywhere with three fingers to play or pause." : ""
     }
 }
 
@@ -219,48 +243,15 @@ private struct TrackpadMapView: View {
             ZStack {
                 surface
 
-                regionButton(
-                    .topEdge,
-                    frame: frames[.topEdge] ?? .zero,
-                    icon: TrackpadRegion.topEdge.actionSymbol(settings: store.settings),
-                    label: TrackpadRegion.topEdge.actionLabel(settings: store.settings),
-                    vertical: false
-                )
-                regionButton(
-                    .bottomEdge,
-                    frame: frames[.bottomEdge] ?? .zero,
-                    icon: TrackpadRegion.bottomEdge.actionSymbol(settings: store.settings),
-                    label: TrackpadRegion.bottomEdge.actionLabel(settings: store.settings),
-                    vertical: false
-                )
-                regionButton(
-                    .leftEdge,
-                    frame: frames[.leftEdge] ?? .zero,
-                    icon: TrackpadRegion.leftEdge.actionSymbol(settings: store.settings),
-                    label: "L",
-                    vertical: true
-                )
-                regionButton(
-                    .rightEdge,
-                    frame: frames[.rightEdge] ?? .zero,
-                    icon: TrackpadRegion.rightEdge.actionSymbol(settings: store.settings),
-                    label: "R",
-                    vertical: true
-                )
-                regionButton(
-                    .topRightCorner,
-                    frame: frames[.topRightCorner] ?? .zero,
-                    icon: TrackpadRegion.topRightCorner.actionSymbol(settings: store.settings),
-                    label: "Mute",
-                    vertical: false
-                )
-                regionButton(
-                    .centerTap,
-                    frame: frames[.centerTap] ?? .zero,
-                    icon: TrackpadRegion.centerTap.actionSymbol(settings: store.settings),
-                    label: "3-Finger Tap",
-                    vertical: false
-                )
+                ForEach(TrackpadRegion.allCases) { region in
+                    regionButton(
+                        region,
+                        frame: frames[region] ?? .zero,
+                        icon: region.actionSymbol(settings: store.settings),
+                        label: region.mapLabel(settings: store.settings),
+                        vertical: region.edge == .left || region.edge == .right
+                    )
+                }
             }
         }
         .accessibilityElement(children: .contain)
@@ -360,9 +351,27 @@ private struct TrackpadMapView: View {
                 width: inner.width,
                 height: bottomHeight
             ),
+            .topLeftCorner: CGRect(
+                x: inner.minX,
+                y: inner.minY,
+                width: cornerWidth,
+                height: cornerHeight
+            ),
             .topRightCorner: CGRect(
                 x: inner.maxX - cornerWidth,
                 y: inner.minY,
+                width: cornerWidth,
+                height: cornerHeight
+            ),
+            .bottomLeftCorner: CGRect(
+                x: inner.minX,
+                y: inner.maxY - cornerHeight,
+                width: cornerWidth,
+                height: cornerHeight
+            ),
+            .bottomRightCorner: CGRect(
+                x: inner.maxX - cornerWidth,
+                y: inner.maxY - cornerHeight,
                 width: cornerWidth,
                 height: cornerHeight
             ),
@@ -385,9 +394,10 @@ private struct TrackpadMapView: View {
         let isSelected = selectedRegion == region
         let isHovered = hoveredRegion == region
         let isEnabled = isRegionEnabled(region)
+        let isCorner = region.corner != nil
         let cornerRadius: CGFloat = region == .centerTap
             ? min(frame.height / 2, 24)
-            : (region == .topRightCorner ? 12 : 10)
+            : (isCorner ? 12 : 10)
 
         let fill: Color = {
             if isSelected {
@@ -438,15 +448,15 @@ private struct TrackpadMapView: View {
                             .font(.system(size: 8.5, weight: .bold))
                     }
                 } else {
-                    HStack(spacing: 4) {
+                    HStack(spacing: isCorner ? 3 : 4) {
                         Image(systemName: icon)
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: isCorner ? 9 : 10, weight: .semibold))
                         Text(label)
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: isCorner ? 9 : 10, weight: .semibold))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                            .minimumScaleFactor(isCorner ? 0.6 : 0.8)
                     }
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, isCorner ? 2 : 4)
                 }
             }
             .foregroundStyle(
@@ -473,13 +483,16 @@ private struct TrackpadMapView: View {
 
     private func isRegionEnabled(_ region: TrackpadRegion) -> Bool {
         let settings = store.settings
+        if let corner = region.corner {
+            return settings.isCornerEnabled(corner)
+        }
         switch region {
         case .leftEdge: return settings.leftEdgeEnabled
         case .rightEdge: return settings.rightEdgeEnabled
         case .topEdge: return settings.topEdgeEnabled
         case .bottomEdge: return settings.bottomEdgeEnabled
-        case .topRightCorner: return settings.quickMuteEnabled
         case .centerTap: return settings.tripleTapPlayPause
+        default: return false
         }
     }
 }
@@ -601,6 +614,17 @@ private struct TrackpadRegionInspector: View {
             .fixedSize()
             .disabled(!isEnabled)
             .opacity(isEnabled ? 1 : 0.5)
+        } else if let corner = region.corner {
+            Picker("Assigned Action", selection: cornerActionBinding(corner)) {
+                ForEach(CornerAction.allCases) { action in
+                    Text(action.label).tag(action)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.5)
         } else {
             pill(
                 title: region.actionLabel(settings: store.settings),
@@ -611,7 +635,7 @@ private struct TrackpadRegionInspector: View {
 
     private var hasRelatedSettings: Bool {
         switch region {
-        case .topRightCorner, .centerTap:
+        case .topLeftCorner, .topRightCorner, .bottomLeftCorner, .bottomRightCorner, .centerTap:
             return false
         case .leftEdge, .rightEdge, .topEdge, .bottomEdge:
             return true
@@ -642,7 +666,7 @@ private struct TrackpadRegionInspector: View {
                 mediaSettings()
             }
 
-        case .topRightCorner, .centerTap:
+        case .topLeftCorner, .topRightCorner, .bottomLeftCorner, .bottomRightCorner, .centerTap:
             EmptyView()
         }
     }
@@ -720,13 +744,16 @@ private struct TrackpadRegionInspector: View {
 
     private var isEnabled: Bool {
         let settings = store.settings
+        if let corner = region.corner {
+            return settings.isCornerEnabled(corner)
+        }
         switch region {
         case .leftEdge: return settings.leftEdgeEnabled
         case .rightEdge: return settings.rightEdgeEnabled
         case .topEdge: return settings.topEdgeEnabled
         case .bottomEdge: return settings.bottomEdgeEnabled
-        case .topRightCorner: return settings.quickMuteEnabled
         case .centerTap: return settings.tripleTapPlayPause
+        default: return false
         }
     }
 
@@ -734,13 +761,17 @@ private struct TrackpadRegionInspector: View {
         Binding(
             get: { isEnabled },
             set: { value in
+                if let corner = region.corner {
+                    store.settings.setCornerEnabled(value, for: corner)
+                    return
+                }
                 switch region {
                 case .leftEdge: store.settings.leftEdgeEnabled = value
                 case .rightEdge: store.settings.rightEdgeEnabled = value
                 case .topEdge: store.settings.topEdgeEnabled = value
                 case .bottomEdge: store.settings.bottomEdgeEnabled = value
-                case .topRightCorner: store.settings.quickMuteEnabled = value
                 case .centerTap: store.settings.tripleTapPlayPause = value
+                default: break
                 }
             }
         )
@@ -759,6 +790,13 @@ private struct TrackpadRegionInspector: View {
         )
     }
 
+    private func cornerActionBinding(_ corner: Corner) -> Binding<CornerAction> {
+        Binding(
+            get: { store.settings.action(for: corner) },
+            set: { store.settings.setAction($0, for: corner) }
+        )
+    }
+
     private var footnote: String {
         switch region {
         case .leftEdge, .rightEdge:
@@ -767,8 +805,12 @@ private struct TrackpadRegionInspector: View {
             return "Rest one finger and slide sideways along the top edge with another. Edge Width sets the top strip size; Sensitivity applies to every edge."
         case .bottomEdge:
             return "Rest one finger and slide sideways along the bottom edge with another. Edge Width sets the bottom strip size; Sensitivity applies to every edge."
-        case .topRightCorner:
-            return "Hold one finger still and double-tap the top-right corner with another to mute or unmute. Quick Mute can be turned off in the Media tab."
+        case .topLeftCorner, .topRightCorner, .bottomLeftCorner, .bottomRightCorner:
+            let base = "Corner double-taps use one finger with no second finger or modifier, and work separately from two-finger edge gestures."
+            if let corner = region.corner, store.settings.action(for: corner) == .lowPowerMode {
+                return base + " Enabling Low Power Mode asks for administrator approval unless passwordless sudo is configured."
+            }
+            return base
         case .centerTap:
             return "Three-finger tap works anywhere on the trackpad."
         }

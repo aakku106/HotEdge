@@ -78,9 +78,10 @@ dark) plus every settings tab in both appearances. Review the images, then
 commit only what changed.
 
 There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),
-settings content 540 wide with a 515 pt base height (measured height can grow on
-newer macOS), every control on the same trailing edge. If you change a metric on
-purpose, update `HUDMetrics`/`Layout` and the expectation together.
+settings content 540 wide with a 515 pt base height (measured height grows when a
+tab needs more; currently 667 pt on newer macOS), every control on the same trailing
+edge. If you change a metric on purpose, update `HUDMetrics`/`Layout` and the
+expectation together.
 
 ## Testing the XHotEdge developer build
 

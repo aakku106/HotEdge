@@ -38,11 +38,23 @@ final class EdgeGeometryTests: XCTestCase {
         XCTAssertNil(geometry.edge(at: CGPoint(x: 0.05, y: 0.7)))
     }
 
-    func testQuickMuteCorner() {
-        let geometry = EdgeGeometry()
-        XCTAssertTrue(geometry.isQuickMuteCorner(CGPoint(x: 0.95, y: 0.95)))
-        XCTAssertFalse(geometry.isQuickMuteCorner(CGPoint(x: 0.95, y: 0.5)))
-        XCTAssertFalse(geometry.isQuickMuteCorner(CGPoint(x: 0.5, y: 0.95)))
+    func testDetectsEachCorner() {
+        let geometry = EdgeGeometry(cornerSize: 0.16)
+        XCTAssertEqual(geometry.corner(at: CGPoint(x: 0.05, y: 0.95)), .topLeft)
+        XCTAssertEqual(geometry.corner(at: CGPoint(x: 0.95, y: 0.95)), .topRight)
+        XCTAssertEqual(geometry.corner(at: CGPoint(x: 0.05, y: 0.05)), .bottomLeft)
+        XCTAssertEqual(geometry.corner(at: CGPoint(x: 0.95, y: 0.05)), .bottomRight)
+        XCTAssertNil(geometry.corner(at: CGPoint(x: 0.5, y: 0.5)))
+        XCTAssertNil(geometry.corner(at: CGPoint(x: 0.05, y: 0.5)))
+        XCTAssertNil(geometry.corner(at: CGPoint(x: 0.5, y: 0.95)))
+        XCTAssertNil(geometry.corner(at: CGPoint(x: 0.95, y: 0.5)))
+        XCTAssertNil(geometry.corner(at: CGPoint(x: -0.1, y: 0.95)))
+        XCTAssertNil(geometry.corner(at: CGPoint(x: 0.95, y: 1.1)))
+    }
+
+    func testCornerSizeIsClamped() {
+        XCTAssertEqual(EdgeGeometry(cornerSize: 0.01).cornerSize, 0.05, accuracy: 0.0001)
+        XCTAssertEqual(EdgeGeometry(cornerSize: 0.9).cornerSize, 0.4, accuracy: 0.0001)
     }
 
     func testOutOfRangePointsAreIgnored() {

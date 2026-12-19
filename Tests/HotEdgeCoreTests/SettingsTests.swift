@@ -17,6 +17,14 @@ final class SettingsTests: XCTestCase {
         settings.hapticsEnabled = false
         settings.hapticStrength = .strong
         settings.mediaStripReverse = true
+        settings.topLeftCornerAction = .showDesktop
+        settings.topRightCornerAction = .lockScreen
+        settings.bottomLeftCornerAction = .mute
+        settings.bottomRightCornerAction = .lowPowerMode
+        settings.topLeftCornerEnabled = false
+        settings.topRightCornerEnabled = false
+        settings.bottomLeftCornerEnabled = false
+        settings.bottomRightCornerEnabled = false
         settings.showMenuBarIcon = false
         settings.appearance = .dark
 
@@ -46,6 +54,13 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(settings.enabled)
         XCTAssertTrue(settings.showMenuBarIcon)
         XCTAssertFalse(settings.hasCompletedSetup)
+        XCTAssertEqual(settings.action(for: .topLeft), .lockScreen)
+        XCTAssertEqual(settings.action(for: .topRight), .mute)
+        XCTAssertEqual(settings.action(for: .bottomLeft), .lowPowerMode)
+        XCTAssertEqual(settings.action(for: .bottomRight), .showDesktop)
+        for corner in Corner.allCases {
+            XCTAssertTrue(settings.isCornerEnabled(corner), "\(corner) should be enabled by default")
+        }
     }
 
     /// Old settings files must keep working: unknown future keys are ignored and
@@ -70,6 +85,10 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(decoded.pausedApps.isEmpty)
         XCTAssertFalse(decoded.pausedUntilResumed)
         XCTAssertNil(decoded.pausedUntil)
+        for corner in Corner.allCases {
+            XCTAssertEqual(decoded.action(for: corner), defaults.action(for: corner))
+            XCTAssertEqual(decoded.isCornerEnabled(corner), defaults.isCornerEnabled(corner))
+        }
     }
 
     func testPauseStateTimedAndIndefinite() throws {
@@ -205,6 +224,61 @@ final class SettingsTests: XCTestCase {
 
         settings.setAction(.media, for: .left)
         XCTAssertTrue(settings.hasEnabledMediaEdge)
+    }
+
+    func testCornerActionAndEnabledHelpers() {
+        var settings = Settings()
+        settings.setAction(.showDesktop, for: .topLeft)
+        settings.setAction(.lowPowerMode, for: .topRight)
+        settings.setAction(.mute, for: .bottomLeft)
+        settings.setAction(.lockScreen, for: .bottomRight)
+
+        XCTAssertEqual(settings.topLeftCornerAction, .showDesktop)
+        XCTAssertEqual(settings.topRightCornerAction, .lowPowerMode)
+        XCTAssertEqual(settings.bottomLeftCornerAction, .mute)
+        XCTAssertEqual(settings.bottomRightCornerAction, .lockScreen)
+        XCTAssertEqual(settings.action(for: .topLeft), .showDesktop)
+        XCTAssertEqual(settings.action(for: .topRight), .lowPowerMode)
+        XCTAssertEqual(settings.action(for: .bottomLeft), .mute)
+        XCTAssertEqual(settings.action(for: .bottomRight), .lockScreen)
+
+        settings.setCornerEnabled(false, for: .topLeft)
+        settings.setCornerEnabled(false, for: .bottomRight)
+        XCTAssertFalse(settings.isCornerEnabled(.topLeft))
+        XCTAssertTrue(settings.isCornerEnabled(.topRight))
+        XCTAssertTrue(settings.isCornerEnabled(.bottomLeft))
+        XCTAssertFalse(settings.isCornerEnabled(.bottomRight))
+        XCTAssertFalse(settings.topLeftCornerEnabled)
+        XCTAssertTrue(settings.topRightCornerEnabled)
+        XCTAssertTrue(settings.bottomLeftCornerEnabled)
+        XCTAssertFalse(settings.bottomRightCornerEnabled)
+    }
+
+    func testLegacyQuickMuteMigratesToTopRightCornerAndIsNotEncoded() throws {
+        let json = #"{"quickMuteEnabled": false, "sensitivity": 1.4}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+
+        XCTAssertFalse(decoded.topRightCornerEnabled)
+        XCTAssertEqual(decoded.topRightCornerAction, .mute)
+        XCTAssertTrue(decoded.topLeftCornerEnabled)
+        XCTAssertTrue(decoded.bottomLeftCornerEnabled)
+        XCTAssertTrue(decoded.bottomRightCornerEnabled)
+        XCTAssertEqual(decoded.sensitivity, 1.4)
+
+        let encoded = try JSONEncoder().encode(decoded)
+        let text = String(decoding: encoded, as: UTF8.self)
+        XCTAssertFalse(text.contains("quickMuteEnabled"))
+        XCTAssertTrue(text.contains("topRightCornerEnabled"))
+    }
+
+    func testNewCornerEnabledKeyWinsOverLegacyQuickMute() throws {
+        let json = #"{"topRightCornerEnabled": true, "quickMuteEnabled": false}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+        XCTAssertTrue(decoded.topRightCornerEnabled)
+
+        let other = #"{"topRightCornerEnabled": false, "quickMuteEnabled": true}"#
+        let decodedOther = try JSONDecoder().decode(Settings.self, from: Data(other.utf8))
+        XCTAssertFalse(decodedOther.topRightCornerEnabled)
     }
 
     func testLegacyEdgeSwitchesMigrateAndFlipVerticalIsIgnored() throws {

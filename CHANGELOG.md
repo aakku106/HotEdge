@@ -39,13 +39,24 @@ release section below names the project and author responsible for its changes.
   hidden. **Restore Defaults…** sits next to it in the same section.
 - **Experimental trackpad configurator.** The new **Exp** tab shows a large
   interactive trackpad diagram. Select the left edge, right edge, top edge,
-  bottom edge, top-right corner or three-finger tap to toggle it on or off,
-  pick the edge's action and see its gesture type. The selected region's
+  bottom edge, any of the four corners or the three-finger tap to toggle it on
+  or off, pick its action and see its gesture type. The selected region's
   related settings appear in its inspector, dimmed while the region is off,
   while the single global sensitivity slider sits outside the inspector in the
   tab header and applies to all edge slides, seeking and media swipes. Every
-  edge can now be enabled independently and assigned any action. Defaults
-  preserve existing behaviour.
+  edge and corner can now be enabled independently and assigned any action.
+  Defaults preserve existing behaviour.
+- **Configurable one-finger corner double-taps.** Double-tap any corner with
+  one finger, with no second finger or modifier required. Each corner has an
+  independent action picker and enabled switch in **Settings → Media**, the
+  **Exp** tab and the trackpad map. Available actions are **Mute / Unmute**,
+  **Lock Screen**, **Enable Low Power Mode** and **Show Desktop**; defaults are
+  Top Left = Lock Screen, Top Right = Mute / Unmute, Bottom Left = Enable Low
+  Power Mode and Bottom Right = Show Desktop. Corner taps are separate from
+  two-finger edge gestures. Mute uses the volume HUD, Show Desktop shows a HUD
+  confirmation, and Low Power Mode tries passwordless `sudo pmset` first or
+  asks for administrator approval with a macOS prompt. Cross-corner, slow,
+  moving or multi-finger taps do not trigger an action.
 - **Any action on any edge.** Each of the four edges can be enabled or disabled
   independently and assigned **Volume**, **Brightness**, **Seek** or **Media**.
   Volume and Brightness slide along the edge's natural axis (left-to-right on
@@ -66,8 +77,9 @@ release section below names the project and author responsible for its changes.
   - **Edges** groups the four edge action pickers, gesture area and
     sensitivity controls.
   - **Media** groups settings for edges assigned Media (Reverse Swipe and
-    Tap to Play/Pause) plus both tap gestures (three-finger play/pause and
-    double-tap top-right mute).
+    Tap to Play/Pause), a **Corner Double-Taps** section with an action picker
+    and enable switch for each of the four corners, and a **Tap Gestures**
+    section for the three-finger tap.
   - **Feel** groups sliding behavior, Haptics and the HUD (moved from General).
   - **General** now holds Permissions, Paused Apps (moved from Apps), Startup &
     Menu Bar (Open at Login moved from Startup), and Application actions.
@@ -92,6 +104,11 @@ release section below names the project and author responsible for its changes.
 - **Flip Vertical Edges** has been removed from Settings (including every
   region in the Exp tab) and from the touch pipeline. Saved
   `flipVerticalEdges` values are ignored when loading older settings.
+- **Quick Mute toggle and the old two-finger corner mute logic.** The original
+  top-right Quick Mute switch and `MediaCommand.mute` path were removed in
+  favour of one-finger corner actions. Saved `quickMuteEnabled` values migrate
+  to `topRightCornerEnabled` (the new key wins when both exist) and are not
+  written back.
 
 ### Fixed
 - **Top-edge seeking now anchors strictly to the current playback position and

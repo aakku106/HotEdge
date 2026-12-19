@@ -292,14 +292,40 @@ struct SettingsTabContent: View {
             }
 
             Section {
+                ForEach(Corner.allCases) { corner in
+                    LabeledContent(corner.title) {
+                        HStack(spacing: 10) {
+                            Picker(corner.title, selection: cornerActionBinding(corner)) {
+                                ForEach(CornerAction.allCases) { action in
+                                    Text(action.label).tag(action)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                            .disabled(!store.settings.isCornerEnabled(corner))
+
+                            Toggle("\(corner.title) Double-Tap", isOn: cornerEnabledBinding(corner))
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                        }
+                    }
+                }
+            } header: {
+                Text("Corner Double-Taps")
+            } footer: {
+                Text("Double-tap a corner with one finger to run its action. Corners are independent of the two-finger edge gestures. Enabling Low Power Mode asks for administrator approval unless passwordless sudo is configured.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Toggle("Three-Finger Tap to Play/Pause", isOn: $store.settings.tripleTapPlayPause)
-                    .toggleStyle(.switch)
-                Toggle("Double-Tap Top Right to Mute", isOn: $store.settings.quickMuteEnabled)
                     .toggleStyle(.switch)
             } header: {
                 Text("Tap Gestures")
             } footer: {
-                Text("Tap once with three fingers anywhere on the trackpad to play or pause. Double-tap the top-right corner to mute or unmute.")
+                Text("Tap once with three fingers anywhere on the trackpad to play or pause.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -491,6 +517,20 @@ struct SettingsTabContent: View {
         .labelsHidden()
         .pickerStyle(.menu)
         .fixedSize()
+    }
+
+    private func cornerActionBinding(_ corner: Corner) -> Binding<CornerAction> {
+        Binding(
+            get: { store.settings.action(for: corner) },
+            set: { store.settings.setAction($0, for: corner) }
+        )
+    }
+
+    private func cornerEnabledBinding(_ corner: Corner) -> Binding<Bool> {
+        Binding(
+            get: { store.settings.isCornerEnabled(corner) },
+            set: { store.settings.setCornerEnabled($0, for: corner) }
+        )
     }
 
     private func slider(

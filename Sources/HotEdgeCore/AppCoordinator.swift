@@ -13,6 +13,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private let mediaKeys: any MediaKeySending
     private let nowPlaying: any NowPlayingControlling
     private let haptics: any HapticPerforming
+    private let systemActions: any SystemActionPerforming
 
     private var statusItem: StatusItemController!
     private var settingsWindow: SettingsWindowController!
@@ -59,7 +60,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             freezer: CursorFreezer(),
             mediaKeys: MediaKeyController.shared,
             nowPlaying: NowPlayingController.shared,
-            haptics: Haptics.shared
+            haptics: Haptics.shared,
+            systemActions: SystemActionController.shared
         )
     }
 
@@ -72,7 +74,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         freezer: any CursorFreezing,
         mediaKeys: any MediaKeySending,
         nowPlaying: any NowPlayingControlling,
-        haptics: any HapticPerforming
+        haptics: any HapticPerforming,
+        systemActions: any SystemActionPerforming = SystemActionController.shared
     ) {
         self.store = store
         self.audio = audio
@@ -82,6 +85,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         self.mediaKeys = mediaKeys
         self.nowPlaying = nowPlaying
         self.haptics = haptics
+        self.systemActions = systemActions
         super.init()
 
         engine.delegate = self
@@ -284,7 +288,14 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         new.currentBrightness = brightness.level
         new.currentVolume = audio.level
         new.mediaStripReverse = settings.mediaStripReverse
-        new.quickMuteEnabled = settings.quickMuteEnabled
+        new.topLeftCornerAction = settings.topLeftCornerAction
+        new.topRightCornerAction = settings.topRightCornerAction
+        new.bottomLeftCornerAction = settings.bottomLeftCornerAction
+        new.bottomRightCornerAction = settings.bottomRightCornerAction
+        new.topLeftCornerEnabled = settings.topLeftCornerEnabled
+        new.topRightCornerEnabled = settings.topRightCornerEnabled
+        new.bottomLeftCornerEnabled = settings.bottomLeftCornerEnabled
+        new.bottomRightCornerEnabled = settings.bottomRightCornerEnabled
         new.tapToPlayEnabled = settings.tapToPlayEnabled
         new.tripleTapEnabled = settings.tripleTapPlayPause
         new.fineControlWithModifiers = settings.fineControlWithModifiers
@@ -566,13 +577,54 @@ extension AppCoordinator: SlideEngineDelegate {
             case .previous:
                 self.mediaKeys.send(.previous)
                 self.hud.showMedia(.previous)
-            case .mute:
-                self.audio.toggleMute()
-                self.hud.show(edge: .volume, level: self.audio.level, muted: self.audio.isMuted)
-                self.statusItem?.refresh()
             }
             self.confirmActionHaptic()
         }
+    }
+
+    public func slideEngine(_ engine: SlideEngine, didRecognizeCornerAction action: CornerAction) {
+        let generation = advanceActionGeneration()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.invalidateScrubFeedback()
+            switch action {
+            case .mute:
+                self.toggleMute()
+            case .lockScreen:
+                if !self.systemActions.lockScreen() {
+                    self.hud.showMessage("Couldn't Lock Screen")
+                }
+            case .showDesktop:
+                if self.systemActions.showDesktop() {
+                    self.hud.showMessage("Show Desktop")
+                } else {
+                    self.hud.showMessage("Couldn't Show Desktop")
+                }
+            case .lowPowerMode:
+                self.hud.showMessage("Enabling Low Power Mode…")
+                self.systemActions.enableLowPowerMode { [weak self] succeeded in
+                    guard let self else { return }
+                    let finish = {
+                        guard self.isCurrentAction(generation) else { return }
+                        self.hud.showMessage(
+                            succeeded ? "Low Power Mode On" : "Couldn't Enable Low Power Mode"
+                        )
+                    }
+                    if Thread.isMainThread {
+                        finish()
+                    } else {
+                        DispatchQueue.main.async(execute: finish)
+                    }
+                }
+            }
+            self.confirmActionHaptic()
+        }
+    }
+
+    private func toggleMute() {
+        audio.toggleMute()
+        hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
+        statusItem?.refresh()
     }
 
     // MARK: Seeking

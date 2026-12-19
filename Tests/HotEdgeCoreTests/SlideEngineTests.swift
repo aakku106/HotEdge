@@ -9,6 +9,7 @@ private final class Recorder: SlideEngineDelegate {
     var cancelledSlides: [EdgeAction] = []
     var ticks: [(EdgeAction, Double)] = []
     var commands: [MediaCommand] = []
+    var cornerActions: [CornerAction] = []
     var scrubBegins = 0
     var scrubUpdates: [Double] = []
     var scrubEnds: [Double] = []
@@ -36,6 +37,10 @@ private final class Recorder: SlideEngineDelegate {
 
     func slideEngine(_ engine: SlideEngine, didRecognize command: MediaCommand) {
         commands.append(command)
+    }
+
+    func slideEngine(_ engine: SlideEngine, didRecognizeCornerAction action: CornerAction) {
+        cornerActions.append(action)
     }
 
     func slideEngineDidBeginScrub(_ engine: SlideEngine) {
@@ -91,6 +96,28 @@ final class SlideEngineTests: XCTestCase {
 
     private func lift(at time: TimeInterval) -> TouchFrame {
         TouchFrame(timestamp: time, contacts: [])
+    }
+
+    private func tapCorner(
+        _ engine: SlideEngine,
+        at time: TimeInterval,
+        x: Double,
+        y: Double,
+        duration: TimeInterval = 0.05
+    ) {
+        engine.process(singleFinger(at: time, x: x, y: y))
+        engine.process(singleFinger(at: time + duration, x: x, y: y))
+        engine.process(lift(at: time + duration + 0.03))
+    }
+
+    private func doubleTapCorner(
+        _ engine: SlideEngine,
+        at time: TimeInterval,
+        x: Double,
+        y: Double
+    ) {
+        tapCorner(engine, at: time, x: x, y: y)
+        tapCorner(engine, at: time + 0.15, x: x, y: y)
     }
 
     func testRightHotEdgeChangesVolume() {
@@ -150,23 +177,138 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertEqual(recorder.updates.last?.1 ?? 0, 1.0, accuracy: 0.001)
     }
 
-    func testDoubleTapCornerMutes() {
+    func testOneFingerDoubleTapTriggersDefaultActionForEachCorner() {
+        let (engine, recorder) = makeEngine()
+        let corners: [(x: Double, y: Double)] = [
+            (0.05, 0.95), // top-left
+            (0.95, 0.95), // top-right
+            (0.05, 0.05), // bottom-left
+            (0.95, 0.05)  // bottom-right
+        ]
+        for (index, point) in corners.enumerated() {
+            doubleTapCorner(engine, at: Double(index) * 1.0, x: point.x, y: point.y)
+        }
+
+        XCTAssertEqual(
+            recorder.cornerActions,
+            [.lockScreen, .mute, .lowPowerMode, .showDesktop]
+        )
+        XCTAssertTrue(recorder.commands.isEmpty)
+        XCTAssertTrue(recorder.begins.isEmpty)
+        XCTAssertTrue(recorder.updates.isEmpty)
+        XCTAssertEqual(recorder.scrubBegins, 0)
+    }
+
+    func testCornerActionsCanBeRemappedIndependently() {
+        let (engine, recorder) = makeEngine {
+            $0.topLeftCornerAction = .showDesktop
+            $0.topRightCornerAction = .lockScreen
+            $0.bottomLeftCornerAction = .mute
+            $0.bottomRightCornerAction = .lowPowerMode
+        }
+        let points: [(x: Double, y: Double)] = [
+            (0.05, 0.95),
+            (0.95, 0.95),
+            (0.05, 0.05),
+            (0.95, 0.05)
+        ]
+        for (index, point) in points.enumerated() {
+            doubleTapCorner(engine, at: Double(index) * 1.0, x: point.x, y: point.y)
+        }
+
+        XCTAssertEqual(
+            recorder.cornerActions,
+            [.showDesktop, .lockScreen, .mute, .lowPowerMode]
+        )
+    }
+
+    func testDisabledCornerIgnoresDoubleTapWhileOtherCornersStillWork() {
+        let (engine, recorder) = makeEngine {
+            $0.topRightCornerEnabled = false
+        }
+        doubleTapCorner(engine, at: 0.0, x: 0.95, y: 0.95)
+        doubleTapCorner(engine, at: 1.0, x: 0.05, y: 0.95)
+
+        XCTAssertEqual(recorder.cornerActions, [.lockScreen])
+    }
+
+    func testSingleCornerTapDoesNotTrigger() {
+        let (engine, recorder) = makeEngine()
+        tapCorner(engine, at: 0.0, x: 0.95, y: 0.95)
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
+    }
+
+    func testSlowCornerTapsDoNotTrigger() {
+        let (engine, recorder) = makeEngine()
+        for index in 0..<2 {
+            let base = Double(index) * 0.6
+            engine.process(singleFinger(at: base, x: 0.95, y: 0.95))
+            engine.process(lift(at: base + 0.45))
+        }
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
+    }
+
+    func testCornerDoubleTapOutsideWindowDoesNotTrigger() {
+        let (engine, recorder) = makeEngine()
+        tapCorner(engine, at: 0.0, x: 0.95, y: 0.95)
+        tapCorner(engine, at: 0.6, x: 0.95, y: 0.95)
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
+    }
+
+    func testMovingCornerTapDoesNotTrigger() {
+        let (engine, recorder) = makeEngine()
+        // The first contact slides instead of tapping and must not count as
+        // the first tap of a double-tap.
+        engine.process(singleFinger(at: 0.0, x: 0.95, y: 0.95))
+        engine.process(singleFinger(at: 0.02, x: 0.90, y: 0.95))
+        engine.process(lift(at: 0.05))
+
+        tapCorner(engine, at: 0.15, x: 0.95, y: 0.95)
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
+    }
+
+    func testSecondTapInDifferentCornerDoesNotTrigger() {
+        let (engine, recorder) = makeEngine()
+        tapCorner(engine, at: 0.0, x: 0.95, y: 0.95)
+        tapCorner(engine, at: 0.15, x: 0.05, y: 0.95)
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
+    }
+
+    func testSecondFingerCancelsCornerTapAndPendingTap() {
+        let (engine, recorder) = makeEngine()
+
+        // A valid first tap leaves a pending tap.
+        tapCorner(engine, at: 0.0, x: 0.95, y: 0.95)
+
+        // The second attempt gains a second finger, so it is not a corner tap
+        // and it clears the pending first tap.
+        engine.process(singleFinger(at: 0.15, x: 0.95, y: 0.95))
+        engine.process(frame(at: 0.17, x: 0.95, y: 0.95))
+        engine.process(lift(at: 0.20))
+
+        // A lone tap afterwards only becomes pending; there is no double tap.
+        tapCorner(engine, at: 0.30, x: 0.95, y: 0.95)
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
+    }
+
+    func testTwoFingerTapInCornerDoesNotTriggerCornerAction() {
         let (engine, recorder) = makeEngine()
         for index in 0..<2 {
             let base = Double(index) * 0.2
             engine.process(frame(at: base + 0.00, x: 0.95, y: 0.95))
-            engine.process(frame(at: base + 0.05, x: 0.95, y: 0.95))
-            engine.process(frame(at: base + 0.08, x: 0.95, y: 0.95, touching: false))
+            engine.process(frame(at: base + 0.04, x: 0.95, y: 0.95))
+            engine.process(lift(at: base + 0.07))
         }
-        XCTAssertEqual(recorder.commands, [.mute])
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
     }
 
-    func testSingleCornerTapDoesNotMute() {
-        let (engine, recorder) = makeEngine()
+    func testTwoFingerEdgeSlideStartingInCornerStillWorks() {
+        let (engine, recorder) = makeEngine { $0.currentVolume = 0.5 }
         engine.process(frame(at: 0.0, x: 0.95, y: 0.95))
-        engine.process(frame(at: 0.05, x: 0.95, y: 0.95))
-        engine.process(frame(at: 0.08, x: 0.95, y: 0.95, touching: false))
-        XCTAssertTrue(recorder.commands.isEmpty)
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.80))
+        XCTAssertEqual(recorder.begins, [.volume])
+        XCTAssertFalse(recorder.updates.isEmpty)
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
     }
 
     func testBottomStripSwipeSendsNext() {
@@ -317,26 +459,24 @@ final class SlideEngineTests: XCTestCase {
         }
     }
 
-    func testSingleFingerCornerAndMediaDoubleTapAreIgnored() {
+    func testOneFingerCornerDoubleTapTriggersActionWhileMediaEdgeDoubleTapIsIgnored() {
         let (engine, recorder) = makeEngine {
             $0.leftEdge = .media
             $0.tapToPlayEnabled = true
         }
 
-        // Single-finger double-tap in the Quick Mute corner.
-        for index in 0..<2 {
-            let base = Double(index) * 0.2
-            engine.process(singleFinger(at: base + 0.00, x: 0.95, y: 0.95))
-            engine.process(singleFinger(at: base + 0.05, x: 0.95, y: 0.95, touching: false))
-        }
+        // One-finger double-tap in the top-right corner runs its action.
+        doubleTapCorner(engine, at: 0.0, x: 0.95, y: 0.95)
 
-        // Single-finger double-tap on an edge assigned Media.
+        // One-finger double-tap on an edge assigned Media is still ignored;
+        // edge gestures need two fingers.
         for index in 0..<2 {
             let base = 1.0 + Double(index) * 0.2
             engine.process(singleFinger(at: base + 0.00, x: 0.05, y: 0.5))
             engine.process(singleFinger(at: base + 0.05, x: 0.05, y: 0.5, touching: false))
         }
 
+        XCTAssertEqual(recorder.cornerActions, [.mute])
         XCTAssertTrue(recorder.commands.isEmpty)
         XCTAssertTrue(recorder.begins.isEmpty)
     }
@@ -361,17 +501,26 @@ final class SlideEngineTests: XCTestCase {
         engine.process(frame(at: 0.02, x: 0.95, y: 0.6))
         engine.process(frame(at: 0.04, x: 0.8, y: 0.05))
         engine.process(frame(at: 0.06, x: 0.4, y: 0.05))
-        for index in 0..<2 {
-            let base = Double(index) * 0.2
-            engine.process(frame(at: base + 0.00, x: 0.95, y: 0.95))
-            engine.process(frame(at: base + 0.05, x: 0.95, y: 0.95))
-            engine.process(frame(at: base + 0.08, x: 0.95, y: 0.95, touching: false))
+        for corner in Corner.allCases {
+            let clock = 1.0 + Double(Corner.allCases.firstIndex(of: corner) ?? 0)
+            let point = cornerPoint(corner)
+            doubleTapCorner(engine, at: clock, x: point.x, y: point.y)
         }
 
         XCTAssertTrue(recorder.begins.isEmpty)
         XCTAssertTrue(recorder.updates.isEmpty)
         XCTAssertTrue(recorder.commands.isEmpty)
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
         XCTAssertFalse(engine.isTrackingSlide)
+    }
+
+    private func cornerPoint(_ corner: Corner) -> (x: Double, y: Double) {
+        switch corner {
+        case .topLeft: return (0.05, 0.95)
+        case .topRight: return (0.95, 0.95)
+        case .bottomLeft: return (0.05, 0.05)
+        case .bottomRight: return (0.95, 0.05)
+        }
     }
 
     func testPausingMidSlideCancelsGestureAndDropsFurtherFrames() {
@@ -496,7 +645,7 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertEqual(recorder.begins, [.brightness])
     }
 
-    func testDisabledRightEdgeBlocksCornerSlideFallback() {
+    func testDisabledRightEdgeIgnoresTwoFingerSlideStartingInCorner() {
         let (engine, recorder) = makeEngine { $0.rightEdgeEnabled = false }
 
         engine.process(frame(at: 0.0, x: 0.95, y: 0.95))
@@ -505,6 +654,7 @@ final class SlideEngineTests: XCTestCase {
 
         XCTAssertTrue(recorder.begins.isEmpty)
         XCTAssertTrue(recorder.updates.isEmpty)
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
     }
 
     func testTwoFingerSlideRespectsDisabledEdge() {
@@ -784,7 +934,7 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertGreaterThan(bottomRecorder.updates.last?.1 ?? 0, 0.5)
     }
 
-    func testCornerSlideFallbackUsesRightEdgeAction() {
+    func testTwoFingerSlideStartingInCornerUsesRightEdgeAction() {
         let (seekEngine, seekRecorder) = makeEngine {
             $0.rightEdge = .seek
             $0.sensitivity = 1.0
@@ -793,6 +943,7 @@ final class SlideEngineTests: XCTestCase {
         seekEngine.process(frame(at: 0.02, x: 0.95, y: 0.85))
         XCTAssertEqual(seekRecorder.scrubBegins, 1)
         XCTAssertEqual(seekRecorder.scrubUpdates.last ?? 0, -0.10 / 0.75, accuracy: 0.0001)
+        XCTAssertTrue(seekRecorder.cornerActions.isEmpty)
 
         let (mediaEngine, mediaRecorder) = makeEngine {
             $0.rightEdge = .media
@@ -800,6 +951,7 @@ final class SlideEngineTests: XCTestCase {
         mediaEngine.process(frame(at: 0.0, x: 0.95, y: 0.95))
         mediaEngine.process(frame(at: 0.02, x: 0.95, y: 0.85))
         XCTAssertEqual(mediaRecorder.commands, [.previous])
+        XCTAssertTrue(mediaRecorder.cornerActions.isEmpty)
     }
 
     func testDoubleTapMediaOnNonBottomEdgePlaysOrPauses() {

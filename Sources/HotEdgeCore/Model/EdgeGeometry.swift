@@ -24,13 +24,13 @@ public struct EdgeGeometry: Sendable {
     public var edgeWidth: Double
     /// Restrict the left/right edges to the lower quarter of the trackpad.
     public var bottomQuarterOnly: Bool
-    /// Size of the top-right corner used for Quick Mute.
+    /// Size of each corner square as a fraction of the trackpad dimensions.
     public var cornerSize: Double
 
     public init(edgeWidth: Double = 0.18, bottomQuarterOnly: Bool = false, cornerSize: Double = 0.16) {
         self.edgeWidth = min(max(edgeWidth, 0.05), 0.45)
         self.bottomQuarterOnly = bottomQuarterOnly
-        self.cornerSize = cornerSize
+        self.cornerSize = min(max(cornerSize, 0.05), 0.4)
     }
 
     public init(settings: Settings) {
@@ -68,11 +68,22 @@ public struct EdgeGeometry: Sendable {
         return best.edge
     }
 
-    /// The top-right corner region used for Quick Mute.
-    public func isQuickMuteCorner(_ point: CGPoint) -> Bool {
+    /// The corner region containing the point, if any.
+    public func corner(at point: CGPoint) -> Corner? {
         let x = Double(point.x)
         let y = Double(point.y)
-        return x >= 1 - cornerSize && y >= 1 - cornerSize
+        guard (0...1).contains(x), (0...1).contains(y) else { return nil }
+
+        let nearBottom = y <= cornerSize
+        let nearTop = y >= 1 - cornerSize
+        if x <= cornerSize {
+            if nearTop { return .topLeft }
+            if nearBottom { return .bottomLeft }
+        } else if x >= 1 - cornerSize {
+            if nearTop { return .topRight }
+            if nearBottom { return .bottomRight }
+        }
+        return nil
     }
 
     /// The span of primary-axis trackpad travel that maps onto a full gesture:

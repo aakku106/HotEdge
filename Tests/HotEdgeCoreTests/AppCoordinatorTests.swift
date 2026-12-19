@@ -192,6 +192,42 @@ final class AppCoordinatorTests: XCTestCase {
         func buzz(_ strength: HapticStrength) { buzzes.append(strength) }
     }
 
+    private final class StubSystemActions: SystemActionPerforming {
+        var lockResult = true
+        var showDesktopResult = true
+        var lowPowerResult = true
+        var completesLowPowerImmediately = true
+        private(set) var lockCalls = 0
+        private(set) var showDesktopCalls = 0
+        private(set) var lowPowerCalls = 0
+        private(set) var pendingLowPowerCompletions: [(Bool) -> Void] = []
+
+        func lockScreen() -> Bool {
+            lockCalls += 1
+            return lockResult
+        }
+
+        func showDesktop() -> Bool {
+            showDesktopCalls += 1
+            return showDesktopResult
+        }
+
+        func enableLowPowerMode(completion: @escaping (Bool) -> Void) {
+            lowPowerCalls += 1
+            if completesLowPowerImmediately {
+                completion(lowPowerResult)
+            } else {
+                pendingLowPowerCompletions.append(completion)
+            }
+        }
+
+        func completeLowPower(with succeeded: Bool) {
+            guard !pendingLowPowerCompletions.isEmpty else { return }
+            let completion = pendingLowPowerCompletions.removeFirst()
+            completion(succeeded)
+        }
+    }
+
     private struct Harness {
         let coordinator: AppCoordinator
         let store: SettingsStore
@@ -202,6 +238,7 @@ final class AppCoordinatorTests: XCTestCase {
         let mediaKeys: StubMediaKeys
         let nowPlaying: StubNowPlaying
         let haptics: StubHaptics
+        let systemActions: StubSystemActions
     }
 
     // MARK: - Helpers
@@ -220,6 +257,7 @@ final class AppCoordinatorTests: XCTestCase {
         let mediaKeys = StubMediaKeys()
         let nowPlaying = StubNowPlaying()
         let haptics = StubHaptics()
+        let systemActions = StubSystemActions()
         let coordinator = AppCoordinator(
             store: store,
             audio: audio,
@@ -228,7 +266,8 @@ final class AppCoordinatorTests: XCTestCase {
             freezer: freezer,
             mediaKeys: mediaKeys,
             nowPlaying: nowPlaying,
-            haptics: haptics
+            haptics: haptics,
+            systemActions: systemActions
         )
         return Harness(
             coordinator: coordinator,
@@ -239,7 +278,8 @@ final class AppCoordinatorTests: XCTestCase {
             freezer: freezer,
             mediaKeys: mediaKeys,
             nowPlaying: nowPlaying,
-            haptics: haptics
+            haptics: haptics,
+            systemActions: systemActions
         )
     }
 
@@ -272,6 +312,19 @@ final class AppCoordinatorTests: XCTestCase {
         TouchFrame(timestamp: time, contacts: [])
     }
 
+    private func doubleTapCorner(
+        on coordinator: AppCoordinator,
+        at time: TimeInterval,
+        x: Double,
+        y: Double
+    ) {
+        for index in 0..<2 {
+            let base = time + Double(index) * 0.15
+            coordinator.handle(singleFinger(at: base, x: x, y: y))
+            coordinator.handle(lift(at: base + 0.05))
+        }
+    }
+
     private func drainMainQueue() {
         let drained = expectation(description: "main queue drained")
         DispatchQueue.main.async { drained.fulfill() }
@@ -293,6 +346,143 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertTrue(harness.audio.setLevels.isEmpty)
         XCTAssertTrue(harness.hud.levels.isEmpty)
         XCTAssertEqual(harness.freezer.beginCount, 0)
+    }
+
+    // MARK: - One-finger corner actions
+
+    func testDefaultCornerDoubleTapsRunTheirActions() {
+        let corners: [(corner: Corner, x: Double, y: Double)] = [
+            (.topLeft, 0.05, 0.95),
+            (.topRight, 0.95, 0.95),
+            (.bottomLeft, 0.05, 0.05),
+            (.bottomRight, 0.95, 0.05)
+        ]
+
+        for entry in corners {
+            let harness = makeHarness()
+            doubleTapCorner(
+                on: harness.coordinator,
+                at: 0.0,
+                x: entry.x,
+                y: entry.y
+            )
+            drainMainQueue()
+
+            switch entry.corner {
+            case .topLeft:
+                XCTAssertEqual(harness.systemActions.lockCalls, 1)
+                XCTAssertTrue(harness.hud.messages.isEmpty)
+            case .topRight:
+                XCTAssertEqual(harness.audio.toggleMuteCount, 1)
+                XCTAssertTrue(harness.audio.isMuted)
+                XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+                XCTAssertEqual(harness.hud.levels.last?.muted, true)
+            case .bottomLeft:
+                XCTAssertEqual(harness.systemActions.lowPowerCalls, 1)
+                XCTAssertEqual(
+                    harness.hud.messages,
+                    ["Enabling Low Power Mode…", "Low Power Mode On"]
+                )
+            case .bottomRight:
+                XCTAssertEqual(harness.systemActions.showDesktopCalls, 1)
+                XCTAssertEqual(harness.hud.messages, ["Show Desktop"])
+            }
+            XCTAssertEqual(harness.haptics.buzzes, [.light])
+            XCTAssertTrue(harness.haptics.ticks.isEmpty)
+            XCTAssertEqual(harness.freezer.beginCount, 0)
+        }
+    }
+
+    func testLockScreenFailureShowsMessage() {
+        let harness = makeHarness()
+        harness.systemActions.lockResult = false
+        harness.coordinator.slideEngine(SlideEngine(), didRecognizeCornerAction: .lockScreen)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.systemActions.lockCalls, 1)
+        XCTAssertEqual(harness.hud.messages, ["Couldn't Lock Screen"])
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
+    }
+
+    func testShowDesktopFailureShowsMessage() {
+        let harness = makeHarness()
+        harness.systemActions.showDesktopResult = false
+        harness.coordinator.slideEngine(SlideEngine(), didRecognizeCornerAction: .showDesktop)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.systemActions.showDesktopCalls, 1)
+        XCTAssertEqual(harness.hud.messages, ["Couldn't Show Desktop"])
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
+    }
+
+    func testLowPowerModeFailureShowsMessage() {
+        let harness = makeHarness()
+        harness.systemActions.lowPowerResult = false
+        harness.coordinator.slideEngine(SlideEngine(), didRecognizeCornerAction: .lowPowerMode)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.systemActions.lowPowerCalls, 1)
+        XCTAssertEqual(
+            harness.hud.messages,
+            ["Enabling Low Power Mode…", "Couldn't Enable Low Power Mode"]
+        )
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
+    }
+
+    func testLowPowerModeShowsProgressUntilAsyncCompletion() {
+        let harness = makeHarness()
+        harness.systemActions.completesLowPowerImmediately = false
+        harness.coordinator.slideEngine(SlideEngine(), didRecognizeCornerAction: .lowPowerMode)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.hud.messages, ["Enabling Low Power Mode…"])
+        XCTAssertEqual(harness.systemActions.pendingLowPowerCompletions.count, 1)
+
+        harness.systemActions.completeLowPower(with: true)
+        drainMainQueue()
+
+        XCTAssertEqual(
+            harness.hud.messages,
+            ["Enabling Low Power Mode…", "Low Power Mode On"]
+        )
+    }
+
+    func testRemappedAndDisabledCornersRewireLiveGestures() {
+        let harness = makeHarness { store in
+            store.settings.topRightCornerAction = .showDesktop
+            store.settings.topLeftCornerEnabled = false
+        }
+        harness.coordinator.settingsDidChange()
+
+        doubleTapCorner(on: harness.coordinator, at: 0.0, x: 0.95, y: 0.95)
+        doubleTapCorner(on: harness.coordinator, at: 1.0, x: 0.05, y: 0.95)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.systemActions.showDesktopCalls, 1)
+        XCTAssertEqual(harness.systemActions.lockCalls, 0)
+        XCTAssertEqual(harness.audio.toggleMuteCount, 0)
+        XCTAssertEqual(harness.hud.messages, ["Show Desktop"])
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
+    }
+
+    func testPauseDropsQueuedCornerActionEvenAfterResume() {
+        let harness = makeHarness(configure: pausedStore)
+        let coordinator = harness.coordinator
+
+        doubleTapCorner(on: coordinator, at: 0.0, x: 0.95, y: 0.95)
+        coordinator.refreshPausedState(for: "com.example.paused")
+        coordinator.refreshPausedState(for: "com.example.other")
+        drainMainQueue()
+
+        XCTAssertEqual(harness.audio.toggleMuteCount, 0)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+        XCTAssertTrue(harness.haptics.buzzes.isEmpty)
+
+        doubleTapCorner(on: coordinator, at: 1.0, x: 0.95, y: 0.95)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.audio.toggleMuteCount, 1)
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
     }
 
     // MARK: - Pause and resume
@@ -623,7 +813,7 @@ final class AppCoordinatorTests: XCTestCase {
     // MARK: - Haptics
 
     func testMediaCommandsConfirmWithHapticBuzz() {
-        for command in [MediaCommand.playPause, .next, .previous, .mute] {
+        for command in [MediaCommand.playPause, .next, .previous] {
             let harness = makeHarness()
             harness.coordinator.slideEngine(SlideEngine(), didRecognize: command)
             drainMainQueue()
@@ -637,8 +827,6 @@ final class AppCoordinatorTests: XCTestCase {
                 XCTAssertEqual(harness.mediaKeys.commands, [.next])
             case .previous:
                 XCTAssertEqual(harness.mediaKeys.commands, [.previous])
-            case .mute:
-                XCTAssertEqual(harness.audio.toggleMuteCount, 1)
             }
         }
     }
@@ -718,7 +906,7 @@ final class AppCoordinatorTests: XCTestCase {
         harness.nowPlaying.response = NowPlayingController.Position(elapsed: 60, duration: 240)
         let coordinator = harness.coordinator
 
-        coordinator.slideEngine(SlideEngine(), didRecognize: .mute)
+        coordinator.slideEngine(SlideEngine(), didRecognizeCornerAction: .mute)
         drainMainQueue()
         XCTAssertEqual(harness.audio.toggleMuteCount, 1)
 

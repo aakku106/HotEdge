@@ -28,6 +28,76 @@ public enum EdgeAction: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 }
 
+/// One of the four corners of the trackpad. Coordinates follow `TouchContact`:
+/// x grows left → right and y grows bottom → top.
+public enum Corner: String, Codable, CaseIterable, Sendable, Identifiable {
+    case topLeft
+    case topRight
+    case bottomLeft
+    case bottomRight
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .topLeft: return "Top Left"
+        case .topRight: return "Top Right"
+        case .bottomLeft: return "Bottom Left"
+        case .bottomRight: return "Bottom Right"
+        }
+    }
+
+    public var title: String { "\(label) Corner" }
+
+    /// Lower-case hyphenated form used in explanatory sentences.
+    public var positionLabel: String {
+        switch self {
+        case .topLeft: return "top-left"
+        case .topRight: return "top-right"
+        case .bottomLeft: return "bottom-left"
+        case .bottomRight: return "bottom-right"
+        }
+    }
+}
+
+/// What a one-finger double-tap in a trackpad corner does.
+public enum CornerAction: String, Codable, CaseIterable, Sendable, Identifiable {
+    case mute
+    case lockScreen
+    case lowPowerMode
+    case showDesktop
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .mute: return "Mute / Unmute"
+        case .lockScreen: return "Lock Screen"
+        case .lowPowerMode: return "Enable Low Power Mode"
+        case .showDesktop: return "Show Desktop"
+        }
+    }
+
+    /// Compact label for the trackpad diagram.
+    public var shortLabel: String {
+        switch self {
+        case .mute: return "Mute"
+        case .lockScreen: return "Lock"
+        case .lowPowerMode: return "Low Power"
+        case .showDesktop: return "Desktop"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .mute: return "speaker.slash.fill"
+        case .lockScreen: return "lock.fill"
+        case .lowPowerMode: return "battery.50"
+        case .showDesktop: return "desktopcomputer"
+        }
+    }
+}
+
 public enum HapticStrength: String, Codable, CaseIterable, Sendable, Identifiable {
     case light
     case medium
@@ -129,8 +199,18 @@ public struct Settings: Codable, Equatable, Sendable {
     public var hapticsEnabled: Bool = true
     public var hapticStrength: HapticStrength = .light
 
+    // Corners
+    /// One-finger double-tap actions for each corner, independently configurable.
+    public var topLeftCornerAction: CornerAction = .lockScreen
+    public var topRightCornerAction: CornerAction = .mute
+    public var bottomLeftCornerAction: CornerAction = .lowPowerMode
+    public var bottomRightCornerAction: CornerAction = .showDesktop
+    public var topLeftCornerEnabled: Bool = true
+    public var topRightCornerEnabled: Bool = true
+    public var bottomLeftCornerEnabled: Bool = true
+    public var bottomRightCornerEnabled: Bool = true
+
     // Extras
-    public var quickMuteEnabled: Bool = true
     /// Flip the default skip direction on edges assigned Media.
     public var mediaStripReverse: Bool = false
     /// Double-tapping an edge assigned Media plays or pauses.
@@ -163,11 +243,13 @@ public struct Settings: Codable, Equatable, Sendable {
     public init() {}
 
     /// Pre-unification keys. The old top-edge seek and bottom media-strip
-    /// switches map onto their edge enabled flags; flipVerticalEdges and the
-    /// removed requireModifier and mediaStripOneFinger keys are ignored.
+    /// switches map onto their edge enabled flags, and Quick Mute maps onto
+    /// the top-right corner switch; flipVerticalEdges and the removed
+    /// requireModifier and mediaStripOneFinger keys are ignored.
     private enum LegacyCodingKeys: String, CodingKey {
         case topScrubEnabled
         case mediaStripEnabled
+        case quickMuteEnabled
     }
 
     /// Codable with forgiving decoding: missing keys fall back to the default
@@ -199,7 +281,17 @@ public struct Settings: Codable, Equatable, Sendable {
         fineControlWithModifiers = try c.decodeIfPresent(Bool.self, forKey: .fineControlWithModifiers) ?? d.fineControlWithModifiers
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? d.hapticsEnabled
         hapticStrength = try c.decodeIfPresent(HapticStrength.self, forKey: .hapticStrength) ?? d.hapticStrength
-        quickMuteEnabled = try c.decodeIfPresent(Bool.self, forKey: .quickMuteEnabled) ?? d.quickMuteEnabled
+        topLeftCornerAction = try c.decodeIfPresent(CornerAction.self, forKey: .topLeftCornerAction) ?? d.topLeftCornerAction
+        topRightCornerAction = try c.decodeIfPresent(CornerAction.self, forKey: .topRightCornerAction) ?? d.topRightCornerAction
+        bottomLeftCornerAction = try c.decodeIfPresent(CornerAction.self, forKey: .bottomLeftCornerAction) ?? d.bottomLeftCornerAction
+        bottomRightCornerAction = try c.decodeIfPresent(CornerAction.self, forKey: .bottomRightCornerAction) ?? d.bottomRightCornerAction
+        topLeftCornerEnabled = try c.decodeIfPresent(Bool.self, forKey: .topLeftCornerEnabled) ?? d.topLeftCornerEnabled
+        let legacyQuickMute = try legacy.decodeIfPresent(Bool.self, forKey: .quickMuteEnabled)
+        topRightCornerEnabled = try c.decodeIfPresent(Bool.self, forKey: .topRightCornerEnabled)
+            ?? legacyQuickMute
+            ?? d.topRightCornerEnabled
+        bottomLeftCornerEnabled = try c.decodeIfPresent(Bool.self, forKey: .bottomLeftCornerEnabled) ?? d.bottomLeftCornerEnabled
+        bottomRightCornerEnabled = try c.decodeIfPresent(Bool.self, forKey: .bottomRightCornerEnabled) ?? d.bottomRightCornerEnabled
         mediaStripReverse = try c.decodeIfPresent(Bool.self, forKey: .mediaStripReverse) ?? d.mediaStripReverse
         tapToPlayEnabled = try c.decodeIfPresent(Bool.self, forKey: .tapToPlayEnabled) ?? d.tapToPlayEnabled
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
@@ -333,6 +425,46 @@ public struct Settings: Codable, Equatable, Sendable {
         case .right: rightEdgeEnabled = enabled
         case .bottom: bottomEdgeEnabled = enabled
         case .top: topEdgeEnabled = enabled
+        }
+    }
+
+    /// The action configured for a corner double-tap.
+    public func action(for corner: Corner) -> CornerAction {
+        switch corner {
+        case .topLeft: return topLeftCornerAction
+        case .topRight: return topRightCornerAction
+        case .bottomLeft: return bottomLeftCornerAction
+        case .bottomRight: return bottomRightCornerAction
+        }
+    }
+
+    /// Assigns a corner double-tap action.
+    public mutating func setAction(_ action: CornerAction, for corner: Corner) {
+        switch corner {
+        case .topLeft: topLeftCornerAction = action
+        case .topRight: topRightCornerAction = action
+        case .bottomLeft: bottomLeftCornerAction = action
+        case .bottomRight: bottomRightCornerAction = action
+        }
+    }
+
+    /// Whether the given corner's double-tap action is enabled.
+    public func isCornerEnabled(_ corner: Corner) -> Bool {
+        switch corner {
+        case .topLeft: return topLeftCornerEnabled
+        case .topRight: return topRightCornerEnabled
+        case .bottomLeft: return bottomLeftCornerEnabled
+        case .bottomRight: return bottomRightCornerEnabled
+        }
+    }
+
+    /// Enables or disables a corner double-tap action.
+    public mutating func setCornerEnabled(_ enabled: Bool, for corner: Corner) {
+        switch corner {
+        case .topLeft: topLeftCornerEnabled = enabled
+        case .topRight: topRightCornerEnabled = enabled
+        case .bottomLeft: bottomLeftCornerEnabled = enabled
+        case .bottomRight: bottomRightCornerEnabled = enabled
         }
     }
 
