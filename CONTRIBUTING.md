@@ -26,7 +26,7 @@ toolchain, with no third-party Swift packages.
 git clone git@github.com:aakku106/HotEdge.git
 cd HotEdge
 swift build          # or: make build
-make test            # gesture engine, HUD layout, settings window, menu
+make test            # gesture engine, HUD, settings, music behavior, menu
 make run             # builds HotEdge.app and opens it
 ./scripts/install.sh # builds and installs to /Applications
 ```
@@ -47,7 +47,8 @@ Accessibility again — that is expected, not a bug.
 Sources/HotEdgeCore/
   Model/       Settings, edge geometry, SlideEngine (pure, fully unit-tested)
   Multitouch/  dlopen bindings for MultitouchSupport + TrackpadMonitor
-  System/      CoreAudio, DisplayServices, media keys, app launching, haptics, permissions
+  System/      CoreAudio, DisplayServices, media keys, Music Behavior sessions/Apple
+               Events, app launching, haptics, permissions
   UI/          Menu bar item, settings window, HUD
 Sources/HotEdge/     entry point, --dump-touches, --diagnose, --demo-hud
 Tests/HotEdgeCoreTests/
@@ -58,7 +59,9 @@ Two rules keep this maintainable:
 
 1. **Hardware behind a protocol.** Anything that talks to the system (`LevelController`,
    `StatusItemDataSource`, `SystemActionPerforming`, `ApplicationLaunching`,
-   `PermissionState`) is injectable, so tests never touch real hardware.
+   `PermissionState`, `MusicSessionControlling`, `YouTubePlaybackDetecting`) is
+   injectable, so tests never touch real hardware or trigger Accessibility/Automation
+   prompts.
 2. **Gestures are data.** `SlideEngine` takes `TouchFrame`s and emits events; no
    AppKit, no I/O. If you add a gesture, add frames to
    `Tests/HotEdgeCoreTests/SlideEngineTests.swift` instead of testing by hand.
@@ -74,12 +77,13 @@ open Snapshots
 
 That renders, at 2×, every HUD state (levels, muted, brightness, top-edge seek
 forward/backward, media glyphs and the "Nothing playing" message, light and
-dark) plus every settings tab in both appearances. Review the images, then
+dark) plus every settings tab and the Music Behavior subscreen (default and
+selected-sources layouts) in both appearances. Review the images, then
 commit only what changed.
 
 There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),
 settings content 540 wide with a 515 pt base height (measured height grows when a
-tab needs more; currently 704 pt on newer macOS), every control on the same trailing
+tab needs more; currently 716 pt on newer macOS), every control on the same trailing
 edge. If you change a metric on purpose, update `HUDMetrics`/`Layout` and the
 expectation together.
 

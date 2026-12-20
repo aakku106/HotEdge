@@ -27,6 +27,12 @@ final class SettingsTests: XCTestCase {
         settings.bottomRightCornerEnabled = false
         settings.showMenuBarIcon = false
         settings.appearance = .dark
+        settings.musicBehaviorEnabled = true
+        settings.musicYouTubePauseEnabled = false
+        settings.musicTriggerAppsEnabled = false
+        settings.musicTriggerApps = [MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger")]
+        settings.musicSourceMode = .selected
+        settings.musicSourceApps = [.spotify]
 
         let data = try JSONEncoder().encode(settings)
         let decoded = try JSONDecoder().decode(Settings.self, from: data)
@@ -61,6 +67,182 @@ final class SettingsTests: XCTestCase {
         for corner in Corner.allCases {
             XCTAssertTrue(settings.isCornerEnabled(corner), "\(corner) should be enabled by default")
         }
+    }
+
+    // MARK: - Music Behavior
+
+    func testMusicBehaviorDefaults() {
+        let settings = Settings()
+
+        XCTAssertFalse(settings.musicBehaviorEnabled)
+        XCTAssertTrue(settings.musicYouTubePauseEnabled)
+        XCTAssertTrue(settings.musicTriggerAppsEnabled)
+        XCTAssertTrue(settings.musicTriggerApps.isEmpty)
+        XCTAssertEqual(settings.musicSourceMode, .anyDetected)
+        XCTAssertEqual(settings.musicSourceApps, [.spotify, .music])
+        XCTAssertFalse(settings.hasMusicBehaviorWork)
+
+        XCTAssertEqual(MusicSourceMode.anyDetected.label, "Any Detected Media App")
+        XCTAssertEqual(MusicSourceMode.selected.label, "Selected Music Apps")
+        XCTAssertEqual(MusicBehaviorApp.spotify.bundleIdentifier, "com.spotify.client")
+        XCTAssertEqual(MusicBehaviorApp.music.bundleIdentifier, "com.apple.Music")
+    }
+
+    func testMusicBehaviorWorkRequiresEnabledTrigger() {
+        var settings = Settings()
+        settings.musicBehaviorEnabled = true
+        XCTAssertTrue(settings.hasMusicBehaviorWork, "YouTube detection is enabled by default")
+
+        settings.musicYouTubePauseEnabled = false
+        XCTAssertFalse(settings.hasMusicBehaviorWork, "No trigger apps yet")
+
+        settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger"))
+        XCTAssertTrue(settings.hasMusicBehaviorWork)
+
+        settings.musicTriggerAppsEnabled = false
+        XCTAssertFalse(settings.hasMusicBehaviorWork)
+
+        settings.musicTriggerAppsEnabled = true
+        settings.musicBehaviorEnabled = false
+        XCTAssertFalse(settings.hasMusicBehaviorWork)
+    }
+
+    func testMusicBehaviorHelpersAndRoundTrip() throws {
+        var settings = Settings()
+        let trigger = MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger")
+        let updatedTrigger = MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger Updated")
+        let customSource = MusicBehaviorApp(bundleIdentifier: "com.example.Player", name: "Player")
+
+        settings.addMusicTriggerApp(trigger)
+        settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "   ", name: "Blank"))
+        XCTAssertEqual(settings.musicTriggerApps, [trigger])
+        XCTAssertTrue(settings.isMusicTriggerApp(bundleIdentifier: "com.example.Trigger"))
+        XCTAssertFalse(settings.isMusicTriggerApp(bundleIdentifier: nil))
+        XCTAssertFalse(settings.isMusicTriggerApp(bundleIdentifier: "com.example.Other"))
+
+        settings.addMusicTriggerApp(updatedTrigger)
+        XCTAssertEqual(settings.musicTriggerApps, [updatedTrigger], "Adding an existing app updates it in place")
+
+        XCTAssertTrue(settings.isMusicSourceEligible(bundleIdentifier: "com.example.Any"))
+        XCTAssertTrue(settings.isMusicSourceEligible(bundleIdentifier: nil), "Any-detected mode accepts unidentified media")
+        settings.musicSourceMode = .selected
+        XCTAssertTrue(settings.isMusicSourceEligible(bundleIdentifier: "com.spotify.client"))
+        XCTAssertFalse(settings.isMusicSourceEligible(bundleIdentifier: "com.example.Any"))
+        XCTAssertFalse(settings.isMusicSourceEligible(bundleIdentifier: nil))
+
+        settings.musicSourceApps = []
+        settings.addMusicSourceApp(customSource)
+        settings.addMusicSourceApp(MusicBehaviorApp(bundleIdentifier: "", name: "Blank"))
+        settings.addMusicSourceApp(MusicBehaviorApp(bundleIdentifier: "com.example.Player", name: "Player Updated"))
+        XCTAssertEqual(
+            settings.musicSourceApps,
+            [MusicBehaviorApp(bundleIdentifier: "com.example.Player", name: "Player Updated")]
+        )
+        XCTAssertTrue(settings.isMusicSourceEligible(bundleIdentifier: "com.example.Player"))
+        XCTAssertFalse(settings.isMusicSourceEligible(bundleIdentifier: "com.spotify.client"))
+
+        settings.musicSourceApps.append(.spotify)
+        settings.musicTriggerApps = [updatedTrigger]
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(Settings.self, from: data)
+        XCTAssertEqual(decoded, settings)
+
+        settings.removeMusicTriggerApp(bundleIdentifier: "com.example.Trigger")
+        XCTAssertTrue(settings.musicTriggerApps.isEmpty)
+        settings.removeMusicSourceApp(bundleIdentifier: "com.spotify.client")
+        XCTAssertEqual(settings.musicSourceApps.map(\.bundleIdentifier), ["com.example.Player"])
+    }
+
+    func testForgivingMusicBehaviorDecodingSkipsBadEntries() throws {
+        let json = #"""
+        {
+            "sensitivity": 1.4,
+            "musicBehaviorEnabled": true,
+            "musicYouTubePauseEnabled": false,
+            "musicTriggerAppsEnabled": false,
+            "musicTriggerApps": [
+                {"bundleIdentifier": "com.example.Trigger", "name": "Trigger"},
+                {"name": "Missing ID"},
+                42,
+                {"bundleIdentifier": "com.example.Trigger", "name": "Duplicate"},
+                {"bundleIdentifier": "", "name": "Empty"}
+            ],
+            "musicSourceMode": "not-a-real-mode",
+            "musicSourceApps": [
+                {"bundleIdentifier": "com.apple.Music", "name": "Music"},
+                {"bundleIdentifier": "com.apple.Music", "name": "Duplicate"},
+                "broken"
+            ]
+        }
+        """#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+        let defaults = Settings()
+
+        XCTAssertEqual(decoded.sensitivity, 1.4)
+        XCTAssertTrue(decoded.musicBehaviorEnabled)
+        XCTAssertFalse(decoded.musicYouTubePauseEnabled)
+        XCTAssertFalse(decoded.musicTriggerAppsEnabled)
+        XCTAssertEqual(decoded.musicTriggerApps, [
+            MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger")
+        ])
+        XCTAssertEqual(decoded.musicSourceMode, defaults.musicSourceMode)
+        XCTAssertEqual(decoded.musicSourceApps, [.music])
+    }
+
+    func testMalformedMusicBehaviorArraysFallBackToDefaults() throws {
+        let json = #"{"musicTriggerApps": 42, "musicSourceApps": "nope", "musicSourceMode": 7}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+        let defaults = Settings()
+
+        XCTAssertEqual(decoded.musicTriggerApps, defaults.musicTriggerApps)
+        XCTAssertEqual(decoded.musicSourceApps, defaults.musicSourceApps)
+        XCTAssertEqual(decoded.musicSourceMode, defaults.musicSourceMode)
+    }
+
+    func testMusicBehaviorAppFromApplicationBundle() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HotEdgeMusicTests-\(UUID().uuidString)", isDirectory: true)
+        let appURL = root.appendingPathComponent("Custom Player.app", isDirectory: true)
+        let contents = appURL.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let plist: [String: Any] = [
+            "CFBundleIdentifier": "com.example.CustomPlayer",
+            "CFBundleDisplayName": "Custom Player"
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try data.write(to: contents.appendingPathComponent("Info.plist"))
+
+        let app = try XCTUnwrap(MusicBehaviorApp(applicationURL: appURL))
+        XCTAssertEqual(app.bundleIdentifier, "com.example.CustomPlayer")
+        XCTAssertEqual(app.name, "Custom Player")
+        XCTAssertNil(MusicBehaviorApp(applicationURL: root.appendingPathComponent("Missing.app")))
+    }
+
+    func testMusicBehaviorStorePersistsAcrossInstances() throws {
+        let suiteName = "io.github.aakku106.hotedge.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let store = SettingsStore(defaults: defaults)
+        store.settings.musicBehaviorEnabled = true
+        store.settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger"))
+        store.settings.musicSourceMode = .selected
+        store.settings.musicSourceApps = [.music]
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertTrue(reloaded.settings.musicBehaviorEnabled)
+        XCTAssertEqual(reloaded.settings.musicTriggerApps.map(\.bundleIdentifier), ["com.example.Trigger"])
+        XCTAssertEqual(reloaded.settings.musicSourceMode, .selected)
+        XCTAssertEqual(reloaded.settings.musicSourceApps, [.music])
+
+        reloaded.resetToDefaults()
+        XCTAssertEqual(reloaded.settings.musicTriggerApps, [])
+        XCTAssertEqual(reloaded.settings.musicSourceMode, .anyDetected)
+        XCTAssertEqual(reloaded.settings.musicSourceApps, [.spotify, .music])
     }
 
     /// Old settings files must keep working: unknown future keys are ignored and

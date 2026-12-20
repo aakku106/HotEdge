@@ -59,6 +59,7 @@ struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
     @Binding var selection: SettingsTab
+    @Binding var musicBehaviorShown: Bool
     var onQuit: () -> Void
 
     var body: some View {
@@ -66,7 +67,10 @@ struct SettingsView: View {
             tab: selection,
             store: store,
             permissionState: permissionState,
-            onQuit: onQuit
+            onQuit: onQuit,
+            musicBehaviorShown: musicBehaviorShown,
+            onShowMusicBehavior: { musicBehaviorShown = true },
+            onBackToGeneral: { musicBehaviorShown = false }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -85,7 +89,7 @@ struct SettingsTabBar: View {
             ForEach(SettingsTab.allCases) { tab in
                 let isSelected = model.selection == tab
                 Button {
-                    model.selection = tab
+                    model.select(tab)
                 } label: {
                     Text(tab.title)
                         .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
@@ -125,6 +129,9 @@ struct SettingsTabContent: View {
     @ObservedObject var permissionState: PermissionState
     var onQuit: () -> Void = { NSApp.terminate(nil) }
     var initialRegion: TrackpadRegion = .leftEdge
+    var musicBehaviorShown: Bool = false
+    var onShowMusicBehavior: () -> Void = {}
+    var onBackToGeneral: () -> Void = {}
 
     // @StateObject instead of @State: the @State macro needs a SwiftUI
     // plugin that only ships with full Xcode, not the Command Line Tools.
@@ -138,7 +145,12 @@ struct SettingsTabContent: View {
             case .edges: edgesForm
             case .media: mediaForm
             case .feel: feelForm
-            case .general: generalForm
+            case .general:
+                if musicBehaviorShown {
+                    musicBehaviorForm
+                } else {
+                    generalForm
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -384,9 +396,39 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Permissions")
             } footer: {
-                Text("Accessibility access lets HotEdge send the media keys used by Media edges and the three-finger tap. Volume, Brightness and Seek work without it.")
+                Text("Accessibility lets HotEdge send media keys; other gestures work without it.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Button(action: onShowMusicBehavior) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "music.note.list")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(HotEdgeTheme.accent)
+                            .frame(width: 20, height: 20)
+                            .background(
+                                HotEdgeTheme.accent.opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: 6)
+                            )
+                        Text("Automatic Music Pausing")
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        Text(musicBehaviorSummary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Music Behavior")
+                .accessibilityValue(musicBehaviorSummary)
+            } header: {
+                Text("Music Behavior")
             }
 
             Section {
@@ -428,7 +470,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Paused Apps")
             } footer: {
-                Text("HotEdge turns all gestures off while one of these apps is in front. Add games or drawing apps where edge touches happen by accident.")
+                Text("HotEdge turns gestures off while one of these apps is in front.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -462,7 +504,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Application")
             } footer: {
-                Text("HotEdge \(Self.appVersion) · based on SlideSense by shashvat1965, thank you! · MIT licensed")
+                Text("HotEdge \(Self.appVersion) · based on SlideSense · MIT licensed")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -483,15 +525,188 @@ struct SettingsTabContent: View {
         }
     }
 
+    // MARK: - Music Behavior
+
+    private var musicBehaviorForm: some View {
+        Form {
+            Section {
+                Toggle("Enable Music Behavior", isOn: $store.settings.musicBehaviorEnabled)
+                    .toggleStyle(.switch)
+            } header: {
+                Text("Music Behavior")
+            } footer: {
+                Text("Pauses background music while a trigger is active and resumes only what HotEdge paused. Music you paused yourself is left alone.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Pause for YouTube Playback", isOn: $store.settings.musicYouTubePauseEnabled)
+                    .toggleStyle(.switch)
+            } header: {
+                Text("YouTube Playback")
+            } footer: {
+                Text("Local, separate from app triggers. Watches Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium for playing YouTube; Firefox and unavailable sessions are skipped.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(!store.settings.musicBehaviorEnabled)
+
+            Section {
+                Toggle(
+                    "Pause for Selected Applications",
+                    isOn: $store.settings.musicTriggerAppsEnabled
+                )
+                .toggleStyle(.switch)
+                Group {
+                    if store.settings.musicTriggerApps.isEmpty {
+                        Text("No trigger apps selected.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(store.settings.musicTriggerApps) { app in
+                            musicAppRow(app) {
+                                store.settings.removeMusicTriggerApp(bundleIdentifier: app.bundleIdentifier)
+                            }
+                        }
+                    }
+                }
+                .disabled(!store.settings.musicTriggerAppsEnabled)
+            } header: {
+                musicSectionHeader(
+                    "Selected Applications",
+                    buttonTitle: "Add App…",
+                    enabled: store.settings.musicBehaviorEnabled && store.settings.musicTriggerAppsEnabled
+                ) {
+                    chooseMusicApps(for: .triggers)
+                }
+            } footer: {
+                Text("Pauses music when one of these apps opens or activates. Resumes when another app activates or it quits.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(!store.settings.musicBehaviorEnabled)
+
+            Section {
+                LabeledContent("Pause Music From") {
+                    Picker("Pause Music From", selection: $store.settings.musicSourceMode) {
+                        ForEach(MusicSourceMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+                if store.settings.musicSourceMode == .selected {
+                    if store.settings.musicSourceApps.isEmpty {
+                        Text("No music apps selected. Nothing will be paused.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(store.settings.musicSourceApps) { app in
+                            musicAppRow(app) {
+                                store.settings.removeMusicSourceApp(bundleIdentifier: app.bundleIdentifier)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                if store.settings.musicSourceMode == .selected {
+                    musicSectionHeader(
+                        "Music Sources",
+                        buttonTitle: "Add Music App…",
+                        enabled: store.settings.musicBehaviorEnabled
+                    ) {
+                        chooseMusicApps(for: .sources)
+                    }
+                } else {
+                    Text("Music Sources")
+                }
+            } footer: {
+                Text(musicSourceFootnote)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(!store.settings.musicBehaviorEnabled)
+        }
+        .formStyle(.grouped)
+        .alert(appPickerState.failureTitle, isPresented: $appPickerState.isFailureShown) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(appPickerState.failureMessage)
+        }
+    }
+
+    private func musicSectionHeader(
+        _ title: String,
+        buttonTitle: String,
+        enabled: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+            Spacer()
+            Button(buttonTitle, action: action)
+                .buttonStyle(.borderless)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(enabled ? HotEdgeTheme.accent : Color.secondary.opacity(0.6))
+                .disabled(!enabled)
+        }
+    }
+
+    private var musicBehaviorSummary: String {
+        let settings = store.settings
+        guard settings.musicBehaviorEnabled else { return "Off" }
+        var parts: [String] = []
+        if settings.musicYouTubePauseEnabled {
+            parts.append("YouTube")
+        }
+        if settings.musicTriggerAppsEnabled, !settings.musicTriggerApps.isEmpty {
+            let count = settings.musicTriggerApps.count
+            parts.append(count == 1 ? "1 app" : "\(count) apps")
+        }
+        guard !parts.isEmpty else { return "On · no triggers selected" }
+        return "On · " + parts.joined(separator: ", ")
+    }
+
+    private var musicSourceFootnote: String {
+        switch store.settings.musicSourceMode {
+        case .anyDetected:
+            return "Pauses whichever media app is playing, except the browser or app that triggered it."
+        case .selected:
+            return "Pauses only the selected music apps."
+        }
+    }
+
+    private func musicAppRow(
+        _ app: MusicBehaviorApp,
+        onRemove: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 8) {
+            Image(nsImage: AppIcon.image(forBundleIdentifier: app.bundleIdentifier))
+                .resizable()
+                .frame(width: 20, height: 20)
+            Text(app.name)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button(action: onRemove) {
+                Image(systemName: "minus.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help("Remove \(app.name) (\(app.bundleIdentifier))")
+            .accessibilityLabel("Remove \(app.name)")
+        }
+    }
+
     private var startupAndMenuBarFootnote: String {
         if store.isDeveloperBuild {
             return "XHotEdge is a local developer test build; it never opens at login and always keeps its menu bar icon visible."
         }
-        let menuBar = "With the menu bar icon hidden, HotEdge keeps working; open HotEdge again from Finder, Spotlight, or Launchpad to get back to these settings."
+        let menuBar = "If the menu bar icon is hidden, reopen HotEdge from Finder or Spotlight for settings."
         if LoginItem.isSupported {
             return "Open at Login launches HotEdge when you log in. " + menuBar
         }
-        return "Open at Login is available when HotEdge runs from an app bundle. " + menuBar
+        return "Open at Login needs an app bundle. " + menuBar
     }
 
     // MARK: - Controls
@@ -533,6 +748,54 @@ struct SettingsTabContent: View {
         appPickerState.failureTitle = "Couldn’t Choose App"
         appPickerState.failureMessage = message
         appPickerState.isFailureShown = true
+    }
+
+    private enum MusicAppList {
+        case triggers
+        case sources
+    }
+
+    private func chooseMusicApps(for list: MusicAppList) {
+        let panel = NSOpenPanel()
+        switch list {
+        case .triggers:
+            panel.title = "Selected Applications"
+            panel.message = "Choose apps that should pause background music when opened or active."
+        case .sources:
+            panel.title = "Music Sources"
+            panel.message = "Choose music apps that HotEdge may pause."
+        }
+        panel.prompt = "Add"
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        guard panel.runModal() == .OK else { return }
+
+        var updated = store.settings
+        var failed: [String] = []
+        for url in panel.urls {
+            guard let app = MusicBehaviorApp(applicationURL: url) else {
+                failed.append(url.deletingPathExtension().lastPathComponent)
+                continue
+            }
+            switch list {
+            case .triggers:
+                updated.addMusicTriggerApp(app)
+            case .sources:
+                updated.addMusicSourceApp(app)
+            }
+        }
+        store.settings = updated
+
+        if !failed.isEmpty {
+            appPickerState.failureTitle = "Couldn’t Add App"
+            appPickerState.failureMessage = failed.count == 1
+                ? "“\(failed[0])” has no bundle identifier, so HotEdge can’t use it."
+                : "These apps have no bundle identifier, so HotEdge can’t use them: \(failed.joined(separator: ", "))."
+            appPickerState.isFailureShown = true
+        }
     }
 
     private static let middleAppEdgeOrder: [Edge] = [.left, .right, .top, .bottom]

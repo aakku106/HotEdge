@@ -295,6 +295,104 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertTrue(persisted.isMiddleEnabled(.bottom))
     }
 
+    func testMusicBehaviorNavigationWithinGeneralTab() {
+        let fixture = makeFixture()
+        let controller = SettingsWindowController(store: fixture.store)
+        let window = controller.prepareWindow()
+        let windowCount = NSApp.windows.count
+
+        XCTAssertFalse(controller.isShowingMusicBehavior)
+
+        controller.showMusicBehavior()
+        XCTAssertEqual(controller.selectedTab, .general)
+        XCTAssertTrue(controller.isShowingMusicBehavior)
+        XCTAssertTrue(controller.prepareWindow() === window, "Music Behavior must stay inside the existing Settings window")
+        XCTAssertEqual(NSApp.windows.count, windowCount)
+
+        controller.selectTab(.general)
+        XCTAssertEqual(controller.selectedTab, .general)
+        XCTAssertFalse(controller.isShowingMusicBehavior, "Selecting General returns to the root General screen")
+
+        controller.showMusicBehavior()
+        XCTAssertTrue(controller.isShowingMusicBehavior)
+
+        controller.selectTab(.edges)
+        XCTAssertEqual(controller.selectedTab, .edges)
+        XCTAssertFalse(controller.isShowingMusicBehavior)
+
+        controller.selectTab(.general)
+        XCTAssertEqual(controller.selectedTab, .general)
+        XCTAssertFalse(controller.isShowingMusicBehavior)
+    }
+
+    func testMusicBehaviorScreenFitsWithoutClipping() {
+        let fixture = makeFixture()
+        let permissionState = PermissionState(isTrusted: true)
+        let controller = SettingsWindowController(store: fixture.store)
+        let window = controller.prepareWindow()
+        let contentHeight = window.contentLayoutRect.height
+
+        XCTAssertLessThanOrEqual(
+            contentHeight,
+            SettingsWindowController.Layout.maximumHeight + 1,
+            "The window must stay within the height cap"
+        )
+
+        let defaultHeight = SettingsWindowController.regionFittingHeight(
+            of: .general,
+            region: .leftEdge,
+            store: fixture.store,
+            permissionState: permissionState,
+            musicBehaviorShown: true
+        )
+        XCTAssertLessThanOrEqual(
+            defaultHeight,
+            contentHeight + 0.5,
+            "Music Behavior (default) needs \(defaultHeight) pt but the window only offers \(contentHeight) pt"
+        )
+
+        let selectedFixture = makeFixture()
+        selectedFixture.store.settings.musicBehaviorEnabled = true
+        selectedFixture.store.settings.musicSourceMode = .selected
+        selectedFixture.store.settings.musicSourceApps = [.spotify, .music]
+        selectedFixture.store.settings.addMusicTriggerApp(
+            MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
+        )
+        let selectedHeight = SettingsWindowController.regionFittingHeight(
+            of: .general,
+            region: .leftEdge,
+            store: selectedFixture.store,
+            permissionState: permissionState,
+            musicBehaviorShown: true
+        )
+        XCTAssertLessThanOrEqual(
+            selectedHeight,
+            contentHeight + 0.5,
+            "Music Behavior (selected) needs \(selectedHeight) pt but the window only offers \(contentHeight) pt"
+        )
+    }
+
+    func testMusicBehaviorSettingsWriteThroughToStore() throws {
+        let fixture = makeFixture()
+        let trigger = MusicBehaviorApp(bundleIdentifier: "us.zoom.xos", name: "Zoom")
+        let source = MusicBehaviorApp(bundleIdentifier: "com.example.Player", name: "Player")
+
+        fixture.store.settings.musicBehaviorEnabled = true
+        fixture.store.settings.musicYouTubePauseEnabled = false
+        fixture.store.settings.musicTriggerAppsEnabled = true
+        fixture.store.settings.addMusicTriggerApp(trigger)
+        fixture.store.settings.musicSourceMode = .selected
+        fixture.store.settings.musicSourceApps = [source]
+
+        let persisted = try XCTUnwrap(persistedSettings(fixture))
+        XCTAssertTrue(persisted.musicBehaviorEnabled)
+        XCTAssertFalse(persisted.musicYouTubePauseEnabled)
+        XCTAssertTrue(persisted.musicTriggerAppsEnabled)
+        XCTAssertEqual(persisted.musicTriggerApps, [trigger])
+        XCTAssertEqual(persisted.musicSourceMode, .selected)
+        XCTAssertEqual(persisted.musicSourceApps, [source])
+    }
+
     func testEveryConfiguratorRegionAndActionFitsWithoutClipping() {
         let fixture = makeFixture()
         let permissionState = PermissionState(isTrusted: true)
@@ -550,5 +648,64 @@ final class SettingsWindowTests: XCTestCase {
         let url = base.appendingPathComponent("settings-general-granted-dark.png")
         try png.write(to: url)
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    /// Renders the Music Behavior screen in its default (disabled/any-detected)
+    /// and expanded (enabled/selected-sources with trigger app) states.
+    func testWritesMusicBehaviorSnapshots() throws {
+        guard let directory = ProcessInfo.processInfo.environment["HOTEDGE_SNAPSHOT_DIR"] else {
+            throw XCTSkip("HOTEDGE_SNAPSHOT_DIR is not set")
+        }
+
+        let base = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        let defaultFixture = makeFixture()
+        let defaultController = SettingsWindowController(store: defaultFixture.store)
+        let defaultWindow = defaultController.prepareWindow()
+        defaultWindow.isReleasedWhenClosed = false
+        defaultWindow.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        defaultWindow.orderBack(nil)
+        defer { defaultWindow.orderOut(nil) }
+
+        defaultController.showMusicBehavior()
+        for (appearance, suffix) in [
+            (NSAppearance.Name.aqua, "light"),
+            (NSAppearance.Name.darkAqua, "dark")
+        ] {
+            defaultWindow.appearance = NSAppearance(named: appearance)
+            try writeSnapshot(
+                of: defaultWindow,
+                to: base,
+                named: "settings-music-behavior-\(suffix).png"
+            )
+        }
+
+        let selectedFixture = makeFixture()
+        selectedFixture.store.settings.musicBehaviorEnabled = true
+        selectedFixture.store.settings.musicSourceMode = .selected
+        selectedFixture.store.settings.musicSourceApps = [.spotify, .music]
+        selectedFixture.store.settings.addMusicTriggerApp(
+            MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
+        )
+        let selectedController = SettingsWindowController(store: selectedFixture.store)
+        let selectedWindow = selectedController.prepareWindow()
+        selectedWindow.isReleasedWhenClosed = false
+        selectedWindow.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        selectedWindow.orderBack(nil)
+        defer { selectedWindow.orderOut(nil) }
+
+        selectedController.showMusicBehavior()
+        for (appearance, suffix) in [
+            (NSAppearance.Name.aqua, "light"),
+            (NSAppearance.Name.darkAqua, "dark")
+        ] {
+            selectedWindow.appearance = NSAppearance(named: appearance)
+            try writeSnapshot(
+                of: selectedWindow,
+                to: base,
+                named: "settings-music-behavior-selected-\(suffix).png"
+            )
+        }
     }
 }

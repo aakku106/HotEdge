@@ -15,6 +15,9 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private let haptics: any HapticPerforming
     private let systemActions: any SystemActionPerforming
     private let appLauncher: any ApplicationLaunching
+    private let musicSession: any MusicSessionControlling
+    let musicBehavior: MusicBehaviorController
+    private var activeBundleIdentifier: String?
 
     private var statusItem: StatusItemController!
     private var settingsWindow: SettingsWindowController!
@@ -63,7 +66,9 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             nowPlaying: NowPlayingController.shared,
             haptics: Haptics.shared,
             systemActions: SystemActionController.shared,
-            appLauncher: ApplicationLaunchController.shared
+            appLauncher: ApplicationLaunchController.shared,
+            musicSession: SystemMusicSessionController.shared,
+            youTubeDetector: YouTubePlaybackDetector.shared
         )
     }
 
@@ -78,7 +83,9 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         nowPlaying: any NowPlayingControlling,
         haptics: any HapticPerforming,
         systemActions: any SystemActionPerforming = SystemActionController.shared,
-        appLauncher: any ApplicationLaunching = ApplicationLaunchController.shared
+        appLauncher: any ApplicationLaunching = ApplicationLaunchController.shared,
+        musicSession: any MusicSessionControlling = SystemMusicSessionController.shared,
+        youTubeDetector: any YouTubePlaybackDetecting = YouTubePlaybackDetector.shared
     ) {
         self.store = store
         self.audio = audio
@@ -90,6 +97,12 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         self.haptics = haptics
         self.systemActions = systemActions
         self.appLauncher = appLauncher
+        self.musicSession = musicSession
+        self.musicBehavior = MusicBehaviorController(
+            store: store,
+            mediaSession: musicSession,
+            youTubeDetector: youTubeDetector
+        )
         super.init()
 
         engine.delegate = self
@@ -146,15 +159,41 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
                 queue: .main
             ) { [weak self] notification in
                 let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                self?.refreshPausedState(
-                    for: app?.bundleIdentifier ?? NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-                )
+                let bundleIdentifier = app?.bundleIdentifier
+                    ?? NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                self?.handleApplicationDidActivate(bundleIdentifier)
+            }
+        )
+
+        observers.append(
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didLaunchApplicationNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                self?.handleApplicationDidLaunch(app?.bundleIdentifier)
+            }
+        )
+
+        observers.append(
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didTerminateApplicationNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                self?.handleApplicationDidTerminate(app?.bundleIdentifier)
             }
         )
 
         refreshSnapshot()
         refreshPausedState()
         schedulePauseExpiry()
+        musicBehavior.start()
+        let initialFrontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        activeBundleIdentifier = initialFrontmost
+        musicBehavior.applicationDidActivate(initialFrontmost)
         if store.settings.enabled {
             startMonitoring()
         }
@@ -187,6 +226,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     }
 
     public func stop() {
+        musicBehavior.stop()
         audio.onChange = nil
         audio.stopObserving()
         statusItem?.willOpen = nil
@@ -443,10 +483,27 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         }
     }
 
+    // MARK: - Application events
+
+    func handleApplicationDidActivate(_ bundleIdentifier: String?) {
+        activeBundleIdentifier = bundleIdentifier
+        refreshPausedState(for: bundleIdentifier)
+        musicBehavior.applicationDidActivate(bundleIdentifier)
+    }
+
+    func handleApplicationDidLaunch(_ bundleIdentifier: String?) {
+        musicBehavior.applicationDidLaunch(bundleIdentifier)
+    }
+
+    func handleApplicationDidTerminate(_ bundleIdentifier: String?) {
+        musicBehavior.applicationDidTerminate(bundleIdentifier)
+    }
+
     func settingsDidChange() {
         refreshSnapshot()
         refreshPausedState()
         schedulePauseExpiry()
+        musicBehavior.settingsDidChange()
 
         let settings = store.settings
         if settings.enabled {
@@ -581,7 +638,7 @@ extension AppCoordinator: SlideEngineDelegate {
             self.invalidateScrubFeedback()
             switch command {
             case .playPause:
-                self.mediaKeys.send(.playPause)
+                self.toggleActivePlayPause()
                 self.hud.showMedia(.playPause)
             case .next:
                 self.mediaKeys.send(.next)
@@ -653,6 +710,17 @@ extension AppCoordinator: SlideEngineDelegate {
                     DispatchQueue.main.async(execute: finish)
                 }
             }
+        }
+    }
+
+    private func toggleActivePlayPause() {
+        guard let active = activeBundleIdentifier, !active.isEmpty else {
+            mediaKeys.send(.playPause)
+            return
+        }
+        musicSession.togglePlayPause(for: active) { [weak self] handled in
+            guard let self, !handled else { return }
+            self.mediaKeys.send(.playPause)
         }
     }
 

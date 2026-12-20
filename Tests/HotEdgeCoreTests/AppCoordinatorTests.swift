@@ -250,6 +250,57 @@ final class AppCoordinatorTests: XCTestCase {
         }
     }
 
+    private final class StubMusicSession: MusicSessionControlling {
+        var sessions: [MusicSession] = []
+        var togglePlayPauseResult = false
+        private(set) var fetchCandidates: [[String]] = []
+        private(set) var paused: [MusicSession] = []
+        private(set) var resumed: [MusicSession] = []
+        private(set) var toggledBundleIdentifiers: [String] = []
+
+        func fetchSessions(
+            candidateBundleIdentifiers: [String],
+            completion: @escaping ([MusicSession]) -> Void
+        ) {
+            fetchCandidates.append(candidateBundleIdentifiers)
+            completion(sessions)
+        }
+
+        func pause(_ session: MusicSession, completion: @escaping (Bool) -> Void) {
+            paused.append(session)
+            mark(session, playing: false)
+            completion(true)
+        }
+
+        func resume(_ session: MusicSession, completion: @escaping (Bool) -> Void) {
+            resumed.append(session)
+            mark(session, playing: true)
+            completion(true)
+        }
+
+        func togglePlayPause(for bundleIdentifier: String, completion: @escaping (Bool) -> Void) {
+            toggledBundleIdentifiers.append(bundleIdentifier)
+            completion(togglePlayPauseResult)
+        }
+
+        private func mark(_ session: MusicSession, playing: Bool) {
+            for index in sessions.indices
+            where sessions[index].bundleIdentifier == session.bundleIdentifier {
+                sessions[index].isPlaying = playing
+            }
+        }
+    }
+
+    private final class StubYouTubeDetector: YouTubePlaybackDetecting {
+        var status: YouTubePlaybackStatus?
+        private(set) var fetchCount = 0
+
+        func fetchStatus(_ completion: @escaping (YouTubePlaybackStatus?) -> Void) {
+            fetchCount += 1
+            completion(status)
+        }
+    }
+
     private struct Harness {
         let coordinator: AppCoordinator
         let store: SettingsStore
@@ -262,6 +313,8 @@ final class AppCoordinatorTests: XCTestCase {
         let haptics: StubHaptics
         let systemActions: StubSystemActions
         let appLauncher: StubAppLauncher
+        let musicSession: StubMusicSession
+        let youTubeDetector: StubYouTubeDetector
     }
 
     // MARK: - Helpers
@@ -282,6 +335,8 @@ final class AppCoordinatorTests: XCTestCase {
         let haptics = StubHaptics()
         let systemActions = StubSystemActions()
         let appLauncher = StubAppLauncher()
+        let musicSession = StubMusicSession()
+        let youTubeDetector = StubYouTubeDetector()
         let coordinator = AppCoordinator(
             store: store,
             audio: audio,
@@ -292,7 +347,9 @@ final class AppCoordinatorTests: XCTestCase {
             nowPlaying: nowPlaying,
             haptics: haptics,
             systemActions: systemActions,
-            appLauncher: appLauncher
+            appLauncher: appLauncher,
+            musicSession: musicSession,
+            youTubeDetector: youTubeDetector
         )
         return Harness(
             coordinator: coordinator,
@@ -305,7 +362,9 @@ final class AppCoordinatorTests: XCTestCase {
             nowPlaying: nowPlaying,
             haptics: haptics,
             systemActions: systemActions,
-            appLauncher: appLauncher
+            appLauncher: appLauncher,
+            musicSession: musicSession,
+            youTubeDetector: youTubeDetector
         )
     }
 
@@ -1308,5 +1367,146 @@ final class AppCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(harness.audio.setLevels.count, 1)
         XCTAssertEqual(freezer.beginCount, 2)
+    }
+
+    // MARK: - Music Behavior
+
+    private func configureMusicBehavior(
+        _ store: SettingsStore,
+        trigger: MusicBehaviorApp
+    ) {
+        store.settings.enabled = false
+        store.settings.openAtLogin = false
+        store.settings.musicBehaviorEnabled = true
+        store.settings.musicYouTubePauseEnabled = false
+        store.settings.addMusicTriggerApp(trigger)
+    }
+
+    private func spotifySession() -> MusicSession {
+        MusicSession(
+            isPlaying: true,
+            bundleIdentifier: "com.spotify.client",
+            title: "Song",
+            artist: "Artist"
+        )
+    }
+
+    func testMusicBehaviorApplicationEventsRouteThroughCoordinator() {
+        let trigger = MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger")
+        let harness = makeHarness { configureMusicBehavior($0, trigger: trigger) }
+        harness.musicSession.sessions = [spotifySession()]
+
+        harness.coordinator.musicBehavior.start()
+        harness.coordinator.handleApplicationDidActivate(trigger.bundleIdentifier)
+        XCTAssertEqual(harness.musicSession.paused, [spotifySession()])
+
+        harness.coordinator.handleApplicationDidActivate("com.apple.finder")
+        XCTAssertEqual(harness.musicSession.resumed, [spotifySession()])
+    }
+
+    func testMusicBehaviorLaunchAndTerminateEventsRouteThroughCoordinator() {
+        let trigger = MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger")
+        let harness = makeHarness { configureMusicBehavior($0, trigger: trigger) }
+        harness.musicSession.sessions = [spotifySession()]
+
+        harness.coordinator.musicBehavior.start()
+        harness.coordinator.handleApplicationDidActivate("com.apple.finder")
+        harness.coordinator.handleApplicationDidLaunch(trigger.bundleIdentifier)
+        XCTAssertEqual(harness.musicSession.paused, [spotifySession()])
+
+        harness.coordinator.handleApplicationDidTerminate(trigger.bundleIdentifier)
+        XCTAssertEqual(harness.musicSession.resumed, [spotifySession()])
+    }
+
+    func testCoordinatorSettingsDidChangeRoutesToMusicBehavior() {
+        let trigger = MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger")
+        let harness = makeHarness { configureMusicBehavior($0, trigger: trigger) }
+        harness.musicSession.sessions = [spotifySession()]
+
+        harness.coordinator.musicBehavior.start()
+        harness.coordinator.handleApplicationDidActivate(trigger.bundleIdentifier)
+        XCTAssertEqual(harness.musicSession.paused, [spotifySession()])
+
+        harness.store.settings.musicBehaviorEnabled = false
+        harness.coordinator.settingsDidChange()
+        XCTAssertEqual(harness.musicSession.resumed, [spotifySession()])
+    }
+
+    func testCoordinatorStopRoutesToMusicBehavior() {
+        let trigger = MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger")
+        let harness = makeHarness { configureMusicBehavior($0, trigger: trigger) }
+        harness.musicSession.sessions = [spotifySession()]
+
+        harness.coordinator.musicBehavior.start()
+        harness.coordinator.handleApplicationDidActivate(trigger.bundleIdentifier)
+        XCTAssertEqual(harness.musicSession.paused, [spotifySession()])
+
+        harness.coordinator.stop()
+        XCTAssertEqual(harness.musicSession.resumed, [spotifySession()])
+    }
+
+    func testMusicBehaviorYouTubeDetectionUsesInjectedDetector() {
+        let harness = makeHarness { store in
+            store.settings.enabled = false
+            store.settings.openAtLogin = false
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.musicSession.sessions = [
+            MusicSession(
+                isPlaying: true,
+                bundleIdentifier: "com.apple.Safari",
+                title: "Video - YouTube",
+                artist: nil
+            ),
+            spotifySession()
+        ]
+        harness.youTubeDetector.status = YouTubePlaybackStatus(
+            isPlaying: true,
+            browserBundleIdentifier: "com.apple.Safari",
+            url: "https://www.youtube.com/watch?v=abc",
+            title: "Video - YouTube"
+        )
+
+        harness.coordinator.musicBehavior.start()
+        XCTAssertGreaterThan(harness.youTubeDetector.fetchCount, 0)
+        XCTAssertEqual(harness.musicSession.paused, [spotifySession()])
+
+        harness.youTubeDetector.status = YouTubePlaybackStatus(
+            isPlaying: false,
+            browserBundleIdentifier: "com.apple.Safari",
+            url: "https://www.youtube.com/watch?v=abc",
+            title: "Video - YouTube"
+        )
+        harness.coordinator.musicBehavior.poll()
+        XCTAssertEqual(harness.musicSession.resumed, [spotifySession()])
+    }
+
+    func testPlayPauseTargetsActiveAppAndSkipsGlobalMediaKeyWhenHandled() {
+        let harness = makeHarness()
+        harness.musicSession.togglePlayPauseResult = true
+
+        harness.coordinator.handleApplicationDidActivate("com.spotify.client")
+        harness.coordinator.slideEngine(SlideEngine(), didRecognize: .playPause)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.musicSession.toggledBundleIdentifiers, ["com.spotify.client"])
+        XCTAssertTrue(
+            harness.mediaKeys.commands.isEmpty,
+            "Global media key must not fire when the active app handled play/pause"
+        )
+        XCTAssertEqual(harness.hud.media, [.playPause])
+    }
+
+    func testPlayPauseFallsBackToGlobalMediaKeyWhenActiveAppIsUnhandled() {
+        let harness = makeHarness()
+        harness.musicSession.togglePlayPauseResult = false
+
+        harness.coordinator.handleApplicationDidActivate("com.apple.finder")
+        harness.coordinator.slideEngine(SlideEngine(), didRecognize: .playPause)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.musicSession.toggledBundleIdentifiers, ["com.apple.finder"])
+        XCTAssertEqual(harness.mediaKeys.commands, [.playPause])
+        XCTAssertEqual(harness.hud.media, [.playPause])
     }
 }

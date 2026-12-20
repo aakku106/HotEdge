@@ -51,7 +51,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 196 tests, 4 skipped. The 4 skipped are opt-in snapshot tests gated on
+`swift test` passes: 258 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -76,8 +76,12 @@ no third-party dependencies.
   over Media edge double-tap play/pause. Legacy `topScrubEnabled`/`mediaStripEnabled` map
   onto the top/bottom enabled flags, legacy `quickMuteEnabled` maps onto
   `topRightCornerEnabled` (new key wins), and the removed `flipVerticalEdges`,
-  `requireModifier` and `mediaStripOneFinger` keys are ignored. Add gesture tests to
-  `SlideEngineTests` instead of testing by hand.
+  `requireModifier` and `mediaStripOneFinger` keys are ignored. Music Behavior
+  settings use forgiving decoding too: `musicBehaviorEnabled` defaults false,
+  `musicYouTubePauseEnabled` and `musicTriggerAppsEnabled` default true,
+  `musicTriggerApps` defaults empty, `musicSourceMode` defaults to `.anyDetected`,
+  and `musicSourceApps` defaults to Spotify and Music; malformed entries are
+  skipped. Add gesture tests to `SlideEngineTests` instead of testing by hand.
 - `Sources/HotEdgeCore/Multitouch/`: `dlopen`s private `MultitouchSupport.framework`;
   hardcoded 96-byte `MTTouch` layout; normalized 0…1 coords with y toward the screen.
 - `Sources/HotEdgeCore/System/`: CoreAudio volume, private `DisplayServices` brightness
@@ -88,34 +92,49 @@ no third-party dependencies.
   Power Mode via `/usr/bin/pmset -a lowpowermode 1` using passwordless `sudo -n` or an
   administrator-privilege `/usr/bin/osascript` prompt. Middle-edge app launches go through
   `ApplicationLaunching` (`ApplicationLaunchController` in production), which opens the
-  bundle via `NSWorkspace`. **No networking in the app**: HotEdge is deliberately local
-  and private — do not add network calls, analytics or telemetry (the GitHub updater was
-  removed).
+  bundle via `NSWorkspace`. Music Behavior lives here too: `MusicBehaviorController`
+  pauses/resumes owned media sessions with trigger-episode tracking and manual-override
+  protection, `SystemMusicSessionController` reads the local Now Playing session plus
+  candidate music apps and sends targeted AppleScript/MediaRemote commands,
+  `YouTubePlaybackDetector` checks supported browser tabs locally (Safari, Chrome, Arc,
+  Brave, Edge, Vivaldi, Opera, Chromium; Firefox skipped) via Apple Events with Now
+  Playing fallback, and `NowPlayingController` supplies playback state. `scripts/build-app.sh`
+  writes `NSAppleEventsUsageDescription` for the macOS Automation prompt. **No networking
+  in the app**: HotEdge is deliberately local and private — do not add network calls,
+  analytics or telemetry (the GitHub updater was removed).
 - `Sources/HotEdgeCore/UI/`: HUD (`HUDMetrics`: 300×64, 16 segments, exact layout
   assertions), status item (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
   hides the item with `NSStatusItem.isVisible` while the app keeps running, and
   `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
   SwiftUI settings window (base content 540×515; `measuredHeight()` measures every Exp
-  region across every edge action and every corner action and may grow if a tab needs
-  more — currently 704 pt — capped at 720 so long paused-app lists scroll instead of
-  stretching the window). The Media tab has an **Edge Middle Double-Taps** grid with an
-  app chooser and enable switch per edge, a **Corner Double-Taps** section with an action
-  picker and enable switch per corner, and a **Tap Gestures** section for the
-  three-finger tap. The shared `AppIcon`/`MiddleAppPicker` helpers back the middle-app
-  controls in the Media and Exp tabs.
+  region across every edge action and every corner action, plus the General Music
+  Behavior subscreen in its default and selected-sources layouts, and may grow if a tab
+  needs more — currently 716 pt — capped at 720 so long paused-app lists scroll instead
+  of stretching the window). The General tab has a **Music Behavior** row that pushes the
+  Music Behavior form inside the same window (`showMusicBehavior()`), with a toolbar Back
+  button when shown; switching tabs returns to the tab root. The Media tab has an **Edge
+  Middle Double-Taps** grid with an app chooser and enable switch per edge, a **Corner
+  Double-Taps** section with an action picker and enable switch per corner, and a **Tap
+  Gestures** section for the three-finger tap. The shared `AppIcon`/`MiddleAppPicker`
+  helpers back the middle-app controls in the Media and Exp tabs.
 - `docs/pause-flow.md` has the frontmost-app/menu-bar pause sequence diagram.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
   `NSWorkspace.didActivateApplicationNotification` and sets `EngineConfiguration.paused`
   while the frontmost app is in `Settings.pausedApps` or the menu-bar pause is active
   (`pausedUntilResumed` / `pausedUntil`, with a one-shot timer to expire the timed pause),
-  dropping gestures and releasing the frozen cursor. Corner actions route through
+  dropping gestures and releasing the frozen cursor. It also forwards app activation,
+  launch and termination notifications and settings changes to `MusicBehaviorController`
+  (`handleApplicationDidActivate/Launch/Terminate`, internal so tests can drive the wiring
+  without starting the touch monitor), and targets play/pause at the active app's media
+  session before falling back to the global media key. Corner actions route through
   `SystemActionPerforming` (`SystemActionController` in production) and middle-edge app
   launches route through `ApplicationLaunching` (`ApplicationLaunchController` in
   production); both show HUD/haptic feedback. Hardware/system access sits behind
   protocols or injection points (`LevelController`, `StatusItemDataSource`,
-  `SystemActionPerforming`, `ApplicationLaunching`, `PermissionState`) so tests never
-  touch real hardware or trigger permission prompts.
+  `SystemActionPerforming`, `ApplicationLaunching`, `PermissionState`,
+  `MusicSessionControlling`, `YouTubePlaybackDetecting`) so tests never touch real
+  hardware or trigger permission prompts.
 
 ## Conventions and constraints
 
@@ -126,7 +145,10 @@ no third-party dependencies.
 - `VERSION` drives the bundle version; keep `HotEdgeVersion.marketingFallback` in
   `Version.swift` in sync when bumping it.
 - Accessibility is only needed for media keys; volume/brightness must keep working without
-  it. Don't trigger permission prompts in tests.
+  it. Music Behavior is opt-in; its browser/media control and targeted play/pause on
+  Music and Spotify use Apple Events (Automation), described by
+  `NSAppleEventsUsageDescription` in `scripts/build-app.sh`. Don't trigger Accessibility
+  or Automation permission prompts in tests.
 - `CONTRIBUTING.md` has the style/PR rules and current UI numbers; some links still point
   at the upstream HotEdge project. `.github/workflows/ci.yml` runs build/tests/signature
   checks on pull requests (and manual dispatch) only — not every push. `release.yml` runs

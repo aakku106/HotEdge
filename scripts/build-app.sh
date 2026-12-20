@@ -107,6 +107,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <true/>
     <key>NSHumanReadableCopyright</key>
     <string>MIT licensed.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>HotEdge uses Apple Events to detect YouTube playback in supported browsers and control playing media apps.</string>
 </dict>
 </plist>
 PLIST

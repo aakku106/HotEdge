@@ -26,6 +26,20 @@ release section below names the project and author responsible for its changes.
 ## [Unreleased]
 
 ### Added
+- **Music Behavior — automatic background music pausing.** **Settings → General →
+  Music Behavior** opens an in-window subscreen with a master switch, an
+  independent **Pause for YouTube Playback** toggle, **Selected Applications**
+  triggers, and a **Music Sources** picker. While a YouTube video plays in Safari,
+  Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium (Firefox and unavailable
+  sessions are skipped), or while a selected app opens or is in front, HotEdge
+  pauses background music and resumes it only when every active trigger ends.
+  HotEdge remembers the exact app it paused and resumes only that app, never music
+  you paused yourself; manually resuming music ends HotEdge's ownership. Music
+  Sources can pause any detected media app (including Spotify and Music even when
+  a browser holds the system Now Playing slot) or only a chosen list of apps.
+  Detection and control are entirely local via Apple Events (macOS asks for
+  **Automation** permission on first use), Now Playing and MediaRemote. Music
+  Behavior is off by default.
 - **Local developer test build.** `make dev` (or `./scripts/dev-app.sh`)
   builds `XHotEdge.app` with its own bundle id, stops running HotEdge, SwipePad
   and SlideSense, copies their latest settings into XHotEdge and opens Settings.
@@ -101,6 +115,11 @@ release section below names the project and author responsible for its changes.
   `mediaStripEnabled` values map onto the new top-edge and bottom-edge enabled
   flags, with the new keys winning when both are present. Older defaults map
   onto Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
+- **Play/Pause targets the active app first.** Three-finger taps and Media
+  double-taps now send play/pause to the active app's own media session
+  (AppleScript for Music and Spotify, MediaRemote per-player for other apps) and
+  fall back to the global media key when that app has no controllable session.
+  This stops YouTube in a browser from accidentally toggling background music.
 
 ### Removed
 - **One Finger and Two Finger modes and Required Modifier.** Every edge

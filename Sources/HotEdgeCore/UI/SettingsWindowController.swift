@@ -5,6 +5,18 @@ import SwiftUI
 /// the selected tab programmatically.
 final class SettingsWindowModel: ObservableObject {
     @Published var selection: SettingsTab = .edges
+    /// Whether the General tab is showing the pushed Music Behavior screen.
+    @Published var musicBehaviorShown = false
+
+    func select(_ tab: SettingsTab) {
+        musicBehaviorShown = false
+        selection = tab
+    }
+
+    func showMusicBehavior() {
+        selection = .general
+        musicBehaviorShown = true
+    }
 }
 
 /// Root of the hosted tree. It observes the window model so that
@@ -21,9 +33,21 @@ private struct SettingsRootView: View {
             store: store,
             permissionState: permissionState,
             selection: $model.selection,
+            musicBehaviorShown: $model.musicBehaviorShown,
             onQuit: onQuit
         )
         .toolbar {
+            ToolbarItem(placement: .navigation) {
+                if model.musicBehaviorShown {
+                    Button {
+                        model.musicBehaviorShown = false
+                    } label: {
+                        Label("General", systemImage: "chevron.left")
+                    }
+                    .help("Back to General")
+                    .accessibilityLabel("Back to General")
+                }
+            }
             ToolbarItem(placement: .principal) {
                 SettingsTabBar(model: model)
             }
@@ -107,7 +131,16 @@ public final class SettingsWindowController {
         if window == nil {
             window = makeWindow()
         }
-        model.selection = tab
+        model.select(tab)
+    }
+
+    /// Opens the Music Behavior subscreen in General. Used by tests, snapshots
+    /// and future deep links.
+    public func showMusicBehavior() {
+        if window == nil {
+            window = makeWindow()
+        }
+        model.showMusicBehavior()
     }
 
     /// Called by the coordinator so the window can update the permission row.
@@ -168,6 +201,64 @@ public final class SettingsWindowController {
     }
 
     static func fittingHeight(
+        of tab: SettingsTab,
+        store: SettingsStore,
+        permissionState: PermissionState
+    ) -> CGFloat {
+        guard tab == .general else {
+            return fittingHeightWithoutMusicBehavior(
+                of: tab,
+                store: store,
+                permissionState: permissionState
+            )
+        }
+
+        let rootHeight = fittingHeightWithoutMusicBehavior(
+            of: tab,
+            store: store,
+            permissionState: permissionState
+        )
+        return max(rootHeight, musicBehaviorFittingHeight(store: store, permissionState: permissionState))
+    }
+
+    /// Measures the pushed Music Behavior screen, including the taller
+    /// selected-sources layout and a representative trigger list.
+    static func musicBehaviorFittingHeight(
+        store: SettingsStore,
+        permissionState: PermissionState
+    ) -> CGFloat {
+        var heights: [CGFloat] = [
+            regionFittingHeight(
+                of: .general,
+                region: .leftEdge,
+                store: store,
+                permissionState: permissionState,
+                musicBehaviorShown: true
+            )
+        ]
+        let selected = variantStore(from: store) { settings in
+            settings.musicBehaviorEnabled = true
+            settings.musicSourceMode = .selected
+            if settings.musicSourceApps.isEmpty {
+                settings.musicSourceApps = [.spotify, .music]
+            }
+            if settings.musicTriggerApps.isEmpty {
+                settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+            }
+        }
+        heights.append(
+            regionFittingHeight(
+                of: .general,
+                region: .leftEdge,
+                store: selected,
+                permissionState: permissionState,
+                musicBehaviorShown: true
+            )
+        )
+        return heights.max() ?? 0
+    }
+
+    private static func fittingHeightWithoutMusicBehavior(
         of tab: SettingsTab,
         store: SettingsStore,
         permissionState: PermissionState
@@ -250,7 +341,8 @@ public final class SettingsWindowController {
         of tab: SettingsTab,
         region: TrackpadRegion,
         store: SettingsStore,
-        permissionState: PermissionState
+        permissionState: PermissionState,
+        musicBehaviorShown: Bool = false
     ) -> CGFloat {
         // Pinning the width is what makes this useful: without it SwiftUI
         // reports the form's natural width (wider than the window) and the
@@ -263,7 +355,8 @@ public final class SettingsWindowController {
             store: store,
             permissionState: permissionState,
             onQuit: {},
-            initialRegion: region
+            initialRegion: region,
+            musicBehaviorShown: musicBehaviorShown
         )
         .frame(width: Layout.width)
         let hosting = NSHostingView(rootView: view)
@@ -292,4 +385,5 @@ public final class SettingsWindowController {
     }
 
     var selectedTab: SettingsTab { model.selection }
+    var isShowingMusicBehavior: Bool { model.musicBehaviorShown }
 }

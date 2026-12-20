@@ -197,6 +197,58 @@ public extension EdgeMiddleApp {
     }
 }
 
+/// Which media apps count as background music for Music Behavior.
+public enum MusicSourceMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// Pause whichever media app is detected playing.
+    case anyDetected
+    /// Pause only the selected music apps.
+    case selected
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .anyDetected: return "Any Detected Media App"
+        case .selected: return "Selected Music Apps"
+        }
+    }
+}
+
+/// An application selected for Music Behavior, either as a trigger or as a
+/// background-music source.
+public struct MusicBehaviorApp: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public var bundleIdentifier: String
+    public var name: String
+
+    public var id: String { bundleIdentifier }
+
+    public init(bundleIdentifier: String, name: String) {
+        self.bundleIdentifier = bundleIdentifier
+        self.name = name
+    }
+}
+
+public extension MusicBehaviorApp {
+    static let spotify = MusicBehaviorApp(bundleIdentifier: "com.spotify.client", name: "Spotify")
+    static let music = MusicBehaviorApp(bundleIdentifier: "com.apple.Music", name: "Music")
+
+    /// Builds an entry from a picked `.app` bundle, or returns `nil` when the
+    /// bundle has no usable identifier.
+    init?(applicationURL url: URL) {
+        guard let bundle = Bundle(url: url),
+              let identifier = bundle.bundleIdentifier,
+              !identifier.isEmpty else {
+            return nil
+        }
+        let fallback = url.deletingPathExtension().lastPathComponent
+        let candidate = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? fallback
+        let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.init(bundleIdentifier: identifier, name: trimmed.isEmpty ? fallback : trimmed)
+    }
+}
+
 /// The menu-bar pause that is currently configured, if any.
 public enum PauseOption: Equatable, Sendable {
     case none
@@ -277,6 +329,20 @@ public struct Settings: Codable, Equatable, Sendable {
     // Apps
     /// Apps where gestures are paused while they are in front.
     public var pausedApps: [PausedApp] = []
+
+    // Music Behavior
+    /// Master switch for automatic background music pausing.
+    public var musicBehaviorEnabled: Bool = false
+    /// Pause background music while a YouTube video plays in a supported browser.
+    public var musicYouTubePauseEnabled: Bool = true
+    /// Pause background music while a selected trigger app opens or is in front.
+    public var musicTriggerAppsEnabled: Bool = true
+    /// Apps that trigger automatic music pausing.
+    public var musicTriggerApps: [MusicBehaviorApp] = []
+    /// Whether any detected media app or only selected music apps are paused.
+    public var musicSourceMode: MusicSourceMode = .anyDetected
+    /// Music apps eligible for automatic pausing in selected mode.
+    public var musicSourceApps: [MusicBehaviorApp] = [.spotify, .music]
 
     // Pause
     /// True when the user chose "Pause Until Resumed" from the menu bar.
@@ -368,9 +434,38 @@ public struct Settings: Codable, Equatable, Sendable {
         } else {
             pausedApps = d.pausedApps
         }
+        musicBehaviorEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicBehaviorEnabled) ?? d.musicBehaviorEnabled
+        musicYouTubePauseEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicYouTubePauseEnabled) ?? d.musicYouTubePauseEnabled
+        musicTriggerAppsEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicTriggerAppsEnabled) ?? d.musicTriggerAppsEnabled
+        if let entries = try? c.decodeIfPresent([LossyDecodable<MusicBehaviorApp>].self, forKey: .musicTriggerApps) {
+            musicTriggerApps = Self.validMusicApps(entries)
+        } else {
+            musicTriggerApps = d.musicTriggerApps
+        }
+        musicSourceMode = (try? c.decode(MusicSourceMode.self, forKey: .musicSourceMode)) ?? d.musicSourceMode
+        if let entries = try? c.decodeIfPresent([LossyDecodable<MusicBehaviorApp>].self, forKey: .musicSourceApps) {
+            musicSourceApps = Self.validMusicApps(entries)
+        } else {
+            musicSourceApps = d.musicSourceApps
+        }
         pausedUntilResumed = try c.decodeIfPresent(Bool.self, forKey: .pausedUntilResumed) ?? d.pausedUntilResumed
         pausedUntil = try c.decodeIfPresent(Date.self, forKey: .pausedUntil) ?? d.pausedUntil
         hasCompletedSetup = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedSetup) ?? d.hasCompletedSetup
+    }
+
+    /// Keeps usable, unique selected apps while skipping malformed or duplicate
+    /// entries from a hand-edited or older settings file.
+    private static func validMusicApps(_ entries: [LossyDecodable<MusicBehaviorApp>]) -> [MusicBehaviorApp] {
+        var apps: [MusicBehaviorApp] = []
+        for entry in entries {
+            guard let app = entry.value,
+                  !app.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !apps.contains(where: { $0.bundleIdentifier == app.bundleIdentifier }) else {
+                continue
+            }
+            apps.append(app)
+        }
+        return apps
     }
 
     /// Validates one decoded middle-edge app, falling back to its default when
@@ -584,6 +679,63 @@ public struct Settings: Codable, Equatable, Sendable {
         Edge.allCases.contains { isEdgeEnabled($0) && action(for: $0) == .media }
     }
 
+    // MARK: - Music Behavior
+
+    /// Whether Music Behavior is on and has at least one active trigger.
+    public var hasMusicBehaviorWork: Bool {
+        guard musicBehaviorEnabled else { return false }
+        if musicYouTubePauseEnabled { return true }
+        return musicTriggerAppsEnabled && !musicTriggerApps.isEmpty
+    }
+
+    /// Whether a bundle identifier is one of the selected trigger apps.
+    public func isMusicTriggerApp(bundleIdentifier: String?) -> Bool {
+        guard let bundleIdentifier, !bundleIdentifier.isEmpty else { return false }
+        return musicTriggerApps.contains { $0.bundleIdentifier == bundleIdentifier }
+    }
+
+    /// Adds or updates a trigger app, keeping the list unique by bundle id.
+    public mutating func addMusicTriggerApp(_ app: MusicBehaviorApp) {
+        guard !app.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if let index = musicTriggerApps.firstIndex(where: { $0.bundleIdentifier == app.bundleIdentifier }) {
+            musicTriggerApps[index] = app
+        } else {
+            musicTriggerApps.append(app)
+        }
+    }
+
+    /// Removes a trigger app.
+    public mutating func removeMusicTriggerApp(bundleIdentifier: String) {
+        musicTriggerApps.removeAll { $0.bundleIdentifier == bundleIdentifier }
+    }
+
+    /// Whether a media app is an eligible background-music source under the
+    /// current source mode. A missing bundle id can only match in any-detected
+    /// mode.
+    public func isMusicSourceEligible(bundleIdentifier: String?) -> Bool {
+        switch musicSourceMode {
+        case .anyDetected:
+            return true
+        case .selected:
+            guard let bundleIdentifier, !bundleIdentifier.isEmpty else { return false }
+            return musicSourceApps.contains { $0.bundleIdentifier == bundleIdentifier }
+        }
+    }
+
+    /// Adds or updates a selected music source app.
+    public mutating func addMusicSourceApp(_ app: MusicBehaviorApp) {
+        guard !app.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if let index = musicSourceApps.firstIndex(where: { $0.bundleIdentifier == app.bundleIdentifier }) {
+            musicSourceApps[index] = app
+        } else {
+            musicSourceApps.append(app)
+        }
+    }
+
+    /// Removes a selected music source app.
+    public mutating func removeMusicSourceApp(bundleIdentifier: String) {
+        musicSourceApps.removeAll { $0.bundleIdentifier == bundleIdentifier }
+    }
 }
 
 /// Observable wrapper around `Settings` that persists on every change.
