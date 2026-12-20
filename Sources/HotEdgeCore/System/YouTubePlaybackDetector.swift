@@ -124,7 +124,23 @@ final class YouTubePlaybackDetector: YouTubePlaybackDetecting {
     }
 
     func fetchStatus(_ completion: @escaping (YouTubePlaybackStatus?) -> Void) {
-        guard !isFetching else { return }
+        startFetch(forceFullCheck: false, completion)
+    }
+
+    func fetchStatusNow(_ completion: @escaping (YouTubePlaybackStatus?) -> Void) {
+        startFetch(forceFullCheck: true, completion)
+    }
+
+    private func startFetch(
+        forceFullCheck: Bool,
+        _ completion: @escaping (YouTubePlaybackStatus?) -> Void
+    ) {
+        guard !isFetching else {
+            if forceFullCheck {
+                completion(nil)
+            }
+            return
+        }
 
         let workspace = NSWorkspace.shared
         let frontmost = workspace.frontmostApplication?.bundleIdentifier
@@ -136,7 +152,7 @@ final class YouTubePlaybackDetector: YouTubePlaybackDetecting {
             }
         guard !browsers.isEmpty else {
             lastForegroundYouTubeURL = nil
-            if lastStatus != nil {
+            if forceFullCheck || lastStatus != nil {
                 lastStatus = nil
                 completion(nil)
             }
@@ -146,18 +162,26 @@ final class YouTubePlaybackDetector: YouTubePlaybackDetecting {
         let frontmostBrowser = browsers.first { $0.bundleIdentifier == frontmost }
         let now = clock()
         let knownPlaying = lastStatus?.isPlaying == true
-        let plan = Self.pollPlan(
-            now: now,
-            lastForegroundCheck: lastForegroundCheck,
-            lastBackgroundCheck: lastBackgroundCheck,
-            frontmostBrowser: frontmostBrowser,
-            knownPlaying: knownPlaying,
-            foregroundHadYouTube: lastForegroundYouTubeURL != nil,
-            foregroundIdleInterval: foregroundIdleInterval,
-            foregroundPlayingInterval: foregroundPlayingInterval,
-            backgroundCheckInterval: backgroundCheckInterval
-        )
-        guard plan.foregroundDue || plan.backgroundDue else { return }
+        let plan: PollPlan
+        if forceFullCheck {
+            plan = PollPlan(
+                foregroundDue: frontmostBrowser != nil,
+                backgroundDue: true
+            )
+        } else {
+            plan = Self.pollPlan(
+                now: now,
+                lastForegroundCheck: lastForegroundCheck,
+                lastBackgroundCheck: lastBackgroundCheck,
+                frontmostBrowser: frontmostBrowser,
+                knownPlaying: knownPlaying,
+                foregroundHadYouTube: lastForegroundYouTubeURL != nil,
+                foregroundIdleInterval: foregroundIdleInterval,
+                foregroundPlayingInterval: foregroundPlayingInterval,
+                backgroundCheckInterval: backgroundCheckInterval
+            )
+            guard plan.foregroundDue || plan.backgroundDue else { return }
+        }
         // While a foreground YouTube page is known to be playing, re-checking
         // it also confirms background tabs and Now Playing in the same pass so
         // stopping can resume music without an extra delayed poll.

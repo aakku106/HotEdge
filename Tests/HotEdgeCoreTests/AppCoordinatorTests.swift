@@ -304,10 +304,15 @@ final class AppCoordinatorTests: XCTestCase {
     private final class StubPlaybackActivity: MusicPlaybackActivityObserving {
         var onChange: (() -> Void)?
         var isSupported = true
-        var activeBundleIdentifiers: Set<String> = ["com.spotify.client"]
+        var activeBundleIdentifiers: Set<String> = ["com.spotify.client", "com.apple.Safari"]
 
         func startObserving() {}
         func stopObserving() {}
+
+        func setActive(_ bundleIdentifiers: Set<String>) {
+            activeBundleIdentifiers = bundleIdentifiers
+            onChange?()
+        }
     }
 
     private struct Harness {
@@ -324,6 +329,7 @@ final class AppCoordinatorTests: XCTestCase {
         let appLauncher: StubAppLauncher
         let musicSession: StubMusicSession
         let youTubeDetector: StubYouTubeDetector
+        let playbackActivity: StubPlaybackActivity
     }
 
     // MARK: - Helpers
@@ -375,7 +381,8 @@ final class AppCoordinatorTests: XCTestCase {
             systemActions: systemActions,
             appLauncher: appLauncher,
             musicSession: musicSession,
-            youTubeDetector: youTubeDetector
+            youTubeDetector: youTubeDetector,
+            playbackActivity: playbackActivity
         )
     }
 
@@ -1482,13 +1489,8 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertGreaterThan(harness.youTubeDetector.fetchCount, 0)
         XCTAssertEqual(harness.musicSession.paused, [spotifySession()])
 
-        harness.youTubeDetector.status = YouTubePlaybackStatus(
-            isPlaying: false,
-            browserBundleIdentifier: "com.apple.Safari",
-            url: "https://www.youtube.com/watch?v=abc",
-            title: "Video - YouTube"
-        )
-        harness.coordinator.musicBehavior.poll()
+        harness.playbackActivity.setActive([])
+        harness.coordinator.musicBehavior.youTubeSilenceGraceTimerFired()
         XCTAssertEqual(harness.musicSession.resumed, [spotifySession()])
     }
 

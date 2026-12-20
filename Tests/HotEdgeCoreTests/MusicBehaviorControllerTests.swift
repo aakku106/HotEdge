@@ -99,10 +99,22 @@ final class MusicBehaviorControllerTests: XCTestCase {
         var status: YouTubePlaybackStatus?
         var completesImmediately = true
         private(set) var fetchCount = 0
+        private(set) var fetchStatusCount = 0
+        private(set) var fetchStatusNowCount = 0
         private(set) var resetCount = 0
         private(set) var pendingCompletions: [(YouTubePlaybackStatus?) -> Void] = []
 
         func fetchStatus(_ completion: @escaping (YouTubePlaybackStatus?) -> Void) {
+            fetchStatusCount += 1
+            fetch(completion)
+        }
+
+        func fetchStatusNow(_ completion: @escaping (YouTubePlaybackStatus?) -> Void) {
+            fetchStatusNowCount += 1
+            fetch(completion)
+        }
+
+        private func fetch(_ completion: @escaping (YouTubePlaybackStatus?) -> Void) {
             fetchCount += 1
             if completesImmediately {
                 completion(status)
@@ -126,7 +138,7 @@ final class MusicBehaviorControllerTests: XCTestCase {
     private final class StubPlaybackActivity: MusicPlaybackActivityObserving {
         var onChange: (() -> Void)?
         var isSupported = true
-        var activeBundleIdentifiers: Set<String> = ["com.spotify.client"]
+        var activeBundleIdentifiers: Set<String> = ["com.spotify.client", "com.apple.Safari"]
         private(set) var startCount = 0
         private(set) var stopCount = 0
 
@@ -152,7 +164,10 @@ final class MusicBehaviorControllerTests: XCTestCase {
         let playbackActivity: StubPlaybackActivity
     }
 
-    private func makeHarness(configure: (SettingsStore) -> Void = { _ in }) -> Harness {
+    private func makeHarness(
+        pollInterval: TimeInterval = 3600,
+        configure: (SettingsStore) -> Void = { _ in }
+    ) -> Harness {
         let suiteName = "HotEdgeTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
@@ -166,7 +181,7 @@ final class MusicBehaviorControllerTests: XCTestCase {
             mediaSession: media,
             youTubeDetector: detector,
             playbackActivity: playbackActivity,
-            pollInterval: 3600
+            pollInterval: pollInterval
         )
         return Harness(
             controller: controller,
@@ -229,6 +244,16 @@ final class MusicBehaviorControllerTests: XCTestCase {
         store.settings.addMusicTriggerApp(triggerApp)
     }
 
+    /// Simulates the browser no longer producing audio and the silence grace
+    /// period expiring, without waiting for the real grace timer.
+    private func simulateYouTubeBrowserAudioEnded(
+        _ harness: Harness,
+        remainingAudio: Set<String> = []
+    ) {
+        harness.playbackActivity.setActive(remainingAudio)
+        harness.controller.youTubeSilenceGraceTimerFired()
+    }
+
     // MARK: - Disabled by default
 
     func testDisabledByDefaultDoesNothing() {
@@ -266,8 +291,7 @@ final class MusicBehaviorControllerTests: XCTestCase {
         XCTAssertGreaterThan(harness.detector.fetchCount, 0)
         XCTAssertTrue(harness.media.resumedSessions.isEmpty)
 
-        harness.detector.status = youTubeStatus(playing: false, browser: "com.apple.Safari")
-        harness.controller.poll()
+        simulateYouTubeBrowserAudioEnded(harness)
 
         XCTAssertEqual(harness.media.resumedSessions, [spotify])
         XCTAssertEqual(harness.media.pausedSessions.count, 1)
@@ -337,8 +361,7 @@ final class MusicBehaviorControllerTests: XCTestCase {
         harness.controller.poll()
         XCTAssertTrue(harness.media.resumedSessions.isEmpty)
 
-        harness.detector.status = youTubeStatus(playing: false, browser: "com.apple.Safari")
-        harness.controller.poll()
+        simulateYouTubeBrowserAudioEnded(harness)
         XCTAssertEqual(harness.media.resumedSessions, [spotify])
     }
 
@@ -676,8 +699,7 @@ final class MusicBehaviorControllerTests: XCTestCase {
         XCTAssertTrue(harness.media.resumedSessions.isEmpty)
 
         // YouTube stops, but the application trigger is still active.
-        harness.detector.status = youTubeStatus(playing: false, browser: "com.apple.Safari")
-        harness.controller.poll()
+        simulateYouTubeBrowserAudioEnded(harness)
         XCTAssertTrue(harness.media.resumedSessions.isEmpty)
 
         // Only when the last trigger ends does the owned music resume once.
@@ -786,14 +808,14 @@ final class MusicBehaviorControllerTests: XCTestCase {
         let harness = makeHarness { store in
             store.settings.musicBehaviorEnabled = true
         }
-        harness.playbackActivity.activeBundleIdentifiers = []
+        harness.playbackActivity.activeBundleIdentifiers = ["com.apple.Safari"]
         harness.detector.status = youTubeStatus(playing: true)
         harness.media.sessions = [spotify]
 
         harness.controller.start()
         XCTAssertEqual(harness.detector.fetchCount, 0)
 
-        harness.playbackActivity.setActive(["com.spotify.client"])
+        harness.playbackActivity.setActive(["com.spotify.client", "com.apple.Safari"])
 
         XCTAssertGreaterThan(harness.detector.fetchCount, 0)
         XCTAssertEqual(harness.media.pausedSessions, [spotify])
@@ -826,13 +848,19 @@ final class MusicBehaviorControllerTests: XCTestCase {
 
         harness.controller.start()
         XCTAssertEqual(harness.media.pausedSessions, [spotify])
-
-        harness.playbackActivity.setActive([])
-        harness.detector.status = youTubeStatus(playing: false, browser: "com.apple.Safari")
         let fetchCount = harness.detector.fetchCount
-        harness.controller.poll()
 
-        XCTAssertGreaterThan(harness.detector.fetchCount, fetchCount)
+        // Spotify was paused by HotEdge; browser audio is still playing, so
+        // nothing should resume or re-poll YouTube.
+        harness.playbackActivity.setActive(["com.apple.Safari"])
+        harness.controller.poll()
+        XCTAssertEqual(harness.detector.fetchCount, fetchCount)
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+
+        // Once the browser stops producing audio and the grace period passes,
+        // owned music resumes.
+        harness.playbackActivity.setActive([])
+        harness.controller.youTubeSilenceGraceTimerFired()
         XCTAssertEqual(harness.media.resumedSessions, [spotify])
     }
 
@@ -842,7 +870,10 @@ final class MusicBehaviorControllerTests: XCTestCase {
             store.settings.musicSourceMode = .selected
             store.settings.musicSourceApps = [.music]
         }
-        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
         harness.detector.status = youTubeStatus(playing: true)
         harness.media.sessions = [spotify]
 
@@ -850,7 +881,7 @@ final class MusicBehaviorControllerTests: XCTestCase {
         harness.controller.poll()
         XCTAssertEqual(harness.detector.fetchCount, 0)
 
-        harness.playbackActivity.setActive(["com.apple.Music"])
+        harness.playbackActivity.setActive(["com.apple.Music", "com.apple.Safari"])
         XCTAssertGreaterThan(harness.detector.fetchCount, 0)
         XCTAssertTrue(harness.media.pausedSessions.isEmpty)
     }
@@ -865,6 +896,366 @@ final class MusicBehaviorControllerTests: XCTestCase {
 
         harness.controller.start()
 
-        XCTAssertGreaterThan(harness.detector.fetchCount, 0)
+        XCTAssertGreaterThan(harness.detector.fetchStatusCount, 0)
+        XCTAssertEqual(harness.detector.fetchStatusNowCount, 0)
+    }
+
+    func testUnsupportedPlaybackObserverPollsAndResumesWhenYouTubeStops() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.isSupported = false
+        harness.playbackActivity.activeBundleIdentifiers = []
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        harness.detector.status = youTubeStatus(playing: false, browser: "com.apple.Safari")
+        harness.controller.poll()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+    }
+
+    // MARK: - Event-driven YouTube detection
+
+    func testPlayingMusicWithoutBrowserAudioSkipsYouTubeChecks() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.detector.status = youTubeStatus(playing: true)
+        harness.media.sessions = [spotify]
+
+        harness.controller.start()
+        harness.controller.poll()
+
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertTrue(harness.media.fetchRequests.isEmpty)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+    }
+
+    func testBrowserAudioStartChecksYouTubeOnceAndPauses() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+
+        harness.playbackActivity.setActive(["com.spotify.client", "com.apple.Safari"])
+
+        XCTAssertEqual(harness.detector.fetchCount, 1)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        // While YouTube remains active, app switches and manual ticks must not
+        // re-check YouTube or re-issue the pause.
+        harness.controller.applicationDidActivate("com.apple.finder")
+        harness.controller.poll()
+        XCTAssertEqual(harness.detector.fetchCount, 1)
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+    }
+
+    func testActiveYouTubePlaybackDoesNotRunRepeatingTimer() {
+        let harness = makeHarness(pollInterval: 0.01) { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchCount, 1)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+
+        XCTAssertEqual(harness.detector.fetchCount, 1)
+        XCTAssertEqual(harness.media.fetchRequests.count, 1)
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+    }
+
+    func testBrowserAudioStopResumesOnlyAfterSilenceGrace() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        // Browser audio stops; music must wait for the grace period.
+        harness.playbackActivity.setActive([])
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+
+        harness.controller.youTubeSilenceGraceTimerFired()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+    }
+
+    func testBrowserAudioReturningDuringGracePreventsResume() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        harness.playbackActivity.setActive([])
+        harness.playbackActivity.setActive(["com.apple.Safari"])
+        harness.controller.youTubeSilenceGraceTimerFired()
+
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+    }
+
+    func testFailedFirstCheckRetriesUntilNowPlayingCatchesUp() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.detector.status = nil
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        harness.playbackActivity.setActive(["com.spotify.client", "com.apple.Safari"])
+        XCTAssertEqual(harness.detector.fetchCount, 1)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.controller.youTubeCheckTimerFired()
+
+        XCTAssertEqual(harness.detector.fetchCount, 2)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+    }
+
+    func testBrowserAudioStoppingCancelsPendingYouTubeRetry() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.detector.status = nil
+        harness.media.sessions = [spotify]
+
+        harness.controller.start()
+        harness.playbackActivity.setActive(["com.spotify.client", "com.apple.Safari"])
+        XCTAssertEqual(harness.detector.fetchCount, 1)
+
+        harness.playbackActivity.setActive(["com.spotify.client"])
+        XCTAssertEqual(harness.detector.resetCount, 1)
+
+        harness.detector.status = youTubeStatus(playing: true)
+        harness.controller.youTubeCheckTimerFired()
+        XCTAssertEqual(harness.detector.fetchCount, 1)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+    }
+
+    func testOtherBrowserAudioUsuallyHandsOffYouTubeOrResumes() {
+        // Handoff to another browser that is playing YouTube keeps music paused.
+        let handoff = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        handoff.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        handoff.media.sessions = [safariPlaying, spotify]
+        handoff.controller.start()
+        XCTAssertEqual(handoff.media.pausedSessions, [spotify])
+
+        handoff.detector.status = youTubeStatus(playing: true, browser: "com.google.Chrome")
+        handoff.playbackActivity.setActive(["com.google.Chrome"])
+        handoff.controller.youTubeSilenceGraceTimerFired()
+        XCTAssertTrue(handoff.media.resumedSessions.isEmpty)
+        XCTAssertEqual(handoff.media.pausedSessions.count, 1)
+
+        // When the other browser's audio is not YouTube, music resumes.
+        let resume = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        resume.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        resume.media.sessions = [safariPlaying, spotify]
+        resume.controller.start()
+        XCTAssertEqual(resume.media.pausedSessions, [spotify])
+
+        resume.detector.status = youTubeStatus(playing: false, browser: "com.google.Chrome")
+        resume.playbackActivity.setActive(["com.google.Chrome"])
+        resume.controller.youTubeSilenceGraceTimerFired()
+        XCTAssertEqual(resume.media.resumedSessions, [spotify])
+    }
+
+    func testWebKitHelperAudioDrivesSafariYouTubeDetectionAndResume() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.WebKit.GPU"
+        ]
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchCount, 1)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        harness.playbackActivity.setActive(["com.spotify.client"])
+        harness.controller.youTubeSilenceGraceTimerFired()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+    }
+
+    func testManualResumeFromPlaybackActivityReleasesOwnership() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        // The user resumes Spotify via its own UI.
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.playbackActivity.setActive(["com.spotify.client", "com.apple.Safari"])
+
+        // YouTube ends later; HotEdge must not toggle music the user resumed.
+        harness.playbackActivity.setActive([])
+        harness.controller.youTubeSilenceGraceTimerFired()
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+    }
+
+    func testTerminatingYouTubeBrowserEndsTriggerImmediately() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        harness.controller.applicationDidTerminate("com.apple.Safari")
+
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+    }
+
+    func testBrowserActivationWhileAudioActiveRechecksYouTube() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.detector.status = nil
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchStatusNowCount, 1)
+        // Exhaust the bounded retries so no timer is pending.
+        harness.controller.youTubeCheckTimerFired()
+        harness.controller.youTubeCheckTimerFired()
+        XCTAssertEqual(harness.detector.fetchStatusNowCount, 3)
+
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.controller.applicationDidActivate("com.apple.Safari")
+        XCTAssertEqual(harness.detector.fetchStatusNowCount, 4)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        // Reactivating the browser while YouTube is active does not re-check.
+        harness.controller.applicationDidActivate("com.apple.finder")
+        harness.controller.applicationDidActivate("com.apple.Safari")
+        XCTAssertEqual(harness.detector.fetchStatusNowCount, 4)
+    }
+
+    func testMusicStartingWhileYouTubeActiveTriggersSessionFetchAndPause() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client", "com.apple.Safari"]
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying]
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchStatusNowCount, 1)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+
+        harness.playbackActivity.setActive(["com.apple.Safari"])
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.playbackActivity.setActive(["com.spotify.client", "com.apple.Safari"])
+
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+    }
+
+    func testMusicStartingDuringActiveAppTriggerIsPaused() {
+        let harness = makeHarness(configure: configureAppTrigger)
+        harness.playbackActivity.activeBundleIdentifiers = []
+        harness.media.sessions = []
+
+        harness.controller.start()
+        harness.controller.applicationDidActivate(triggerBundleIdentifier)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+
+        harness.media.sessions = [spotify]
+        harness.playbackActivity.setActive(["com.spotify.client"])
+
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+    }
+
+    func testManualResumeDuringAppTriggerDetectedFromPlaybackActivity() {
+        let harness = makeHarness(configure: configureAppTrigger)
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.media.sessions = [spotify]
+
+        harness.controller.start()
+        harness.controller.applicationDidActivate(triggerBundleIdentifier)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        // Pausing stops Spotify's audio output.
+        harness.playbackActivity.setActive([])
+
+        // The user resumes Spotify from its own UI.
+        harness.media.sessions = [spotify]
+        let fetchCount = harness.media.fetchRequests.count
+        harness.playbackActivity.setActive(["com.spotify.client"])
+        XCTAssertGreaterThan(harness.media.fetchRequests.count, fetchCount)
+
+        harness.controller.applicationDidActivate("com.apple.finder")
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+    }
+
+    func testStartingAnotherEligibleSourceDuringAppTriggerDetectedFromPlaybackActivity() {
+        let harness = makeHarness(configure: configureAppTrigger)
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.media.sessions = [spotify]
+
+        harness.controller.start()
+        harness.controller.applicationDidActivate(triggerBundleIdentifier)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+        harness.playbackActivity.setActive([])
+
+        harness.media.sessions = [music]
+        harness.playbackActivity.setActive(["com.apple.Music"])
+
+        harness.controller.applicationDidActivate("com.apple.finder")
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+    }
+
+    func testManualResumeDuringAppTriggerIsNotPausedAgainInSameEpisode() {
+        let harness = makeHarness(configure: configureAppTrigger)
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.media.sessions = [spotify]
+
+        harness.controller.start()
+        harness.controller.applicationDidActivate(triggerBundleIdentifier)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+        harness.playbackActivity.setActive([])
+
+        // Manual resume releases ownership for the rest of the episode.
+        harness.media.sessions = [spotify]
+        harness.playbackActivity.setActive(["com.spotify.client"])
+        harness.playbackActivity.setActive([])
+        harness.playbackActivity.setActive(["com.spotify.client"])
+
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+        harness.controller.applicationDidActivate("com.apple.finder")
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
     }
 }

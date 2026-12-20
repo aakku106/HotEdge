@@ -38,12 +38,22 @@ struct YouTubePlaybackStatus: Equatable {
 
 /// Browser/YouTube surface used by `MusicBehaviorController`; tests inject a stub.
 protocol YouTubePlaybackDetecting: AnyObject {
+    /// Periodic polling entry point used by the legacy fallback on systems
+    /// without CoreAudio process observation.
     func fetchStatus(_ completion: @escaping (YouTubePlaybackStatus?) -> Void)
+    /// One-shot full check used when browser audio starts/ends or music
+    /// starts, so event-driven monitoring never needs a polling timer.
+    func fetchStatusNow(_ completion: @escaping (YouTubePlaybackStatus?) -> Void)
     /// Clears cached polling state (called when YouTube detection stops).
     func reset()
 }
 
 extension YouTubePlaybackDetecting {
+    func fetchStatusNow(_ completion: @escaping (YouTubePlaybackStatus?) -> Void) {
+        reset()
+        fetchStatus(completion)
+    }
+
     func reset() {}
 }
 
@@ -72,11 +82,27 @@ final class MusicBehaviorController {
     private let playbackActivity: any MusicPlaybackActivityObserving
     private let pollInterval: TimeInterval
 
+    /// How long browser audio must stay silent before the YouTube trigger is
+    /// considered over. Covers short gaps between videos/ads and avoids
+    /// resuming music for a momentary blip.
+    private static let browserSilenceGrace: TimeInterval = 2.0
+    /// Delays for re-checking after a browser audio start when Now Playing or
+    /// the page has not caught up yet.
+    private static let youTubeCheckRetryDelays: [TimeInterval] = [1.5, 3.0]
+
     private var timer: Timer?
     private var running = false
-    /// Whether the YouTube detector is currently being polled. Polling only
-    /// runs while background music is playing (or owned by HotEdge).
+    /// Legacy fallback only: whether periodic YouTube polling is active on
+    /// systems without CoreAudio process observation.
     private var youTubeMonitoringActive = false
+    /// One-shot YouTube detection scheduling used with event-driven playback
+    /// observation (no repeating timer).
+    private var youTubeCheckTimer: Timer?
+    private var silenceGraceTimer: Timer?
+    private var youTubeCheckInFlight = false
+    private var youTubeCheckAttempts = 0
+    private var lastBrowserAudioActive = false
+    private var lastMusicAudioActive = false
 
     // Application triggers
     private var frontmostBundleIdentifier: String?
@@ -124,6 +150,8 @@ final class MusicBehaviorController {
 
     deinit {
         timer?.invalidate()
+        youTubeCheckTimer?.invalidate()
+        silenceGraceTimer?.invalidate()
         playbackActivity.onChange = nil
         playbackActivity.stopObserving()
     }
@@ -137,7 +165,15 @@ final class MusicBehaviorController {
             self?.playbackActivityDidChange()
         }
         playbackActivity.startObserving()
-        syncPlaybackMonitoring()
+        _ = refreshPlaybackActivityFlags()
+        if playbackActivity.isSupported {
+            if shouldCheckYouTube {
+                beginYouTubeDetection()
+            }
+        } else {
+            syncPlaybackMonitoring()
+        }
+        updateTimer()
     }
 
     func stop() {
@@ -149,6 +185,8 @@ final class MusicBehaviorController {
         playbackActivity.stopObserving()
         sessionRequestToken &+= 1
         clearYouTubeState(resetDetector: true)
+        lastBrowserAudioActive = false
+        lastMusicAudioActive = false
         launchedTriggerApplications.removeAll()
 
         episodeActive = false
@@ -192,12 +230,24 @@ final class MusicBehaviorController {
         }
 
         evaluate()
+        if playbackActivity.isSupported {
+            _ = refreshPlaybackActivityFlags()
+            if shouldCheckYouTube {
+                beginYouTubeDetection()
+            }
+        }
     }
 
     func applicationDidActivate(_ bundleIdentifier: String?) {
         frontmostBundleIdentifier = bundleIdentifier
         launchedTriggerApplications.removeAll()
         evaluate()
+        if playbackActivity.isSupported,
+           let bundleIdentifier,
+           Self.isBrowserAudioBundle(bundleIdentifier),
+           hasAnyBrowserAudio {
+            beginYouTubeDetection()
+        }
     }
 
     func applicationDidLaunch(_ bundleIdentifier: String?) {
@@ -213,11 +263,19 @@ final class MusicBehaviorController {
         if frontmostBundleIdentifier == bundleIdentifier {
             frontmostBundleIdentifier = nil
         }
+        if playbackActivity.isSupported,
+           youTubeTriggerActive,
+           youTubeStatus?.browserBundleIdentifier == bundleIdentifier {
+            // The browser playing YouTube is gone; no need to wait for the
+            // audio observer or silence grace period.
+            clearYouTubeState(resetDetector: true)
+        }
         evaluate()
     }
 
-    /// Polls the YouTube detector and (when needed) the media session. Exposed
-    /// internally so tests can drive a tick without waiting on a timer.
+    /// Polls the media session and, on the legacy fallback path, the YouTube
+    /// detector. Exposed internally so tests can drive a tick without waiting
+    /// on a timer.
     func poll() {
         guard running, store.settings.musicBehaviorEnabled else { return }
 
@@ -243,23 +301,26 @@ final class MusicBehaviorController {
 
     // MARK: - Background playback gate
 
+    /// Legacy fallback only: systems without CoreAudio process objects keep the
+    /// previous periodic polling behavior.
     private var shouldMonitorYouTube: Bool {
         guard running,
+              !playbackActivity.isSupported,
               store.settings.musicBehaviorEnabled,
               store.settings.musicYouTubePauseEnabled else {
             return false
         }
-        guard playbackActivity.isSupported else {
-            // Older systems without CoreAudio process objects keep the
-            // previous periodic behavior.
-            return true
-        }
-        if pausedSession != nil || pauseInFlight {
-            // HotEdge is holding music paused and must keep checking so it can
-            // resume when the trigger ends.
-            return true
-        }
-        return hasPlayingBackgroundMusicAudio
+        return true
+    }
+
+    private var youTubeEnabled: Bool {
+        running
+            && store.settings.musicBehaviorEnabled
+            && store.settings.musicYouTubePauseEnabled
+    }
+
+    private var hasAnyBrowserAudio: Bool {
+        playbackActivity.activeBundleIdentifiers.contains(where: Self.isBrowserAudioBundle)
     }
 
     private var hasPlayingBackgroundMusicAudio: Bool {
@@ -286,15 +347,234 @@ final class MusicBehaviorController {
         }
     }
 
-    private func playbackActivityDidChange() {
-        guard running else { return }
-        syncPlaybackMonitoring()
+    /// Whether an event-driven one-shot YouTube check is currently warranted:
+    /// browser audio is playing and there is background music to pause (or an
+    /// owned trigger is holding it paused).
+    private var shouldCheckYouTube: Bool {
+        guard youTubeEnabled,
+              playbackActivity.isSupported,
+              !youTubeTriggerActive else { return false }
+        guard hasAnyBrowserAudio else { return false }
+        return hasPlayingBackgroundMusicAudio || pausedSession != nil || pauseInFlight
     }
 
-    /// Starts YouTube polling only when there is background music to pause (or
-    /// music HotEdge already paused), and stops it as soon as playback ends.
+    /// Updates the cached browser/music audio activity flags and reports which
+    /// kind just started. Used to turn CoreAudio state changes into one-shot
+    /// checks instead of periodic polling.
+    @discardableResult
+    private func refreshPlaybackActivityFlags() -> (browserStarted: Bool, musicStarted: Bool) {
+        let active = playbackActivity.activeBundleIdentifiers
+        let browserActive = active.contains(where: Self.isBrowserAudioBundle)
+        let musicActive = active.contains(where: isBackgroundMusicAudioBundle)
+        let browserStarted = browserActive && !lastBrowserAudioActive
+        let musicStarted = musicActive && !lastMusicAudioActive
+        lastBrowserAudioActive = browserActive
+        lastMusicAudioActive = musicActive
+        return (browserStarted, musicStarted)
+    }
+
+    private func playbackActivityDidChange() {
+        guard running else { return }
+        let transitions = refreshPlaybackActivityFlags()
+        guard playbackActivity.isSupported else {
+            syncPlaybackMonitoring()
+            return
+        }
+
+        let active = playbackActivity.activeBundleIdentifiers
+
+        if pausedSession != nil,
+           !pauseInFlight,
+           active.contains(where: isPotentialManualResumeAudio) {
+            // The user resumed the paused music or started another eligible
+            // source; refresh sessions so ownership is released promptly.
+            requestSessionFetch()
+        }
+
+        if effectiveTriggerActive,
+           transitions.musicStarted,
+           pausedSession == nil,
+           !pauseInFlight,
+           !userOverrodePause,
+           episodeActive,
+           episodeEvaluated {
+            // Music started while a trigger (YouTube or an app trigger) is
+            // already active, e.g. after YouTube began with no music playing.
+            episodeEvaluated = false
+            requestSessionFetch()
+        }
+
+        if youTubeTriggerActive {
+            updateYouTubeBrowserAudioState()
+        } else if shouldCheckYouTube {
+            if transitions.browserStarted || transitions.musicStarted {
+                beginYouTubeDetection()
+            }
+        } else {
+            cancelInactiveYouTubeDetection()
+        }
+
+        updateTimer()
+    }
+
+    private func isPotentialManualResumeAudio(_ bundleIdentifier: String) -> Bool {
+        guard let paused = pausedSession else { return false }
+        if bundleIdentifier == paused.bundleIdentifier {
+            return true
+        }
+        guard !Self.isBrowserAudioBundle(bundleIdentifier) else { return false }
+        return store.settings.isMusicSourceEligible(bundleIdentifier: bundleIdentifier)
+    }
+
+    private func isBrowserAudioActive(for browserBundleIdentifier: String?) -> Bool {
+        let active = playbackActivity.activeBundleIdentifiers
+        guard let browser = browserBundleIdentifier, !browser.isEmpty else {
+            return active.contains(where: Self.isBrowserAudioBundle)
+        }
+        if active.contains(where: { bundle in
+            bundle == browser || bundle.hasPrefix(browser + ".")
+        }) {
+            return true
+        }
+        // Safari renders web media in WebKit helper processes.
+        if browser == "com.apple.Safari",
+           active.contains(where: { $0.hasPrefix("com.apple.WebKit") }) {
+            return true
+        }
+        return false
+    }
+
+    private func beginYouTubeDetection() {
+        guard shouldCheckYouTube else { return }
+        guard !youTubeCheckInFlight, youTubeCheckTimer == nil else { return }
+        youTubeCheckAttempts = 0
+        runYouTubeCheck()
+    }
+
+    private func runYouTubeCheck() {
+        guard shouldCheckYouTube else { return }
+        cancelYouTubeCheckTimer()
+        guard !youTubeCheckInFlight else { return }
+        youTubeCheckInFlight = true
+        youTubeFetchToken &+= 1
+        let token = youTubeFetchToken
+        youTubeDetector.fetchStatusNow { [weak self] status in
+            guard let self, token == self.youTubeFetchToken else { return }
+            self.youTubeCheckInFlight = false
+            guard self.youTubeEnabled, self.playbackActivity.isSupported else { return }
+            if let status, status.isPlaying {
+                self.youTubeCheckAttempts = 0
+                self.handleYouTubeStatus(status)
+                return
+            }
+            guard self.shouldCheckYouTube else { return }
+            self.scheduleYouTubeRetry()
+        }
+    }
+
+    private func scheduleYouTubeRetry() {
+        guard shouldCheckYouTube else { return }
+        guard youTubeCheckAttempts < Self.youTubeCheckRetryDelays.count else { return }
+        let delay = Self.youTubeCheckRetryDelays[youTubeCheckAttempts]
+        youTubeCheckAttempts += 1
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            self?.youTubeCheckTimerFired()
+        }
+        timer.tolerance = min(0.5, delay * 0.2)
+        RunLoop.main.add(timer, forMode: .common)
+        youTubeCheckTimer = timer
+    }
+
+    /// Exposed internally so tests can fire the scheduled check without waiting.
+    func youTubeCheckTimerFired() {
+        youTubeCheckTimer?.invalidate()
+        youTubeCheckTimer = nil
+        guard shouldCheckYouTube else {
+            cancelInactiveYouTubeDetection()
+            return
+        }
+        runYouTubeCheck()
+    }
+
+    private func updateYouTubeBrowserAudioState() {
+        guard playbackActivity.isSupported, youTubeTriggerActive else {
+            cancelSilenceGraceTimer()
+            return
+        }
+        if isBrowserAudioActive(for: youTubeStatus?.browserBundleIdentifier) {
+            cancelSilenceGraceTimer()
+            return
+        }
+        guard silenceGraceTimer == nil else { return }
+        let timer = Timer(timeInterval: Self.browserSilenceGrace, repeats: false) { [weak self] _ in
+            self?.youTubeSilenceGraceTimerFired()
+        }
+        timer.tolerance = 0.25
+        RunLoop.main.add(timer, forMode: .common)
+        silenceGraceTimer = timer
+    }
+
+    /// Exposed internally so tests can expire the silence grace period without
+    /// waiting on the timer.
+    func youTubeSilenceGraceTimerFired() {
+        silenceGraceTimer?.invalidate()
+        silenceGraceTimer = nil
+        guard running, playbackActivity.isSupported, youTubeTriggerActive else { return }
+        guard !isBrowserAudioActive(for: youTubeStatus?.browserBundleIdentifier) else { return }
+        guard hasAnyBrowserAudio else {
+            finishYouTubeTrigger()
+            return
+        }
+        // Another browser is still producing audio; confirm whether YouTube
+        // moved there before resuming music.
+        runYouTubeHandoffCheck()
+    }
+
+    private func runYouTubeHandoffCheck() {
+        guard youTubeTriggerActive else { return }
+        guard !youTubeCheckInFlight else {
+            updateYouTubeBrowserAudioState()
+            return
+        }
+        youTubeCheckInFlight = true
+        youTubeFetchToken &+= 1
+        let token = youTubeFetchToken
+        youTubeDetector.fetchStatusNow { [weak self] status in
+            guard let self, token == self.youTubeFetchToken else { return }
+            self.youTubeCheckInFlight = false
+            guard self.running, self.playbackActivity.isSupported, self.youTubeTriggerActive else { return }
+            if let status, status.isPlaying {
+                self.handleYouTubeStatus(status)
+            } else {
+                self.finishYouTubeTrigger()
+            }
+        }
+    }
+
+    private func finishYouTubeTrigger() {
+        guard running else { return }
+        clearYouTubeState(resetDetector: true)
+        evaluate()
+    }
+
+    private func cancelInactiveYouTubeDetection() {
+        guard !youTubeTriggerActive else { return }
+        let hasPendingWork = youTubeCheckTimer != nil
+            || youTubeCheckInFlight
+            || youTubeStatus != nil
+            || youTubeActive
+        guard hasPendingWork else { return }
+        clearYouTubeState(resetDetector: true)
+        evaluate()
+    }
+
     private func syncPlaybackMonitoring() {
         guard running else {
+            updateTimer()
+            return
+        }
+
+        guard !playbackActivity.isSupported else {
             updateTimer()
             return
         }
@@ -318,11 +598,25 @@ final class MusicBehaviorController {
     private func clearYouTubeState(resetDetector: Bool) {
         youTubeMonitoringActive = false
         youTubeFetchToken &+= 1
+        youTubeCheckInFlight = false
+        youTubeCheckAttempts = 0
+        cancelYouTubeCheckTimer()
+        cancelSilenceGraceTimer()
         youTubeStatus = nil
         youTubeActive = false
         if resetDetector {
             youTubeDetector.reset()
         }
+    }
+
+    private func cancelYouTubeCheckTimer() {
+        youTubeCheckTimer?.invalidate()
+        youTubeCheckTimer = nil
+    }
+
+    private func cancelSilenceGraceTimer() {
+        silenceGraceTimer?.invalidate()
+        silenceGraceTimer = nil
     }
 
     // MARK: - Trigger evaluation
@@ -411,7 +705,11 @@ final class MusicBehaviorController {
     private func handleYouTubeStatus(_ status: YouTubePlaybackStatus?) {
         youTubeStatus = status
         youTubeActive = status?.isPlaying == true
+        if youTubeActive {
+            cancelSilenceGraceTimer()
+        }
         evaluate()
+        updateYouTubeBrowserAudioState()
     }
 
     private var candidateBundleIdentifiers: [String] {
@@ -614,12 +912,16 @@ final class MusicBehaviorController {
     // MARK: - Timer
 
     private func updateTimer() {
-        let needsPolling = running && store.settings.musicBehaviorEnabled && (
-            youTubeMonitoringActive
+        // Supported systems use event-driven playback observation and one-shot
+        // checks instead of a repeating poll timer. Only the legacy fallback on
+        // systems without CoreAudio process objects keeps the timer.
+        let needsPolling = running
+            && store.settings.musicBehaviorEnabled
+            && !playbackActivity.isSupported
+            && (youTubeMonitoringActive
                 || (episodeActive && !episodeEvaluated)
                 || pausedSession != nil
-                || pauseInFlight
-        )
+                || pauseInFlight)
 
         if needsPolling {
             guard timer == nil else { return }

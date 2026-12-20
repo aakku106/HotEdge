@@ -51,7 +51,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 273 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 291 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -98,10 +98,12 @@ no third-party dependencies.
   candidate music apps and sends targeted AppleScript/MediaRemote commands,
   `YouTubePlaybackDetector` checks supported browser tabs locally (Safari, Chrome, Arc,
   Brave, Edge, Vivaldi, Opera, Chromium; Firefox skipped) via Apple Events with Now
-  Playing fallback, `AudioPlaybackActivityObserver` watches CoreAudio process output
-  events so YouTube polling only runs while background music is actually playing (or
-  while HotEdge holds a paused session to resume; older systems fall back to polling),
-  and `NowPlayingController` supplies playback state. `scripts/build-app.sh`
+  Playing fallback, and `AudioPlaybackActivityObserver` watches CoreAudio process
+  output events so YouTube detection is a one-shot check when browser/music audio
+  starts; browser output keeps the trigger alive and music resumes after a short
+  silence grace period (older systems fall back to periodic polling). No repeating
+  poll timer runs while YouTube plays, and `NowPlayingController` supplies playback
+  state. `scripts/build-app.sh`
   writes `NSAppleEventsUsageDescription` for the macOS Automation prompt. **No networking
   in the app**: HotEdge is deliberately local and private — do not add network calls,
   analytics or telemetry (the GitHub updater was removed).

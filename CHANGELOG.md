@@ -93,14 +93,14 @@ release section below names the project and author responsible for its changes.
   Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
 
 ### Changed
-- **Music Behavior uses less energy.** YouTube detection no longer spawns the
-  Now Playing probe when the frontmost browser tab is not YouTube, throttles
-  foreground, playback and background-tab checks, and lets macOS coalesce its
-  poll timer. It skips work entirely when no supported browser is running, and
-  event-driven CoreAudio output observation means YouTube checking only runs
-  while background music is actually playing (or while HotEdge is holding music
-  paused so it can resume it). Idle periods do no polling, while keeping pause
-  and resume detection intact.
+- **Music Behavior uses less energy.** YouTube detection is event-driven:
+  idle periods do no polling, no supported browser means no work, and when
+  browser audio starts while music is playing HotEdge checks once (with a
+  couple of short retries for Now Playing) and then relies on CoreAudio output
+  events to know YouTube is still playing. Music resumes after a short browser
+  silence grace period, so playback gaps between videos do not toggle music.
+  The legacy timer and fallback polling only run on systems without CoreAudio
+  process observation.
 - Settings now carries HotEdge's glowing yellow-orange logo accent on buttons,
   active tabs, toggles, pickers and sliders. The titlebar tab strip is custom
   drawn so the active tab follows that accent while keeping the same window
