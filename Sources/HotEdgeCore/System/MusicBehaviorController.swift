@@ -39,6 +39,12 @@ struct YouTubePlaybackStatus: Equatable {
 /// Browser/YouTube surface used by `MusicBehaviorController`; tests inject a stub.
 protocol YouTubePlaybackDetecting: AnyObject {
     func fetchStatus(_ completion: @escaping (YouTubePlaybackStatus?) -> Void)
+    /// Clears cached polling state (called when YouTube detection stops).
+    func reset()
+}
+
+extension YouTubePlaybackDetecting {
+    func reset() {}
 }
 
 /// Automatically pauses background music while YouTube playback or a selected
@@ -121,6 +127,7 @@ final class MusicBehaviorController {
         sessionRequestToken &+= 1
         youTubeStatus = nil
         youTubeActive = false
+        youTubeDetector.reset()
         launchedTriggerApplications.removeAll()
 
         episodeActive = false
@@ -152,6 +159,7 @@ final class MusicBehaviorController {
             youTubeActive = false
             youTubeStatus = nil
             youTubeFetchToken &+= 1
+            youTubeDetector.reset()
         }
         if !settings.musicBehaviorEnabled {
             sessionRequestToken &+= 1
@@ -514,6 +522,8 @@ final class MusicBehaviorController {
             let timer = Timer(timeInterval: pollInterval, repeats: true) { [weak self] _ in
                 self?.poll()
             }
+            // Let macOS coalesce this recurring wakeup with other timers.
+            timer.tolerance = min(1.0, pollInterval * 0.2)
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
         } else {

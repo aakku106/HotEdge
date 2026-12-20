@@ -260,6 +260,340 @@ final class MusicBehaviorSupportTests: XCTestCase {
         XCTAssertNil(YouTubePlaybackDetector.parsePlaybackResult("none"))
     }
 
+    func testDetectForegroundNonYouTubePageSkipsNowPlayingProbe() {
+        let safari = YouTubePlaybackDetector.supportedBrowsers[0]
+        var nowPlayingCalls = 0
+        var playbackCalls = 0
+        var openTabCalls = 0
+
+        let outcome = YouTubePlaybackDetector.detect(
+            browsers: [safari],
+            frontmostBrowser: safari,
+            foregroundCheck: true,
+            backgroundCheck: false,
+            pageInfo: { browser in
+                YouTubePlaybackDetector.PageInfo(
+                    browser: browser,
+                    url: "https://gemini.google.com/app",
+                    title: "Gemini"
+                )
+            },
+            playbackState: { _ in
+                playbackCalls += 1
+                return true
+            },
+            openTabs: { _ in
+                openTabCalls += 1
+                return []
+            },
+            nowPlayingState: {
+                nowPlayingCalls += 1
+                return NowPlayingController.PlaybackState(
+                    isPlaying: true,
+                    title: "Song",
+                    bundleIdentifier: "com.spotify.client"
+                )
+            }
+        )
+
+        XCTAssertNil(outcome.status)
+        XCTAssertFalse(outcome.foregroundHadYouTube)
+        XCTAssertEqual(nowPlayingCalls, 0, "A non-YouTube foreground tab must not spawn the JXA Now Playing probe")
+        XCTAssertEqual(playbackCalls, 0)
+        XCTAssertEqual(openTabCalls, 0)
+    }
+
+    func testDetectForegroundYouTubeUsesNowPlayingOnlyAsFallback() {
+        let safari = YouTubePlaybackDetector.supportedBrowsers[0]
+        let page = YouTubePlaybackDetector.PageInfo(
+            browser: safari,
+            url: "https://www.youtube.com/watch?v=abc",
+            title: "My Video - YouTube"
+        )
+        var nowPlayingCalls = 0
+        var openTabCalls = 0
+
+        let playing = YouTubePlaybackDetector.detect(
+            browsers: [safari],
+            frontmostBrowser: safari,
+            foregroundCheck: true,
+            backgroundCheck: false,
+            pageInfo: { _ in page },
+            playbackState: { _ in nil },
+            openTabs: { _ in
+                openTabCalls += 1
+                return []
+            },
+            nowPlayingState: {
+                nowPlayingCalls += 1
+                return NowPlayingController.PlaybackState(
+                    isPlaying: true,
+                    title: "My Video",
+                    bundleIdentifier: safari.bundleIdentifier
+                )
+            }
+        )
+        XCTAssertEqual(playing.status?.isPlaying, true)
+        XCTAssertEqual(playing.status?.browserBundleIdentifier, safari.bundleIdentifier)
+        XCTAssertEqual(playing.foregroundYouTubeURL, page.url)
+        XCTAssertEqual(nowPlayingCalls, 1)
+        XCTAssertEqual(openTabCalls, 0, "Foreground fallback must not enumerate every open tab")
+
+        nowPlayingCalls = 0
+        let notPlaying = YouTubePlaybackDetector.detect(
+            browsers: [safari],
+            frontmostBrowser: safari,
+            foregroundCheck: true,
+            backgroundCheck: false,
+            pageInfo: { _ in page },
+            playbackState: { _ in nil },
+            openTabs: { _ in
+                openTabCalls += 1
+                return []
+            },
+            nowPlayingState: {
+                nowPlayingCalls += 1
+                return NowPlayingController.PlaybackState(
+                    isPlaying: true,
+                    title: "Song",
+                    bundleIdentifier: "com.spotify.client"
+                )
+            }
+        )
+        XCTAssertNil(notPlaying.status)
+        XCTAssertEqual(notPlaying.foregroundYouTubeURL, page.url)
+        XCTAssertEqual(nowPlayingCalls, 1)
+        XCTAssertEqual(openTabCalls, 0)
+    }
+
+    func testDetectForegroundJavaScriptPlaybackSkipsNowPlaying() {
+        let safari = YouTubePlaybackDetector.supportedBrowsers[0]
+        let page = YouTubePlaybackDetector.PageInfo(
+            browser: safari,
+            url: "https://www.youtube.com/watch?v=abc",
+            title: "My Video"
+        )
+        var nowPlayingCalls = 0
+        var openTabCalls = 0
+
+        let outcome = YouTubePlaybackDetector.detect(
+            browsers: [safari],
+            frontmostBrowser: safari,
+            foregroundCheck: true,
+            backgroundCheck: true,
+            pageInfo: { _ in page },
+            playbackState: { _ in true },
+            openTabs: { _ in
+                openTabCalls += 1
+                return []
+            },
+            nowPlayingState: {
+                nowPlayingCalls += 1
+                return NowPlayingController.PlaybackState(isPlaying: true)
+            }
+        )
+
+        XCTAssertEqual(outcome.status?.isPlaying, true)
+        XCTAssertEqual(outcome.foregroundYouTubeURL, page.url)
+        XCTAssertEqual(nowPlayingCalls, 0)
+        XCTAssertEqual(openTabCalls, 0)
+    }
+
+    func testDetectBackgroundCheckReusesInspectedFrontmostBrowser() {
+        let safari = YouTubePlaybackDetector.supportedBrowsers[0]
+        let chrome = YouTubePlaybackDetector.supportedBrowsers[1]
+        var inspected: [String] = []
+        var nowPlayingCalls = 0
+
+        let outcome = YouTubePlaybackDetector.detect(
+            browsers: [safari, chrome],
+            frontmostBrowser: safari,
+            foregroundCheck: true,
+            backgroundCheck: true,
+            pageInfo: { browser in
+                inspected.append(browser.bundleIdentifier)
+                return YouTubePlaybackDetector.PageInfo(
+                    browser: browser,
+                    url: "https://example.com",
+                    title: "Example"
+                )
+            },
+            playbackState: { _ in nil },
+            openTabs: { _ in [] },
+            nowPlayingState: {
+                nowPlayingCalls += 1
+                return nil
+            }
+        )
+
+        XCTAssertNil(outcome.status)
+        XCTAssertEqual(
+            inspected,
+            [safari.bundleIdentifier, chrome.bundleIdentifier],
+            "The frontmost browser active tab must only be queried once per tick"
+        )
+        XCTAssertEqual(nowPlayingCalls, 1, "Background checks still use Now Playing once for background tabs")
+    }
+
+    func testDetectBackgroundCheckMatchesOpenYouTubeTab() {
+        let safari = YouTubePlaybackDetector.supportedBrowsers[0]
+        let page = YouTubePlaybackDetector.PageInfo(
+            browser: safari,
+            url: "https://example.com",
+            title: "Example"
+        )
+        let youTubeTab = YouTubePlaybackDetector.PageInfo(
+            browser: safari,
+            url: "https://www.youtube.com/watch?v=abc",
+            title: "My Video - YouTube"
+        )
+        var openTabCalls = 0
+
+        let outcome = YouTubePlaybackDetector.detect(
+            browsers: [safari],
+            frontmostBrowser: nil,
+            foregroundCheck: false,
+            backgroundCheck: true,
+            pageInfo: { _ in page },
+            playbackState: { _ in nil },
+            openTabs: { _ in
+                openTabCalls += 1
+                return [youTubeTab]
+            },
+            nowPlayingState: {
+                NowPlayingController.PlaybackState(
+                    isPlaying: true,
+                    title: "My Video - YouTube",
+                    bundleIdentifier: safari.bundleIdentifier
+                )
+            }
+        )
+
+        XCTAssertEqual(outcome.status?.isPlaying, true)
+        XCTAssertEqual(outcome.status?.url, youTubeTab.url)
+        XCTAssertEqual(outcome.status?.browserBundleIdentifier, safari.bundleIdentifier)
+        XCTAssertFalse(outcome.foregroundHadYouTube)
+        XCTAssertEqual(openTabCalls, 1)
+    }
+
+    func testPollPlanThrottlesIdleForegroundAndBackgroundChecks() {
+        let safari = YouTubePlaybackDetector.supportedBrowsers[0]
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+
+        let initial = YouTubePlaybackDetector.pollPlan(
+            now: start,
+            lastForegroundCheck: .distantPast,
+            lastBackgroundCheck: .distantPast,
+            frontmostBrowser: safari,
+            knownPlaying: false,
+            foregroundHadYouTube: false,
+            foregroundIdleInterval: 3,
+            foregroundPlayingInterval: 3,
+            backgroundCheckInterval: 6
+        )
+        XCTAssertEqual(initial, .init(foregroundDue: true, backgroundDue: true))
+
+        let early = YouTubePlaybackDetector.pollPlan(
+            now: start.addingTimeInterval(1.5),
+            lastForegroundCheck: start,
+            lastBackgroundCheck: start,
+            frontmostBrowser: safari,
+            knownPlaying: false,
+            foregroundHadYouTube: false,
+            foregroundIdleInterval: 3,
+            foregroundPlayingInterval: 3,
+            backgroundCheckInterval: 6
+        )
+        XCTAssertEqual(early, .init(foregroundDue: false, backgroundDue: false))
+
+        let foregroundOnly = YouTubePlaybackDetector.pollPlan(
+            now: start.addingTimeInterval(3),
+            lastForegroundCheck: start,
+            lastBackgroundCheck: start,
+            frontmostBrowser: safari,
+            knownPlaying: false,
+            foregroundHadYouTube: false,
+            foregroundIdleInterval: 3,
+            foregroundPlayingInterval: 3,
+            backgroundCheckInterval: 6
+        )
+        XCTAssertEqual(foregroundOnly, .init(foregroundDue: true, backgroundDue: false))
+
+        let both = YouTubePlaybackDetector.pollPlan(
+            now: start.addingTimeInterval(6),
+            lastForegroundCheck: start.addingTimeInterval(3),
+            lastBackgroundCheck: start,
+            frontmostBrowser: safari,
+            knownPlaying: false,
+            foregroundHadYouTube: false,
+            foregroundIdleInterval: 3,
+            foregroundPlayingInterval: 3,
+            backgroundCheckInterval: 6
+        )
+        XCTAssertEqual(both, .init(foregroundDue: true, backgroundDue: true))
+    }
+
+    func testPollPlanThrottlesPlayingForegroundAndBackgroundChecks() {
+        let safari = YouTubePlaybackDetector.supportedBrowsers[0]
+        let start = Date(timeIntervalSinceReferenceDate: 1_000)
+
+        let playingForegroundEarly = YouTubePlaybackDetector.pollPlan(
+            now: start.addingTimeInterval(1.5),
+            lastForegroundCheck: start,
+            lastBackgroundCheck: start,
+            frontmostBrowser: safari,
+            knownPlaying: true,
+            foregroundHadYouTube: true,
+            foregroundIdleInterval: 3,
+            foregroundPlayingInterval: 3,
+            backgroundCheckInterval: 6
+        )
+        XCTAssertEqual(
+            playingForegroundEarly,
+            .init(foregroundDue: false, backgroundDue: false),
+            "Playing YouTube must not spawn AppleScript on every 1.5 s timer tick"
+        )
+
+        let playingForegroundDue = YouTubePlaybackDetector.pollPlan(
+            now: start.addingTimeInterval(3),
+            lastForegroundCheck: start,
+            lastBackgroundCheck: start,
+            frontmostBrowser: safari,
+            knownPlaying: true,
+            foregroundHadYouTube: true,
+            foregroundIdleInterval: 3,
+            foregroundPlayingInterval: 3,
+            backgroundCheckInterval: 6
+        )
+        XCTAssertEqual(playingForegroundDue, .init(foregroundDue: true, backgroundDue: false))
+
+        let playingBackground = YouTubePlaybackDetector.pollPlan(
+            now: start.addingTimeInterval(1.5),
+            lastForegroundCheck: start,
+            lastBackgroundCheck: start,
+            frontmostBrowser: safari,
+            knownPlaying: true,
+            foregroundHadYouTube: false,
+            foregroundIdleInterval: 3,
+            foregroundPlayingInterval: 3,
+            backgroundCheckInterval: 6
+        )
+        XCTAssertEqual(playingBackground, .init(foregroundDue: false, backgroundDue: false))
+
+        let noFrontmostBrowser = YouTubePlaybackDetector.pollPlan(
+            now: start.addingTimeInterval(3),
+            lastForegroundCheck: start,
+            lastBackgroundCheck: start,
+            frontmostBrowser: nil,
+            knownPlaying: true,
+            foregroundHadYouTube: false,
+            foregroundIdleInterval: 3,
+            foregroundPlayingInterval: 3,
+            backgroundCheckInterval: 6
+        )
+        XCTAssertEqual(noFrontmostBrowser, .init(foregroundDue: false, backgroundDue: false))
+    }
+
     func testMatchesNowPlayingByBundleOrTitle() {
         let safariPlaying = NowPlayingController.PlaybackState(
             isPlaying: true,

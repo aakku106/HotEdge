@@ -93,6 +93,11 @@ release section below names the project and author responsible for its changes.
   Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
 
 ### Changed
+- **Music Behavior uses less energy.** YouTube detection no longer spawns the
+  Now Playing probe when the frontmost browser tab is not YouTube, throttles
+  foreground, playback and background-tab checks, and lets macOS coalesce its
+  poll timer. It skips work entirely when no supported browser is running while
+  keeping pause and resume detection intact.
 - Settings now carries HotEdge's glowing yellow-orange logo accent on buttons,
   active tabs, toggles, pickers and sliders. The titlebar tab strip is custom
   drawn so the active tab follows that accent while keeping the same window

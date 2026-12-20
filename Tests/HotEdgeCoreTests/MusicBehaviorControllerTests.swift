@@ -99,6 +99,7 @@ final class MusicBehaviorControllerTests: XCTestCase {
         var status: YouTubePlaybackStatus?
         var completesImmediately = true
         private(set) var fetchCount = 0
+        private(set) var resetCount = 0
         private(set) var pendingCompletions: [(YouTubePlaybackStatus?) -> Void] = []
 
         func fetchStatus(_ completion: @escaping (YouTubePlaybackStatus?) -> Void) {
@@ -108,6 +109,10 @@ final class MusicBehaviorControllerTests: XCTestCase {
             } else {
                 pendingCompletions.append(completion)
             }
+        }
+
+        func reset() {
+            resetCount += 1
         }
 
         func complete(at index: Int, with status: YouTubePlaybackStatus?) {
@@ -589,6 +594,21 @@ final class MusicBehaviorControllerTests: XCTestCase {
 
         XCTAssertTrue(harness.media.fetchRequests.isEmpty)
         XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+    }
+
+    func testStopAndDisablingYouTubeResetDetectorPollingState() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+
+        harness.controller.start()
+        harness.controller.stop()
+        XCTAssertEqual(harness.detector.resetCount, 1)
+
+        harness.controller.start()
+        harness.store.settings.musicYouTubePauseEnabled = false
+        harness.controller.settingsDidChange()
+        XCTAssertEqual(harness.detector.resetCount, 2)
     }
 
     func testLateYouTubeCallbackAfterDisablingIsIgnored() {
