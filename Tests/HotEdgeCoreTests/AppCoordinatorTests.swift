@@ -301,6 +301,15 @@ final class AppCoordinatorTests: XCTestCase {
         }
     }
 
+    private final class StubPlaybackActivity: MusicPlaybackActivityObserving {
+        var onChange: (() -> Void)?
+        var isSupported = true
+        var activeBundleIdentifiers: Set<String> = ["com.spotify.client"]
+
+        func startObserving() {}
+        func stopObserving() {}
+    }
+
     private struct Harness {
         let coordinator: AppCoordinator
         let store: SettingsStore
@@ -337,6 +346,7 @@ final class AppCoordinatorTests: XCTestCase {
         let appLauncher = StubAppLauncher()
         let musicSession = StubMusicSession()
         let youTubeDetector = StubYouTubeDetector()
+        let playbackActivity = StubPlaybackActivity()
         let coordinator = AppCoordinator(
             store: store,
             audio: audio,
@@ -349,7 +359,8 @@ final class AppCoordinatorTests: XCTestCase {
             systemActions: systemActions,
             appLauncher: appLauncher,
             musicSession: musicSession,
-            youTubeDetector: youTubeDetector
+            youTubeDetector: youTubeDetector,
+            playbackActivity: playbackActivity
         )
         return Harness(
             coordinator: coordinator,

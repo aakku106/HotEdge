@@ -123,11 +123,33 @@ final class MusicBehaviorControllerTests: XCTestCase {
         }
     }
 
+    private final class StubPlaybackActivity: MusicPlaybackActivityObserving {
+        var onChange: (() -> Void)?
+        var isSupported = true
+        var activeBundleIdentifiers: Set<String> = ["com.spotify.client"]
+        private(set) var startCount = 0
+        private(set) var stopCount = 0
+
+        func startObserving() {
+            startCount += 1
+        }
+
+        func stopObserving() {
+            stopCount += 1
+        }
+
+        func setActive(_ bundleIdentifiers: Set<String>) {
+            activeBundleIdentifiers = bundleIdentifiers
+            onChange?()
+        }
+    }
+
     private struct Harness {
         let controller: MusicBehaviorController
         let store: SettingsStore
         let media: StubMediaSession
         let detector: StubYouTubeDetector
+        let playbackActivity: StubPlaybackActivity
     }
 
     private func makeHarness(configure: (SettingsStore) -> Void = { _ in }) -> Harness {
@@ -138,13 +160,21 @@ final class MusicBehaviorControllerTests: XCTestCase {
         configure(store)
         let media = StubMediaSession()
         let detector = StubYouTubeDetector()
+        let playbackActivity = StubPlaybackActivity()
         let controller = MusicBehaviorController(
             store: store,
             mediaSession: media,
             youTubeDetector: detector,
+            playbackActivity: playbackActivity,
             pollInterval: 3600
         )
-        return Harness(controller: controller, store: store, media: media, detector: detector)
+        return Harness(
+            controller: controller,
+            store: store,
+            media: media,
+            detector: detector,
+            playbackActivity: playbackActivity
+        )
     }
 
     // MARK: - Fixtures
@@ -713,5 +743,128 @@ final class MusicBehaviorControllerTests: XCTestCase {
         harness.controller.settingsDidChange()
 
         XCTAssertEqual(harness.media.resumedSessions, [spotify])
+    }
+
+    // MARK: - Background playback gate
+
+    func testNoBackgroundMusicSkipsYouTubeAndSessionPolling() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = []
+        harness.detector.status = youTubeStatus(playing: true)
+        harness.media.sessions = [spotify]
+
+        harness.controller.start()
+        harness.controller.poll()
+        harness.controller.applicationDidActivate("com.apple.finder")
+
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertTrue(harness.media.fetchRequests.isEmpty)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+    }
+
+    func testBrowserAudioOnlyDoesNotPollYouTube() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.apple.WebKit.GPU",
+            "com.apple.Safari"
+        ]
+        harness.detector.status = youTubeStatus(playing: true)
+        harness.media.sessions = [safariPlaying]
+
+        harness.controller.start()
+        harness.controller.poll()
+
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+    }
+
+    func testStartingBackgroundMusicBeginsYouTubePollingAndPauses() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = []
+        harness.detector.status = youTubeStatus(playing: true)
+        harness.media.sessions = [spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+
+        harness.playbackActivity.setActive(["com.spotify.client"])
+
+        XCTAssertGreaterThan(harness.detector.fetchCount, 0)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+    }
+
+    func testStoppingBackgroundMusicStopsYouTubePolling() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.detector.status = nil
+        harness.media.sessions = [spotify]
+
+        harness.controller.start()
+        XCTAssertGreaterThan(harness.detector.fetchCount, 0)
+
+        let fetchCount = harness.detector.fetchCount
+        harness.playbackActivity.setActive([])
+        harness.controller.poll()
+
+        XCTAssertEqual(harness.detector.fetchCount, fetchCount)
+        XCTAssertEqual(harness.detector.resetCount, 1)
+    }
+
+    func testOwnedPauseKeepsMonitoringAfterMusicOutputStops() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        harness.playbackActivity.setActive([])
+        harness.detector.status = youTubeStatus(playing: false, browser: "com.apple.Safari")
+        let fetchCount = harness.detector.fetchCount
+        harness.controller.poll()
+
+        XCTAssertGreaterThan(harness.detector.fetchCount, fetchCount)
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+    }
+
+    func testSelectedSourceOnlyMonitorsSelectedMusicAudio() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+            store.settings.musicSourceMode = .selected
+            store.settings.musicSourceApps = [.music]
+        }
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.detector.status = youTubeStatus(playing: true)
+        harness.media.sessions = [spotify]
+
+        harness.controller.start()
+        harness.controller.poll()
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+
+        harness.playbackActivity.setActive(["com.apple.Music"])
+        XCTAssertGreaterThan(harness.detector.fetchCount, 0)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+    }
+
+    func testUnsupportedPlaybackObserverFallsBackToPolling() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.isSupported = false
+        harness.playbackActivity.activeBundleIdentifiers = []
+        harness.detector.status = nil
+
+        harness.controller.start()
+
+        XCTAssertGreaterThan(harness.detector.fetchCount, 0)
     }
 }

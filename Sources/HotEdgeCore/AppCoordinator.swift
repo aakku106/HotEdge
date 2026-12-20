@@ -85,7 +85,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         systemActions: any SystemActionPerforming = SystemActionController.shared,
         appLauncher: any ApplicationLaunching = ApplicationLaunchController.shared,
         musicSession: any MusicSessionControlling = SystemMusicSessionController.shared,
-        youTubeDetector: any YouTubePlaybackDetecting = YouTubePlaybackDetector.shared
+        youTubeDetector: any YouTubePlaybackDetecting = YouTubePlaybackDetector.shared,
+        playbackActivity: any MusicPlaybackActivityObserving = AudioPlaybackActivityObserver.shared
     ) {
         self.store = store
         self.audio = audio
@@ -101,7 +102,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         self.musicBehavior = MusicBehaviorController(
             store: store,
             mediaSession: musicSession,
-            youTubeDetector: youTubeDetector
+            youTubeDetector: youTubeDetector,
+            playbackActivity: playbackActivity
         )
         super.init()
 
