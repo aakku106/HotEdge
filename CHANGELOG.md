@@ -23,7 +23,9 @@ release section below names the project and author responsible for its changes.
    styling, Homebrew cask releases, pause in chosen apps, menu-bar pause and the
    HUD/seek fixes listed below.
 
-## [Unreleased]
+## [0.0.2] — 2026-12-22
+
+*HotEdge fork — changes by [aakku106](https://github.com/aakku106).*
 
 ### Added
 - **Native macOS volume, brightness and mute HUD by default.** Volume and
@@ -355,7 +357,7 @@ The first public release.
   with a key-event fallback, media commands are posted as system key events.
 - Builds are unsigned; downloaded copies need one right-click → Open.
 
-[Unreleased]: https://github.com/aakku106/HotEdge/commits/main
+[0.0.2]: https://github.com/aakku106/HotEdge/releases/tag/v0.0.2
 [0.0.1]: https://github.com/aakku106/HotEdge/releases/tag/v0.0.1
 [SwipePad 1.0.1]: https://github.com/aakku106/HotEdge/commit/76ff252434d6bd065dc9c552ffc95a3c29e78306
 [SwipePad 1.0.0]: https://github.com/aakku106/HotEdge/commit/80853dae7d3db8685884c104018f3e3e61d02d96

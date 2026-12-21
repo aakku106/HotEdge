@@ -23,7 +23,7 @@ public enum HotEdgeBuild {
 public enum HotEdgeVersion {
     /// Keep in sync with the `VERSION` file at the repository root; the build
     /// script stamps the same value into `Info.plist`.
-    public static let marketingFallback = "0.0.1"
+    public static let marketingFallback = "0.0.2"
 
     public static var marketing: String {
         bundleValue(for: "CFBundleShortVersionString") ?? marketingFallback
