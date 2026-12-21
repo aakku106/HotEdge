@@ -38,7 +38,7 @@ public struct TouchFrame: Sendable {
 /// typing. Reading the last key-down time needs no event tap or permission.
 public struct KeyboardActivity {
     /// Tap gestures are ignored for this long after the most recent key press.
-    public static let typingCooldown: TimeInterval = 0.5
+    public static let typingCooldown: TimeInterval = 1.0
 
     private let secondsSinceLastKeyDown: () -> TimeInterval
     private let cooldown: TimeInterval

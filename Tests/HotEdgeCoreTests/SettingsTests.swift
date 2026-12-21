@@ -58,7 +58,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(settings.hapticStrength, .light)
         XCTAssertTrue(settings.tapToPlayEnabled)
         XCTAssertTrue(settings.openAtLogin)
-        XCTAssertEqual(settings.typingTapCooldown, 0.5)
+        XCTAssertEqual(settings.typingTapCooldown, 1.0)
         XCTAssertTrue(settings.enabled)
         XCTAssertTrue(settings.showMenuBarIcon)
         XCTAssertFalse(settings.hasCompletedSetup)

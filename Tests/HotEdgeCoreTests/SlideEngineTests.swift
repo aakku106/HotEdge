@@ -1247,7 +1247,8 @@ final class SlideEngineTests: XCTestCase {
     func testKeyboardActivityCooldownCutoff() {
         XCTAssertTrue(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 0))
         XCTAssertTrue(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 0.499))
-        XCTAssertFalse(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 0.5))
+        XCTAssertTrue(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 0.999))
+        XCTAssertFalse(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 1.0))
         XCTAssertFalse(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 5))
         XCTAssertFalse(KeyboardActivity.isTyping(secondsSinceLastKeyDown: -1))
         XCTAssertTrue(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 0.49, cooldown: 0.75))
@@ -1255,7 +1256,7 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertFalse(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 0.1, cooldown: 0))
 
         let recent = KeyboardActivity(secondsSinceLastKeyDown: { 0.1 })
-        let idle = KeyboardActivity(secondsSinceLastKeyDown: { 0.5 })
+        let idle = KeyboardActivity(secondsSinceLastKeyDown: { 1.0 })
         XCTAssertTrue(recent.isTyping)
         XCTAssertFalse(idle.isTyping)
     }

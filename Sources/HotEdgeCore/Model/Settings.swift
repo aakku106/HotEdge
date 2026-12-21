@@ -302,7 +302,7 @@ public struct Settings: Codable, Equatable, Sendable {
     /// (The name is kept so saved settings still load.)
     public var tripleTapPlayPause: Bool = true
     /// How long after a key press accidental trackpad taps are suppressed.
-    public var typingTapCooldown: Double = 0.5
+    public var typingTapCooldown: Double = 1.0
 
     // Menu bar & startup
     /// When off, the app keeps running without a menu bar item; opening the

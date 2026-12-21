@@ -32,7 +32,7 @@ release section below names the project and author responsible for its changes.
 - **Configurable typing tap protection.** **Settings → Feel → Tap Protection**
   now lets you adjust the post-keypress cooldown that suppresses accidental
   corner double-taps, edge-middle app launches, Media-edge play/pause and
-  three-finger taps. The default is 500 ms; the control ranges from 0 ms
+  three-finger taps. The default is 1000 ms (1 second); the control ranges from 0 ms
   (disabled) to 1500 ms.
 - **Native macOS volume, brightness and mute HUD by default.** Volume and
   brightness slides and corner mute now replay the same media-key events as the
@@ -118,13 +118,14 @@ release section below names the project and author responsible for its changes.
   Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
 
 ### Changed
+
 - **Updated the app icon and release preview.** Replaced the old gray-backed
   artwork with the transparent HotEdge logo, preserving the translucent hand.
 - **Native settings navigation.** Uses SwiftUI's standard macOS tab bar
   instead of a custom-drawn titlebar tab strip.
 - **Typing no longer triggers accidental tap gestures.** Corner double-taps,
   edge-middle app launches, Media-edge double-tap play/pause and the
-  three-finger tap are ignored for 500 ms after the last key press by
+  three-finger tap are ignored for 1 second (1000 ms) after the last key press by
   default, with the duration configurable in Settings, so hands
   brushing the trackpad while typing cannot switch apps or run actions.
   Two-finger edge slides still work during typing, and contacts held through
@@ -169,6 +170,7 @@ release section below names the project and author responsible for its changes.
   This stops YouTube in a browser from accidentally toggling background music.
 
 ### Removed
+
 - **HUD visibility setting.** The HUD is now always enabled. The former
   **Settings → Feel → HUD → Show HUD** toggle has been removed, and saved
   `showHUD` values are ignored. Volume, brightness and mute use Apple's native
