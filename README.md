@@ -122,6 +122,27 @@ never imports or copies XHotEdge's settings.
 - **Native HUD and fallback.** Volume, brightness and mute replay the same key events as the keyboard so macOS applies the change and draws its native HUD. If Accessibility is missing or an event cannot be posted, HotEdge automatically switches to its custom HUD and writes levels directly; there is no setting to toggle. Seek, media glyphs and messages always use the custom HUD, which follows the system appearance.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
 
+## Privacy
+
+HotEdge works entirely on your Mac. It makes no network connections, has no
+updater, analytics or accounts, and sends nothing anywhere.
+
+- **Trackpad input** is read only to recognise edge gestures and is not stored.
+- **Music Behavior** is off by default. When you turn it on, HotEdge asks
+  supported browsers (Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera,
+  Chromium) for the active tab's address and title through Apple Events, only
+  to tell whether YouTube is playing. macOS asks for **Automation** permission
+  first. Tab details are used in memory for that check and are not saved or
+  logged. It also uses local audio and Now Playing information to pause and
+  resume music.
+- **Settings** (gestures, sensitivity, chosen apps) are kept in your user
+  preferences on this Mac.
+- **Permissions:** Accessibility is used for media keys, and Automation only
+  for Music Behavior. You can revoke either in System Settings → Privacy &
+  Security.
+- **Private macOS APIs:** Lock Screen, Show Desktop and media information use
+  undocumented system calls, which may stop working after a macOS update.
+
 ## Thank you
 
 A big thank you to **[shashvat1965](https://github.com/shashvat1965)** for creating
