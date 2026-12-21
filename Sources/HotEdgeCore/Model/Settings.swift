@@ -114,22 +114,6 @@ public enum HapticStrength: String, Codable, CaseIterable, Sendable, Identifiabl
     }
 }
 
-public enum AppearanceMode: String, Codable, CaseIterable, Sendable, Identifiable {
-    case system
-    case light
-    case dark
-
-    public var id: String { rawValue }
-
-    public var label: String {
-        switch self {
-        case .system: return "System"
-        case .light: return "Light"
-        case .dark: return "Dark"
-        }
-    }
-}
-
 /// An app where HotEdge pauses automatically while it is frontmost.
 public struct PausedApp: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var bundleIdentifier: String
@@ -318,12 +302,11 @@ public struct Settings: Codable, Equatable, Sendable {
     /// (The name is kept so saved settings still load.)
     public var tripleTapPlayPause: Bool = true
 
-    // Appearance
+    // HUD, menu bar & startup
     public var showHUD: Bool = true
     /// When off, the app keeps running without a menu bar item; opening the
     /// app again shows Settings.
     public var showMenuBarIcon: Bool = true
-    public var appearance: AppearanceMode = .system
     public var openAtLogin: Bool = true
 
     // Apps
@@ -421,7 +404,6 @@ public struct Settings: Codable, Equatable, Sendable {
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon
-        appearance = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? d.appearance
         openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? d.openAtLogin
         if let entries = try? c.decodeIfPresent([LossyDecodable<PausedApp>].self, forKey: .pausedApps) {
             var apps: [PausedApp] = []

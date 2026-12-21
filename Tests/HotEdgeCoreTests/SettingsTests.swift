@@ -26,7 +26,6 @@ final class SettingsTests: XCTestCase {
         settings.bottomLeftCornerEnabled = false
         settings.bottomRightCornerEnabled = false
         settings.showMenuBarIcon = false
-        settings.appearance = .dark
         settings.musicBehaviorEnabled = true
         settings.musicYouTubePauseEnabled = false
         settings.musicAnyBrowserAudioEnabled = true
@@ -599,6 +598,19 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(text.contains("mediaStripOneFinger"))
     }
 
+    func testRemovedAppearanceSettingIsIgnoredAndNotEncoded() throws {
+        let json = #"{"appearance": "dark", "sensitivity": 1.4}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+
+        var expected = Settings()
+        expected.sensitivity = 1.4
+        XCTAssertEqual(decoded, expected)
+
+        let encoded = try JSONEncoder().encode(decoded)
+        let text = String(decoding: encoded, as: UTF8.self)
+        XCTAssertFalse(text.contains("appearance"))
+    }
+
     func testNewEdgeEnabledKeysWinOverLegacySwitches() throws {
         let json = #"{"topEdgeEnabled": true, "topScrubEnabled": false, "bottomEdgeEnabled": false, "mediaStripEnabled": true}"#
         let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
@@ -683,7 +695,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(store.settings.edgeWidth, 0.27)
         XCTAssertEqual(store.settings.sensitivity, 1.6)
         XCTAssertFalse(store.settings.bottomEdgeEnabled)
-        XCTAssertEqual(store.settings.appearance, .dark)
         XCTAssertTrue(store.settings.openAtLogin)
         // Options that only arrived in later forks use their defaults.
         XCTAssertTrue(store.settings.topEdgeEnabled)
@@ -698,6 +709,7 @@ final class SettingsTests: XCTestCase {
         let migratedText = String(decoding: migratedData, as: UTF8.self)
         XCTAssertFalse(migratedText.contains("requireModifier"))
         XCTAssertFalse(migratedText.contains("mediaStripOneFinger"))
+        XCTAssertFalse(migratedText.contains("appearance"))
 
         let reloaded = SettingsStore(defaults: defaults, legacyDefaults: [])
         XCTAssertEqual(reloaded.settings, store.settings)

@@ -51,7 +51,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 314 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 316 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -81,7 +81,7 @@ no third-party dependencies.
   `topScrubEnabled`/`mediaStripEnabled` map
   onto the top/bottom enabled flags, legacy `quickMuteEnabled` maps onto
   `topRightCornerEnabled` (new key wins), and the removed `flipVerticalEdges`,
-  `requireModifier` and `mediaStripOneFinger` keys are ignored. Music Behavior
+  `requireModifier`, `mediaStripOneFinger` and `appearance` keys are ignored. Music Behavior
   settings use forgiving decoding too: `musicBehaviorEnabled` defaults false,
   `musicYouTubePauseEnabled` and `musicTriggerAppsEnabled` default true,
   `musicAnyBrowserAudioEnabled` defaults false (when true, pauses for any
@@ -117,7 +117,9 @@ no third-party dependencies.
   in the app**: HotEdge is deliberately local and private — do not add network calls,
   analytics or telemetry (the GitHub updater was removed).
 - `Sources/HotEdgeCore/UI/`: HUD (`HUDMetrics`: 300×64, 16 segments, exact layout
-  assertions), status item (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
+  assertions; always inherits the system appearance and recolours live via
+  `viewDidChangeEffectiveAppearance`, with no HUD appearance setting), status item
+  (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
   hides the item with `NSStatusItem.isVisible` while the app keeps running, and
   `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
   SwiftUI settings window (base content 540×515; `measuredHeight()` measures every Exp

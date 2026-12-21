@@ -265,20 +265,10 @@ struct SettingsTabContent: View {
             Section {
                 Toggle("Show HUD", isOn: $store.settings.showHUD)
                     .toggleStyle(.switch)
-                LabeledContent("Appearance") {
-                    Picker("Appearance", selection: $store.settings.appearance) {
-                        ForEach(AppearanceMode.allCases) { mode in
-                            Text(mode.label).tag(mode)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
-                }
             } header: {
                 Text("HUD")
             } footer: {
-                Text("The HUD appears while you slide an edge or use a media gesture.")
+                Text("The HUD follows the system appearance and appears while you slide an edge or use a media gesture.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

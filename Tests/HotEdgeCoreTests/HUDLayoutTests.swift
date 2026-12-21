@@ -52,7 +52,7 @@ final class HUDLayoutTests: XCTestCase {
 
     func testBarRectIsExact() {
         let hud = laidOut(makeHUD())
-        hud.configure(edge: .volume, level: 0.5, muted: false, appearance: .dark, animated: false)
+        hud.configure(edge: .volume, level: 0.5, muted: false, animated: false)
         laidOut(hud)
 
         let expected = CGRect(x: 70, y: 30, width: 208, height: 4)
@@ -63,7 +63,7 @@ final class HUDLayoutTests: XCTestCase {
 
     func testBarIsFourPointsTallAndSegmented() {
         let hud = laidOut(makeHUD())
-        hud.configure(edge: .volume, level: 0.5, muted: false, appearance: .dark, animated: false)
+        hud.configure(edge: .volume, level: 0.5, muted: false, animated: false)
         laidOut(hud)
 
         XCTAssertEqual(hud.trackLayer.bounds.height, 4)
@@ -88,7 +88,6 @@ final class HUDLayoutTests: XCTestCase {
                 edge: .volume,
                 level: testCase.level,
                 muted: false,
-                appearance: .dark,
                 animated: false
             )
             laidOut(hud)
@@ -105,12 +104,12 @@ final class HUDLayoutTests: XCTestCase {
     func testTinyLevelsSnapToZeroOrShowASliver() {
         let hud = laidOut(makeHUD())
 
-        hud.configure(edge: .volume, level: 0.001, muted: false, appearance: .dark, animated: false)
+        hud.configure(edge: .volume, level: 0.001, muted: false, animated: false)
         laidOut(hud)
         XCTAssertEqual(hud.fillWidth, 0, "0.001 is below the visibility threshold")
         XCTAssertEqual(hud.fillLayer.bounds.width, 0)
 
-        hud.configure(edge: .volume, level: 0.01, muted: false, appearance: .dark, animated: false)
+        hud.configure(edge: .volume, level: 0.01, muted: false, animated: false)
         laidOut(hud)
         XCTAssertEqual(hud.fillWidth, 208 * 0.01, accuracy: 0.0001, "1 % shows a sliver of the first segment")
     }
@@ -119,7 +118,7 @@ final class HUDLayoutTests: XCTestCase {
 
     func testLevelIconFrame() {
         let hud = laidOut(makeHUD())
-        hud.configure(edge: .volume, level: 0.5, muted: false, appearance: .dark, animated: false)
+        hud.configure(edge: .volume, level: 0.5, muted: false, animated: false)
         laidOut(hud)
 
         let expected = CGRect(x: 22, y: 14, width: 36, height: 36)
@@ -129,7 +128,7 @@ final class HUDLayoutTests: XCTestCase {
 
     func testMediaIconFrameIsCentred() {
         let hud = laidOut(makeHUD())
-        hud.configure(media: .playPause, appearance: .dark)
+        hud.configure(media: .playPause)
         laidOut(hud)
 
         let expected = CGRect(x: 130, y: 17, width: 40, height: 30)
@@ -143,7 +142,7 @@ final class HUDLayoutTests: XCTestCase {
 
     func testScrubShowsTimeAndShortensBar() {
         let hud = laidOut(makeHUD())
-        hud.configure(scrubPosition: 83, duration: 244, forward: true, appearance: .dark, animated: false)
+        hud.configure(scrubPosition: 83, duration: 244, forward: true, animated: false)
         laidOut(hud)
 
         XCTAssertTrue(hud.showsTime)
@@ -154,7 +153,7 @@ final class HUDLayoutTests: XCTestCase {
         XCTAssertEqual(hud.fillWidth, 114 * 83 / 244, accuracy: 0.0001)
         XCTAssertEqual(hud.iconSymbolName, "forward.fill")
 
-        hud.configure(scrubPosition: 83, duration: 244, forward: false, appearance: .dark, animated: false)
+        hud.configure(scrubPosition: 83, duration: 244, forward: false, animated: false)
         laidOut(hud)
 
         XCTAssertEqual(hud.iconSymbolName, "backward.fill")
@@ -165,7 +164,7 @@ final class HUDLayoutTests: XCTestCase {
 
     func testMessageHidesBarAndCentresText() {
         let hud = laidOut(makeHUD())
-        hud.configure(message: "Nothing playing", appearance: .dark)
+        hud.configure(message: "Nothing playing")
         laidOut(hud)
 
         XCTAssertEqual(hud.messageLabel.stringValue, "Nothing playing")
@@ -178,10 +177,10 @@ final class HUDLayoutTests: XCTestCase {
 
     func testMessageDoesNotLeakIntoLevelHUD() {
         let hud = laidOut(makeHUD())
-        hud.configure(message: "Nothing playing", appearance: .dark)
+        hud.configure(message: "Nothing playing")
         laidOut(hud)
 
-        hud.configure(edge: .volume, level: 0.5, muted: false, appearance: .dark, animated: false)
+        hud.configure(edge: .volume, level: 0.5, muted: false, animated: false)
         laidOut(hud)
 
         XCTAssertTrue(hud.messageLabel.isHidden)
@@ -194,7 +193,7 @@ final class HUDLayoutTests: XCTestCase {
     func testMutedStateUsesSlashSymbolAndDimmedFill() {
         let hud = laidOut(makeHUD())
 
-        hud.configure(edge: .volume, level: 0.6, muted: true, appearance: .dark, animated: false)
+        hud.configure(edge: .volume, level: 0.6, muted: true, animated: false)
         laidOut(hud)
 
         XCTAssertEqual(hud.iconSymbolName, "speaker.slash.fill")
@@ -202,11 +201,99 @@ final class HUDLayoutTests: XCTestCase {
         XCTAssertEqual(hud.fillLayer.backgroundColor?.alpha ?? -1, 0.40, accuracy: 0.001)
         XCTAssertEqual(hud.fillWidth, 208 * 0.6, accuracy: 0.5)
 
-        hud.configure(edge: .volume, level: 0.6, muted: false, appearance: .dark, animated: false)
+        hud.configure(edge: .volume, level: 0.6, muted: false, animated: false)
         laidOut(hud)
 
         XCTAssertEqual(hud.iconSymbolName, "speaker.wave.2.fill")
         XCTAssertGreaterThan(hud.fillLayer.backgroundColor?.alpha ?? -1, 0.40)
+    }
+
+    // MARK: - Appearance
+
+    func testHUDRecolorsLiveWhenSystemAppearanceChanges() {
+        let light = NSAppearance(named: .aqua)!
+        let dark = NSAppearance(named: .darkAqua)!
+
+        let states: [(
+            name: String,
+            configure: (HUDView) -> Void,
+            hasIcon: Bool,
+            hasTime: Bool,
+            hasMessage: Bool
+        )] = [
+            ("level", { $0.configure(edge: .volume, level: 0.5, muted: false, animated: false) }, true, false, false),
+            ("muted", { $0.configure(edge: .volume, level: 0.6, muted: true, animated: false) }, true, false, false),
+            ("media", { $0.configure(media: .playPause) }, true, false, false),
+            ("scrub", { $0.configure(scrubPosition: 83, duration: 244, forward: true, animated: false) }, true, true, false),
+            ("message", { $0.configure(message: "Nothing playing") }, false, false, true)
+        ]
+
+        for state in states {
+            let hud = makeHUD()
+            hud.appearance = light
+            state.configure(hud)
+
+            let lightColor = hud.currentContentColor
+            let lightTrack = hud.trackLayer.backgroundColor
+            let lightIconTint = hud.iconView.contentTintColor
+            let lightTime = hud.timeLabel.textColor
+            let lightMessage = hud.messageLabel.textColor
+
+            // Setting the inherited appearance is what AppKit does when the
+            // user changes macOS appearance from Settings, Control Center or
+            // a Shortcut.
+            hud.appearance = dark
+
+            XCTAssertNotNil(hud.currentContentColor, state.name)
+            XCTAssertNotEqual(
+                hud.currentContentColor,
+                lightColor,
+                "\(state.name) should resolve a new content colour"
+            )
+            XCTAssertNotEqual(
+                hud.trackLayer.backgroundColor,
+                lightTrack,
+                "\(state.name) should recolour the track"
+            )
+            if state.hasIcon {
+                XCTAssertEqual(
+                    hud.iconView.contentTintColor,
+                    hud.currentContentColor,
+                    "\(state.name) icon tint should follow the new colour"
+                )
+                XCTAssertNotEqual(
+                    hud.iconView.contentTintColor,
+                    lightIconTint,
+                    "\(state.name) icon palette should follow the new colour"
+                )
+            } else {
+                XCTAssertTrue(hud.iconView.isHidden, "\(state.name) should keep the icon hidden")
+            }
+            if state.hasTime {
+                XCTAssertEqual(
+                    hud.timeLabel.textColor,
+                    hud.currentContentColor,
+                    "\(state.name) time label should follow the new colour"
+                )
+                XCTAssertNotEqual(
+                    hud.timeLabel.textColor,
+                    lightTime,
+                    "\(state.name) time label should be recoloured"
+                )
+            }
+            if state.hasMessage {
+                XCTAssertEqual(
+                    hud.messageLabel.textColor,
+                    hud.currentContentColor,
+                    "\(state.name) message label should follow the new colour"
+                )
+                XCTAssertNotEqual(
+                    hud.messageLabel.textColor,
+                    lightMessage,
+                    "\(state.name) message label should be recoloured"
+                )
+            }
+        }
     }
 
     // MARK: - Symbols
@@ -287,14 +374,15 @@ final class HUDLayoutTests: XCTestCase {
         let folder = URL(fileURLWithPath: directory, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-        let appearances: [(AppearanceMode, String, NSColor)] = [
-            (.light, "light", NSColor(srgbRed: 0.95, green: 0.95, blue: 0.97, alpha: 1)),
-            (.dark, "dark", NSColor(srgbRed: 0.11, green: 0.11, blue: 0.13, alpha: 1))
+        let appearances: [(NSAppearance.Name, String, NSColor)] = [
+            (.aqua, "light", NSColor(srgbRed: 0.95, green: 0.95, blue: 0.97, alpha: 1)),
+            (.darkAqua, "dark", NSColor(srgbRed: 0.11, green: 0.11, blue: 0.13, alpha: 1))
         ]
 
         for state in Self.snapshotStates {
             for (appearance, appearanceName, backdrop) in appearances {
                 let hud = HUDView(frame: NSRect(origin: .zero, size: size))
+                hud.appearance = NSAppearance(named: appearance)
 
                 switch state {
                 case let .level(edge, level, muted):
@@ -302,7 +390,6 @@ final class HUDLayoutTests: XCTestCase {
                         edge: edge,
                         level: level,
                         muted: muted,
-                        appearance: appearance,
                         animated: false
                     )
                 case let .scrub(position, duration, forward):
@@ -310,16 +397,14 @@ final class HUDLayoutTests: XCTestCase {
                         scrubPosition: position,
                         duration: duration,
                         forward: forward,
-                        appearance: appearance,
                         animated: false
                     )
                 case let .media(symbol):
-                    hud.configure(media: symbol, appearance: appearance)
+                    hud.configure(media: symbol)
                 case let .message(text):
-                    hud.configure(message: text, appearance: appearance)
+                    hud.configure(message: text)
                 }
 
-                hud.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)
                 hud.replaceBackgroundForSnapshot(color: backdrop)
                 laidOut(hud)
 

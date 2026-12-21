@@ -111,7 +111,8 @@ final class HUDView: NSView {
     private(set) var iconSymbolName = ""
 
     private var iconKey = ""
-    private var currentContentColor: NSColor?
+    private var currentIconPointSize: CGFloat = 0
+    private(set) var currentContentColor: NSColor?
     private var currentMuted = false
 
     // MARK: - Lifecycle
@@ -211,9 +212,7 @@ final class HUDView: NSView {
 
     // MARK: - Configuration
 
-    func configure(edge: EdgeAction, level: Double, muted: Bool, appearance: AppearanceMode, animated: Bool) {
-        applyAppearance(appearance)
-
+    func configure(edge: EdgeAction, level: Double, muted: Bool, animated: Bool) {
         showsLevel = true
         showsTime = false
         showsMessage = false
@@ -239,9 +238,7 @@ final class HUDView: NSView {
         needsLayout = true
     }
 
-    func configure(media symbol: MediaSymbol, appearance: AppearanceMode) {
-        applyAppearance(appearance)
-
+    func configure(media symbol: MediaSymbol) {
         showsLevel = false
         showsTime = false
         showsMessage = false
@@ -265,9 +262,7 @@ final class HUDView: NSView {
     }
 
     /// Edge seeking: forward/back icon, the position as a bar, and the time.
-    func configure(scrubPosition: Double, duration: Double, forward: Bool, appearance: AppearanceMode, animated: Bool) {
-        applyAppearance(appearance)
-
+    func configure(scrubPosition: Double, duration: Double, forward: Bool, animated: Bool) {
         showsLevel = true
         showsTime = true
         showsMessage = false
@@ -298,9 +293,7 @@ final class HUDView: NSView {
 
     /// A short status message, e.g. "Nothing playing" when a seek
     /// has no media to control.
-    func configure(message: String, appearance: AppearanceMode) {
-        applyAppearance(appearance)
-
+    func configure(message: String) {
         showsLevel = false
         showsTime = false
         showsMessage = true
@@ -331,21 +324,6 @@ final class HUDView: NSView {
             return String(format: "%d:%02d:%02d", hours, minutes, secs)
         }
         return String(format: "%d:%02d", minutes, secs)
-    }
-
-    private func applyAppearance(_ mode: AppearanceMode) {
-        let appearance: NSAppearance?
-        switch mode {
-        case .system:
-            appearance = nil
-        case .light:
-            appearance = NSAppearance(named: .aqua)
-        case .dark:
-            appearance = NSAppearance(named: .darkAqua)
-        }
-        // Set on the background so the glass/effect renders in the right
-        // scheme; the content colours are resolved against it below.
-        backgroundView.appearance = appearance
     }
 
     // MARK: - Layout
@@ -440,6 +418,11 @@ final class HUDView: NSView {
         updateContentsScale()
     }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshContentForAppearance()
+    }
+
     private func updateContentsScale() {
         let scale = window?.backingScaleFactor ?? 2
         trackLayer.contentsScale = scale
@@ -520,6 +503,7 @@ final class HUDView: NSView {
 
     private func applyIcon(name: String, pointSize: CGFloat, color: NSColor) {
         iconSymbolName = name
+        currentIconPointSize = pointSize
 
         let key = "\(name)|\(pointSize)|\(color.description)"
         guard key != iconKey else { return }
@@ -539,7 +523,7 @@ final class HUDView: NSView {
 
     // MARK: - Colours
 
-    /// `labelColor` resolved against the background's appearance, so the
+    /// `labelColor` resolved against the HUD's effective appearance, so the
     /// content is white on the dark HUD and near-black on the light one.
     ///
     /// The colour is materialised to a `CGColor` *inside* the appearance so it
@@ -547,12 +531,32 @@ final class HUDView: NSView {
     /// resolve it against the app's appearance instead of the HUD's.
     private func resolvedContentColor() -> NSColor {
         var resolved = NSColor.labelColor
-        backgroundView.effectiveAppearance.performAsCurrentDrawingAppearance {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
             let cgColor = NSColor.labelColor.cgColor
             resolved = NSColor(cgColor: cgColor) ?? NSColor.labelColor
         }
         // Fully opaque, so the icon and bar are bright white like the system HUD.
         return resolved.withAlphaComponent(1)
+    }
+
+    /// Re-resolves every colour that was materialised when the HUD was last
+    /// configured, so a live system appearance change updates a visible HUD
+    /// immediately. Material backgrounds (glass/visual effect) inherit the
+    /// new appearance from the panel on their own.
+    private func refreshContentForAppearance() {
+        guard currentContentColor != nil else { return }
+
+        let color = resolvedContentColor()
+        applyColors(color: color)
+        if !iconView.isHidden, !iconSymbolName.isEmpty, currentIconPointSize > 0 {
+            applyIcon(name: iconSymbolName, pointSize: currentIconPointSize, color: color)
+        }
+        if showsTime {
+            timeLabel.textColor = color
+        }
+        if showsMessage {
+            messageLabel.textColor = color
+        }
     }
 
     private func applyColors(color: NSColor) {

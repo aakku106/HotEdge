@@ -144,6 +144,10 @@ release section below names the project and author responsible for its changes.
   This stops YouTube in a browser from accidentally toggling background music.
 
 ### Removed
+- **HUD Appearance picker.** The HUD now always follows the macOS light/dark
+  appearance and recolours itself live while visible when the system theme
+  changes from Settings, Control Center or a Shortcut. Saved `appearance`
+  values are ignored and are not written back.
 - **One Finger and Two Finger modes and Required Modifier.** Every edge
   action — volume, brightness, seeking, media controls and scrolling/sliding
   gestures — now consistently requires two fingers: rest one finger on the

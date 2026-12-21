@@ -112,14 +112,12 @@ public final class HUDController {
         }
 
         let panel = ensurePanel()
-        applyAppearance(to: panel)
 
         let isAlreadyVisible = panel.isVisible
         hudView?.configure(
             edge: edge,
             level: level,
             muted: muted,
-            appearance: store.settings.appearance,
             animated: isAlreadyVisible
         )
         hudView?.layoutSubtreeIfNeeded()
@@ -136,13 +134,11 @@ public final class HUDController {
         }
 
         let panel = ensurePanel()
-        applyAppearance(to: panel)
 
         hudView?.configure(
             scrubPosition: seconds,
             duration: duration,
             forward: forward,
-            appearance: store.settings.appearance,
             animated: panel.isVisible
         )
         hudView?.layoutSubtreeIfNeeded()
@@ -159,9 +155,8 @@ public final class HUDController {
         }
 
         let panel = ensurePanel()
-        applyAppearance(to: panel)
 
-        hudView?.configure(media: symbol, appearance: store.settings.appearance)
+        hudView?.configure(media: symbol)
         hudView?.layoutSubtreeIfNeeded()
 
         position(panel)
@@ -176,9 +171,8 @@ public final class HUDController {
         }
 
         let panel = ensurePanel()
-        applyAppearance(to: panel)
 
-        hudView?.configure(message: text, appearance: store.settings.appearance)
+        hudView?.configure(message: text)
         hudView?.layoutSubtreeIfNeeded()
 
         position(panel)
@@ -286,6 +280,9 @@ public final class HUDController {
         panel.isExcludedFromWindowsMenu = true
         panel.animationBehavior = .none
         panel.title = "HotEdge HUD"
+        // Always inherit the system appearance so the HUD follows light/dark
+        // changes from Settings, Control Center or Shortcuts automatically.
+        panel.appearance = nil
 
         let view = HUDView(frame: NSRect(origin: .zero, size: size))
         panel.contentView = view
@@ -293,17 +290,6 @@ public final class HUDController {
         self.panel = panel
         self.hudView = view
         return panel
-    }
-
-    private func applyAppearance(to panel: NSPanel) {
-        switch store.settings.appearance {
-        case .system:
-            panel.appearance = nil
-        case .light:
-            panel.appearance = NSAppearance(named: .aqua)
-        case .dark:
-            panel.appearance = NSAppearance(named: .darkAqua)
-        }
     }
 
     /// Top-right of whichever screen currently contains the pointer. Called on

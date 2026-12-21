@@ -50,7 +50,7 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
 | **Music Behavior** | Pause background music while YouTube plays in Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium, while any of those browsers outputs audio, or while selected apps open or are in front, then resume only the music HotEdge paused. Set it up in **Settings → General → Music Behavior**, with any detected media app or a chosen list of music apps as the source. |
 | **Menu-bar pause** | Pause all gestures for 1 hour or until you choose Resume. |
 | **Hide the menu bar icon** | Keep gestures working without using menu bar space; open HotEdge again to show Settings. |
-| **macOS-style HUD** | The on-screen display looks like the real macOS volume control. |
+| **macOS-style HUD** | The on-screen display looks like the real macOS volume control and automatically follows the system light/dark appearance. |
 | **Smart gestures** | Normal two-finger scrolling and swiping are ignored, so they never change your volume. Tap gestures are ignored for 400 ms after a key press, so hands brushing the trackpad while typing do not trigger app switches or actions; two-finger edge slides still work. |
 
 Every feature can be turned on or off in **Settings**.
