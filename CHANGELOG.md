@@ -118,6 +118,8 @@ release section below names the project and author responsible for its changes.
   Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
 
 ### Changed
+- **Updated the app icon and release preview.** Replaced the old gray-backed
+  artwork with the transparent HotEdge logo, preserving the translucent hand.
 - **Native settings navigation.** Uses SwiftUI's standard macOS tab bar
   instead of a custom-drawn titlebar tab strip.
 - **Typing no longer triggers accidental tap gestures.** Corner double-taps,
