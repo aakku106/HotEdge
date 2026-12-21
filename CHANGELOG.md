@@ -121,8 +121,6 @@ release section below names the project and author responsible for its changes.
 
 - **Updated the app icon and release preview.** Replaced the old gray-backed
   artwork with the transparent HotEdge logo, preserving the translucent hand.
-- **Native settings navigation.** Uses SwiftUI's standard macOS tab bar
-  instead of a custom-drawn titlebar tab strip.
 - **Typing no longer triggers accidental tap gestures.** Corner double-taps,
   edge-middle app launches, Media-edge double-tap play/pause and the
   three-finger tap are ignored for 1 second (1000 ms) after the last key press by
@@ -143,8 +141,9 @@ release section below names the project and author responsible for its changes.
   period. The legacy timer and fallback polling only run on systems without
   CoreAudio process observation.
 - Settings uses HotEdge's glowing yellow-orange logo accent on buttons,
-  toggles, pickers and sliders. The native tab bar follows the system
-  appearance. The HUD is unchanged.
+  active tabs, toggles, pickers and sliders. The titlebar tab strip is custom
+  drawn so the active tab follows that accent while keeping the same window
+  layout and fixed size. The HUD is unchanged.
 - **Reorganized Settings into four focused tabs** instead of six sparse ones:
   - **Edges** groups the four edge action pickers, gesture area and
     sensitivity controls.
