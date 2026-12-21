@@ -49,6 +49,7 @@ final class SettingsWindowTests: XCTestCase {
         let window = controller.prepareWindow()
 
         XCTAssertEqual(window.title, "HotEdge Settings")
+        XCTAssertEqual(window.titleVisibility, .hidden)
         XCTAssertEqual(window.contentLayoutRect.size.width, SettingsWindowController.contentSize.width)
         XCTAssertGreaterThanOrEqual(window.contentLayoutRect.size.height, SettingsWindowController.contentSize.height)
 

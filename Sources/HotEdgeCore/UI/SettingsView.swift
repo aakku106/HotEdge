@@ -52,9 +52,7 @@ public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
     }
 }
 
-/// The SwiftUI content of the settings window. The tab strip lives in the
-/// window toolbar (`SettingsRootView`) and switches which grouped form shows
-/// here.
+/// The SwiftUI settings window, with the system-provided macOS tab bar.
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
@@ -62,62 +60,68 @@ struct SettingsView: View {
     @Binding var musicBehaviorShown: Bool
     var onQuit: () -> Void
 
+    @ViewBuilder
     var body: some View {
+        if #available(macOS 15.0, *) {
+            nativeTabView
+        } else {
+            legacyTabView
+        }
+    }
+
+    @available(macOS 15.0, *)
+    private var nativeTabView: some View {
+        TabView(selection: $selection) {
+            Tab(SettingsTab.exp.title, systemImage: "hand.point.up.left", value: SettingsTab.exp) {
+                tabContent(.exp)
+            }
+            Tab(SettingsTab.edges.title, systemImage: "rectangle.split.2x2", value: SettingsTab.edges) {
+                tabContent(.edges)
+            }
+            Tab(SettingsTab.media.title, systemImage: "playpause", value: SettingsTab.media) {
+                tabContent(.media)
+            }
+            Tab(SettingsTab.feel.title, systemImage: "slider.horizontal.3", value: SettingsTab.feel) {
+                tabContent(.feel)
+            }
+            Tab(SettingsTab.general.title, systemImage: "gearshape", value: SettingsTab.general) {
+                tabContent(.general)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var legacyTabView: some View {
+        TabView(selection: $selection) {
+            tabContent(.exp)
+                .tabItem { Text(SettingsTab.exp.title) }
+                .tag(SettingsTab.exp)
+            tabContent(.edges)
+                .tabItem { Text(SettingsTab.edges.title) }
+                .tag(SettingsTab.edges)
+            tabContent(.media)
+                .tabItem { Text(SettingsTab.media.title) }
+                .tag(SettingsTab.media)
+            tabContent(.feel)
+                .tabItem { Text(SettingsTab.feel.title) }
+                .tag(SettingsTab.feel)
+            tabContent(.general)
+                .tabItem { Text(SettingsTab.general.title) }
+                .tag(SettingsTab.general)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func tabContent(_ tab: SettingsTab) -> some View {
         SettingsTabContent(
-            tab: selection,
+            tab: tab,
             store: store,
             permissionState: permissionState,
             onQuit: onQuit,
-            musicBehaviorShown: musicBehaviorShown,
+            musicBehaviorShown: tab == .general && musicBehaviorShown,
             onShowMusicBehavior: { musicBehaviorShown = true },
             onBackToGeneral: { musicBehaviorShown = false }
         )
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .tint(HotEdgeTheme.accent)
-    }
-}
-
-/// The titlebar tab strip. SwiftUI's native `TabView` tab strip ignores
-/// `.tint` on macOS, so this small segmented control replaces it and paints
-/// the active tab with HotEdge's hot orange accent.
-struct SettingsTabBar: View {
-    @ObservedObject var model: SettingsWindowModel
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(SettingsTab.allCases) { tab in
-                let isSelected = model.selection == tab
-                Button {
-                    model.select(tab)
-                } label: {
-                    Text(tab.title)
-                        .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                        .foregroundStyle(isSelected ? Color.white : Color.primary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background {
-                            if isSelected {
-                                Capsule()
-                                    .fill(HotEdgeTheme.accent)
-                                    .overlay(
-                                        Capsule().stroke(
-                                            HotEdgeTheme.accentGlow.opacity(0.6),
-                                            lineWidth: 1
-                                        )
-                                    )
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .background(.thinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
-        .fixedSize()
     }
 }
 

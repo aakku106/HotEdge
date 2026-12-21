@@ -36,22 +36,6 @@ private struct SettingsRootView: View {
             musicBehaviorShown: $model.musicBehaviorShown,
             onQuit: onQuit
         )
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                if model.musicBehaviorShown {
-                    Button {
-                        model.musicBehaviorShown = false
-                    } label: {
-                        Label("General", systemImage: "chevron.left")
-                    }
-                    .help("Back to General")
-                    .accessibilityLabel("Back to General")
-                }
-            }
-            ToolbarItem(placement: .principal) {
-                SettingsTabBar(model: model)
-            }
-        }
     }
 }
 
@@ -169,12 +153,10 @@ public final class SettingsWindowController {
             defer: false
         )
         window.title = "HotEdge Settings"
-        // The custom tab strip is the titlebar's principal toolbar item; hide
-        // the title so it stays centered without a duplicate window title.
-        window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         window.contentViewController = hosting
         window.setContentSize(size)
+        window.titleVisibility = .hidden
         window.tabbingMode = .disallowed
 
         // Restore the last position, otherwise centre on the first show.
@@ -368,8 +350,7 @@ public final class SettingsWindowController {
         // reports the form's natural width (wider than the window) and the
         // footnotes would not be wrapped, so the height would come out short.
         //
-        // Only the tab content is measured: the custom tab strip is hoisted
-        // into the window's titlebar, so it never consumes content height.
+        // The native TabView owns its tab bar; measure only the tab content.
         let view = SettingsTabContent(
             tab: tab,
             store: store,
