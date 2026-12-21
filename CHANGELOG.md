@@ -167,6 +167,11 @@ release section below names the project and author responsible for its changes.
   This stops YouTube in a browser from accidentally toggling background music.
 
 ### Removed
+- **HUD visibility setting.** The HUD is now always enabled. The former
+  **Settings → Feel → HUD → Show HUD** toggle has been removed, and saved
+  `showHUD` values are ignored. Volume, brightness and mute use Apple's native
+  HUD when available and HotEdge's custom HUD remains active for fallback states
+  and seek/media feedback.
 
 - **HUD Appearance picker.** The HUD now always follows the macOS light/dark
   appearance and recolours itself live while visible when the system theme

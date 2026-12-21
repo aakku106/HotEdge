@@ -278,16 +278,6 @@ struct SettingsTabContent: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section {
-                Toggle("Show HUD", isOn: $store.settings.showHUD)
-                    .toggleStyle(.switch)
-            } header: {
-                Text("HUD")
-            } footer: {
-                Text("Volume, brightness and mute use the macOS HUD when available; HotEdge's HUD covers the rest and follows the system appearance.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
         }
         .formStyle(.grouped)
     }

@@ -162,7 +162,7 @@ no third-party dependencies.
   `SystemActionPerforming` (`SystemActionController` in production) and middle-edge app
   launches route through `ApplicationLaunching` (`ApplicationLaunchController` in
   production); both show HUD/haptic feedback. Volume/brightness slides and mute use the
-  native macOS HUD by default when `showHUD` is on and key events can be posted: keys go
+  native macOS HUD by default when key events can be posted: keys go
   through `MediaKeySending` instead of direct CoreAudio/DisplayServices writes, levels are
   refreshed after the slide, and any unavailable permission or failed event construction
   falls back to direct writes plus the custom HUD. Hardware/system access sits behind

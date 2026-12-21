@@ -42,8 +42,6 @@ public final class HUDController {
         static let visibleDuration: TimeInterval = 1.0
     }
 
-    private let store: SettingsStore
-
     private var panel: HUDPanel?
     private var hudView: HUDView?
     private var hideWorkItem: DispatchWorkItem?
@@ -51,9 +49,7 @@ public final class HUDController {
     /// fade-out completion can never order out a panel that was just re-shown.
     private var presentationToken: UInt = 0
 
-    public init(store: SettingsStore) {
-        self.store = store
-    }
+    public init() {}
 
     deinit {
         hideWorkItem?.cancel()
@@ -106,11 +102,6 @@ public final class HUDController {
     // MARK: - Presentation
 
     private func presentLevel(edge: EdgeAction, level: Double, muted: Bool) {
-        guard store.settings.showHUD else {
-            hidePanel(immediately: true)
-            return
-        }
-
         let panel = ensurePanel()
 
         let isAlreadyVisible = panel.isVisible
@@ -128,11 +119,6 @@ public final class HUDController {
     }
 
     private func presentScrub(seconds: Double, duration: Double, forward: Bool) {
-        guard store.settings.showHUD else {
-            hidePanel(immediately: true)
-            return
-        }
-
         let panel = ensurePanel()
 
         hudView?.configure(
@@ -149,11 +135,6 @@ public final class HUDController {
     }
 
     private func presentMedia(_ symbol: MediaSymbol) {
-        guard store.settings.showHUD else {
-            hidePanel(immediately: true)
-            return
-        }
-
         let panel = ensurePanel()
 
         hudView?.configure(media: symbol)
@@ -165,11 +146,6 @@ public final class HUDController {
     }
 
     private func presentMessage(_ text: String) {
-        guard store.settings.showHUD else {
-            hidePanel(immediately: true)
-            return
-        }
-
         let panel = ensurePanel()
 
         hudView?.configure(message: text)

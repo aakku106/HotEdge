@@ -304,8 +304,7 @@ public struct Settings: Codable, Equatable, Sendable {
     /// How long after a key press accidental trackpad taps are suppressed.
     public var typingTapCooldown: Double = 0.5
 
-    // HUD, menu bar & startup
-    public var showHUD: Bool = true
+    // Menu bar & startup
     /// When off, the app keeps running without a menu bar item; opening the
     /// app again shows Settings.
     public var showMenuBarIcon: Bool = true
@@ -414,7 +413,6 @@ public struct Settings: Codable, Equatable, Sendable {
         typingTapCooldown = decodedTypingTapCooldown.isFinite
             ? min(max(decodedTypingTapCooldown, 0), 1.5)
             : d.typingTapCooldown
-        showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon
         openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? d.openAtLogin
         if let entries = try? c.decodeIfPresent([LossyDecodable<PausedApp>].self, forKey: .pausedApps) {
@@ -696,7 +694,8 @@ public struct Settings: Codable, Equatable, Sendable {
     /// native macOS HUD can be replayed as key presses.
     public var requiresAccessibility: Bool {
         hasEnabledMediaEdge
-            || (showHUD && (hasEnabledLevelEdge || hasEnabledMuteCorner))
+            || hasEnabledLevelEdge
+            || hasEnabledMuteCorner
     }
 
     // MARK: - Music Behavior

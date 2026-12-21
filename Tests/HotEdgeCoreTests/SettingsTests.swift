@@ -603,20 +603,12 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(settings.hasEnabledMuteCorner)
         XCTAssertFalse(settings.requiresAccessibility)
 
-        settings.showHUD = false
         settings.setAction(.volume, for: .left)
         settings.setAction(.mute, for: .topRight)
         XCTAssertTrue(settings.hasEnabledLevelEdge)
         XCTAssertTrue(settings.hasEnabledMuteCorner)
-        XCTAssertFalse(
-            settings.requiresAccessibility,
-            "Without the HUD, direct level and mute changes need no Accessibility"
-        )
-
-        settings.showHUD = true
         XCTAssertTrue(settings.requiresAccessibility)
 
-        settings.showHUD = false
         settings.setAction(.media, for: .top)
         settings.setEdgeEnabled(true, for: .top)
         XCTAssertTrue(settings.hasEnabledMediaEdge)

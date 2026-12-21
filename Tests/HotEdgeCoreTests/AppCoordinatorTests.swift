@@ -910,10 +910,8 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertTrue(harness.hud.levels.isEmpty)
     }
 
-    func testHiddenHUDUsesDirectLevelsWithoutNativeOrCustomHUD() {
-        let harness = makeHarness(systemHUD: true) { store in
-            store.settings.showHUD = false
-        }
+    func testUnavailableNativeHUDAlwaysUsesCustomHUD() {
+        let harness = makeHarness(systemHUD: false)
         let coordinator = harness.coordinator
 
         slideRightEdge(coordinator)
@@ -921,7 +919,7 @@ final class AppCoordinatorTests: XCTestCase {
 
         XCTAssertFalse(harness.audio.setLevels.isEmpty)
         XCTAssertTrue(harness.mediaKeys.commands.isEmpty)
-        XCTAssertTrue(harness.hud.levels.isEmpty)
+        XCTAssertFalse(harness.hud.levels.isEmpty)
 
         coordinator.handle(lift(at: 0.25))
         drainMainQueue()
@@ -930,7 +928,7 @@ final class AppCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(harness.audio.toggleMuteCount, 1)
         XCTAssertTrue(harness.mediaKeys.commands.isEmpty)
-        XCTAssertTrue(harness.hud.levels.isEmpty)
+        XCTAssertFalse(harness.hud.levels.isEmpty)
     }
 
     func testCornerMuteUsesNativeMuteKeyWhenAvailable() {

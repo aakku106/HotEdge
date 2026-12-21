@@ -59,7 +59,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     /// The native HUD is the default for volume, brightness and mute when the
     /// HUD is shown and the system lets us post the media-key events.
     private var usesSystemHUD: Bool {
-        !systemHUDPostingFailed && store.settings.showHUD && systemHUDAvailability()
+        !systemHUDPostingFailed && systemHUDAvailability()
     }
 
     // Seeking/scrubbing (main thread only)
@@ -79,7 +79,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             store: store,
             audio: AudioController.shared,
             brightness: BrightnessController.shared,
-            hud: HUDController(store: store),
+            hud: HUDController(),
             freezer: CursorFreezer(),
             mediaKeys: MediaKeyController.shared,
             nowPlaying: NowPlayingController.shared,
@@ -634,9 +634,7 @@ extension AppCoordinator: SlideEngineDelegate {
                 self.hud.dismiss()
                 return
             }
-            if self.store.settings.showHUD {
-                self.hud.show(edge: target, level: self.level(for: target), muted: self.audio.isMuted)
-            }
+            self.hud.show(edge: target, level: self.level(for: target), muted: self.audio.isMuted)
         }
     }
 
@@ -801,9 +799,7 @@ extension AppCoordinator: SlideEngineDelegate {
             systemHUDSlide = nil
         }
         audio.toggleMute()
-        if store.settings.showHUD {
-            hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
-        }
+        hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
         statusItem?.refresh()
     }
 
@@ -814,14 +810,10 @@ extension AppCoordinator: SlideEngineDelegate {
         switch target {
         case .volume:
             audio.setLevel(level)
-            if store.settings.showHUD {
-                hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
-            }
+            hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
         case .brightness:
             brightness.setLevel(level)
-            if store.settings.showHUD {
-                hud.show(edge: .brightness, level: brightness.level, muted: false)
-            }
+            hud.show(edge: .brightness, level: brightness.level, muted: false)
         case .seek, .media:
             break
         }
