@@ -268,7 +268,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("HUD")
             } footer: {
-                Text("The HUD follows the system appearance and appears while you slide an edge or use a media gesture.")
+                Text("Volume, brightness and mute use the macOS HUD when available; HotEdge's HUD covers the rest and follows the system appearance.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -386,7 +386,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Permissions")
             } footer: {
-                Text("Accessibility lets HotEdge send media keys; other gestures work without it.")
+                Text("Accessibility enables the macOS HUD and media keys. Gestures still work without it.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

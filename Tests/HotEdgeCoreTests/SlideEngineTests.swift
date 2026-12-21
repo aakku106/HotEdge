@@ -5,6 +5,7 @@ import XCTest
 private final class Recorder: SlideEngineDelegate {
     var begins: [EdgeAction] = []
     var updates: [(EdgeAction, Double)] = []
+    var updateFine: [Bool] = []
     var ends: [(EdgeAction, Double)] = []
     var cancelledSlides: [EdgeAction] = []
     var ticks: [(EdgeAction, Double)] = []
@@ -20,8 +21,9 @@ private final class Recorder: SlideEngineDelegate {
         begins.append(target)
     }
 
-    func slideEngine(_ engine: SlideEngine, didUpdateSlide target: EdgeAction, level: Double) {
+    func slideEngine(_ engine: SlideEngine, didUpdateSlide target: EdgeAction, level: Double, fine: Bool) {
         updates.append((target, level))
+        updateFine.append(fine)
     }
 
     func slideEngine(_ engine: SlideEngine, didEndSlide target: EdgeAction, level: Double) {
@@ -423,6 +425,29 @@ final class SlideEngineTests: XCTestCase {
         let precise = volumeLevelAfterSmallSlide(configure: { $0.preciseSliding = true })
 
         XCTAssertEqual(precise ?? -1, 35.0 / 64.0, accuracy: 0.0001)
+    }
+
+    func testFineUpdateFlagFollowsModifiers() {
+        let (normalEngine, normal) = makeEngine({ $0.currentVolume = 0.5 })
+        normalEngine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        normalEngine.process(frame(at: 0.02, x: 0.95, y: 0.23))
+        XCTAssertEqual(normal.updateFine.last, false)
+
+        let (fineEngine, fine) = makeEngine(
+            { $0.currentVolume = 0.5 },
+            modifiers: { [.shift, .option] }
+        )
+        fineEngine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        fineEngine.process(frame(at: 0.02, x: 0.95, y: 0.23))
+        XCTAssertEqual(fine.updateFine.last, true)
+
+        let (preciseEngine, precise) = makeEngine {
+            $0.currentVolume = 0.5
+            $0.preciseSliding = true
+        }
+        preciseEngine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        preciseEngine.process(frame(at: 0.02, x: 0.95, y: 0.23))
+        XCTAssertEqual(precise.updateFine.last, true)
     }
 
     // MARK: - Two-finger edge gestures

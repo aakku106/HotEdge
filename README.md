@@ -50,7 +50,7 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
 | **Music Behavior** | Pause background music while YouTube plays in Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium, while any of those browsers outputs audio, or while selected apps open or are in front, then resume only the music HotEdge paused. Set it up in **Settings → General → Music Behavior**, with any detected media app or a chosen list of music apps as the source. |
 | **Menu-bar pause** | Pause all gestures for 1 hour or until you choose Resume. |
 | **Hide the menu bar icon** | Keep gestures working without using menu bar space; open HotEdge again to show Settings. |
-| **macOS-style HUD** | The on-screen display looks like the real macOS volume control and automatically follows the system light/dark appearance. |
+| **Native macOS HUD** | Volume, brightness and mute show Apple's own macOS HUD when Accessibility is granted, with fine 1/64 steps for Precise Sliding and ⇧⌥ Fine Control. Without permission or when key events cannot be posted, HotEdge automatically falls back to its own HUD and direct level control. Seek, media glyphs, messages and fallback states use HotEdge's HUD, which follows the system light/dark appearance. |
 | **Smart gestures** | Normal two-finger scrolling and swiping are ignored, so they never change your volume. Tap gestures are ignored for 400 ms after a key press, so hands brushing the trackpad while typing do not trigger app switches or actions; two-finger edge slides still work. |
 
 Every feature can be turned on or off in **Settings**.
@@ -74,7 +74,7 @@ Update later with `brew upgrade --cask hotedge`.
    - Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to HotEdge.
    - Then open HotEdge again and click **Open**.
 4. HotEdge appears as a small trackpad icon in the **menu bar** (top right of the screen). There is no Dock icon.
-5. For Media edges and play/pause or next/previous taps, give it **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Volume, Brightness and Seek work without it.
+5. Give HotEdge **Accessibility** access: **System Settings → Privacy & Security → Accessibility**, then turn **HotEdge** on. Accessibility lets volume, brightness and mute use the native macOS HUD, and lets Media edges and play/pause or next/previous taps send media keys. Without it, HotEdge falls back to its own HUD and direct level control, and all gestures still work.
 
 **Tip:** Every edge slide and swipe gesture uses two fingers to avoid accidental changes; edge-middle and corner double-taps work with one finger. Hold **⇧⌥** while sliding for fine control, or add games and drawing apps to **Settings → General → Paused Apps**.
 
@@ -119,6 +119,7 @@ never imports or copies XHotEdge's settings.
 - **Corner double-taps** need only one finger and are separate from the two-finger edge gestures. Enabling Low Power Mode tries passwordless `sudo pmset` first and otherwise asks for administrator approval with a macOS prompt. Lock Screen and Show Desktop use local macOS system APIs.
 - **Edge middle double-taps** launch the app assigned to each edge's middle region. They work with one finger or with a second resting finger, ignore the corner areas and do not require a modifier. An enabled middle app takes priority over Media edge double-tap play/pause; turn the middle app switch off to get play/pause back on a Media edge.
 - **Seeking** uses Apple's private "Now Playing" system. It works on current macOS, but a future macOS update could block it.
+- **Native HUD and fallback.** Volume, brightness and mute replay the same key events as the keyboard so macOS applies the change and draws its native HUD. If Accessibility is missing or an event cannot be posted, HotEdge automatically switches to its custom HUD and writes levels directly; there is no setting to toggle. Seek, media glyphs and messages always use the custom HUD, which follows the system appearance.
 - **Next / previous** sends the same keys as the ⏮ / ⏭ keys on your keyboard, so it works with the players that respond to those keys (Music, Spotify, YouTube in a browser, and others).
 
 ## Thank you

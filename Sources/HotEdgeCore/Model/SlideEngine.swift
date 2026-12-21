@@ -117,7 +117,9 @@ public enum MediaCommand: Sendable, Equatable {
 
 public protocol SlideEngineDelegate: AnyObject {
     func slideEngine(_ engine: SlideEngine, didBeginSlide target: EdgeAction)
-    func slideEngine(_ engine: SlideEngine, didUpdateSlide target: EdgeAction, level: Double)
+    /// `fine` is true when the gesture is stepping by 1/64 (Precise Sliding
+    /// or Shift + Option) rather than the normal 1/16.
+    func slideEngine(_ engine: SlideEngine, didUpdateSlide target: EdgeAction, level: Double, fine: Bool)
     func slideEngine(_ engine: SlideEngine, didEndSlide target: EdgeAction, level: Double)
     /// Fired once every time the level crosses a haptic step.
     func slideEngine(_ engine: SlideEngine, didTick target: EdgeAction, level: Double)
@@ -507,12 +509,13 @@ public final class SlideEngine {
             let raw = startLevel + (primary / span) * config.sensitivity
             let clamped = min(max(raw, 0), 1)
 
-            let steps = isFine(config: config) ? 64.0 : 16.0
+            let fine = isFine(config: config)
+            let steps = fine ? 64.0 : 16.0
             let snapped = (clamped * steps).rounded() / steps
 
             if snapped != gesture.emittedLevel {
                 gesture.emittedLevel = snapped
-                delegate?.slideEngine(self, didUpdateSlide: target, level: snapped)
+                delegate?.slideEngine(self, didUpdateSlide: target, level: snapped, fine: fine)
             }
 
             let step = Int((snapped * steps).rounded())

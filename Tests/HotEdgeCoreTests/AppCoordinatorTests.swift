@@ -144,18 +144,52 @@ final class AppCoordinatorTests: XCTestCase {
         case playPause
         case next
         case previous
+        case volumeUp
+        case volumeDown
+        case brightnessUp
+        case brightnessDown
+        case mute
+    }
+
+    private struct SentKey: Equatable {
+        let command: SentMediaCommand
+        let fine: Bool
     }
 
     private final class StubMediaKeys: MediaKeySending {
-        private(set) var commands: [SentMediaCommand] = []
+        private(set) var sent: [SentKey] = []
+        var sendSucceeds = true
+
+        var commands: [SentMediaCommand] { sent.map(\.command) }
+        var fineFlags: [Bool] { sent.map(\.fine) }
 
         func send(_ command: MediaKeyController.Command) {
+            _ = send(command, fine: false)
+        }
+
+        @discardableResult
+        func send(_ command: MediaKeyController.Command, fine: Bool) -> Bool {
+            let mapped: SentMediaCommand
             switch command {
-            case .playPause: commands.append(.playPause)
-            case .next: commands.append(.next)
-            case .previous: commands.append(.previous)
-            default: break
+            case .playPause: mapped = .playPause
+            case .next: mapped = .next
+            case .previous: mapped = .previous
+            case .volumeUp: mapped = .volumeUp
+            case .volumeDown: mapped = .volumeDown
+            case .brightnessUp: mapped = .brightnessUp
+            case .brightnessDown: mapped = .brightnessDown
+            case .mute: mapped = .mute
             }
+            sent.append(SentKey(command: mapped, fine: fine))
+            return sendSucceeds
+        }
+    }
+
+    private final class StubSystemHUD {
+        var isAvailable: Bool
+
+        init(isAvailable: Bool) {
+            self.isAvailable = isAvailable
         }
     }
 
@@ -335,11 +369,15 @@ final class AppCoordinatorTests: XCTestCase {
         let youTubeDetector: StubYouTubeDetector
         let playbackActivity: StubPlaybackActivity
         let keyboardActivity: StubKeyboardActivity
+        let systemHUD: StubSystemHUD
     }
 
     // MARK: - Helpers
 
-    private func makeHarness(configure: (SettingsStore) -> Void = { _ in }) -> Harness {
+    private func makeHarness(
+        systemHUD: Bool = false,
+        configure: (SettingsStore) -> Void = { _ in }
+    ) -> Harness {
         let suiteName = "HotEdgeTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
@@ -359,6 +397,7 @@ final class AppCoordinatorTests: XCTestCase {
         let youTubeDetector = StubYouTubeDetector()
         let playbackActivity = StubPlaybackActivity()
         let keyboardActivity = StubKeyboardActivity()
+        let systemHUDState = StubSystemHUD(isAvailable: systemHUD)
         let coordinator = AppCoordinator(
             store: store,
             audio: audio,
@@ -375,7 +414,8 @@ final class AppCoordinatorTests: XCTestCase {
             playbackActivity: playbackActivity,
             keyboardActivity: KeyboardActivity(
                 secondsSinceLastKeyDown: { keyboardActivity.secondsSinceLastKeyDown }
-            )
+            ),
+            systemHUDAvailability: { systemHUDState.isAvailable }
         )
         return Harness(
             coordinator: coordinator,
@@ -392,7 +432,8 @@ final class AppCoordinatorTests: XCTestCase {
             musicSession: musicSession,
             youTubeDetector: youTubeDetector,
             playbackActivity: playbackActivity,
-            keyboardActivity: keyboardActivity
+            keyboardActivity: keyboardActivity,
+            systemHUD: systemHUDState
         )
     }
 
@@ -784,6 +825,171 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertFalse(harness.audio.setLevels.isEmpty)
         XCTAssertGreaterThan(harness.audio.level, 0.5)
         XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+    }
+
+    // MARK: - Native system HUD
+
+    private func slideRightEdge(
+        _ coordinator: AppCoordinator,
+        at time: TimeInterval = 0,
+        from: Double = 0.2,
+        to: Double = 0.4
+    ) {
+        coordinator.handle(frame(at: time, x: 0.95, y: from))
+        coordinator.handle(frame(at: time + 0.02, x: 0.95, y: to))
+    }
+
+    func testVolumeSlideUsesNativeSystemHUDWhenAvailable() {
+        let harness = makeHarness()
+        harness.systemHUD.isAvailable = true
+        let coordinator = harness.coordinator
+
+        slideRightEdge(coordinator)
+        drainMainQueue()
+
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+        XCTAssertEqual(harness.mediaKeys.commands, Array(repeating: .volumeUp, count: 5))
+        XCTAssertEqual(harness.mediaKeys.fineFlags, Array(repeating: false, count: 5))
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+        XCTAssertGreaterThanOrEqual(harness.hud.dismissCount, 1)
+
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+
+        XCTAssertGreaterThan(harness.audio.refreshCount, 0)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+    }
+
+    func testBrightnessSlideUsesNativeSystemHUDWhenAvailable() {
+        let harness = makeHarness(systemHUD: true)
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.05, y: 0.8))
+        coordinator.handle(frame(at: 0.02, x: 0.05, y: 0.6))
+        drainMainQueue()
+
+        XCTAssertTrue(harness.brightness.setLevels.isEmpty)
+        XCTAssertEqual(harness.mediaKeys.commands, Array(repeating: .brightnessDown, count: 5))
+        XCTAssertTrue(harness.mediaKeys.fineFlags.allSatisfy { !$0 })
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+
+        XCTAssertGreaterThan(harness.brightness.refreshCount, 0)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+    }
+
+    func testFineSlideSendsFineSystemKeys() {
+        let harness = makeHarness(systemHUD: true) { store in
+            store.settings.preciseSliding = true
+        }
+        let coordinator = harness.coordinator
+
+        slideRightEdge(coordinator, from: 0.2, to: 0.23)
+        drainMainQueue()
+
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+        XCTAssertEqual(harness.mediaKeys.commands, Array(repeating: .volumeUp, count: 3))
+        XCTAssertTrue(harness.mediaKeys.fineFlags.allSatisfy { $0 })
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+    }
+
+    func testHiddenHUDUsesDirectLevelsWithoutNativeOrCustomHUD() {
+        let harness = makeHarness(systemHUD: true) { store in
+            store.settings.showHUD = false
+        }
+        let coordinator = harness.coordinator
+
+        slideRightEdge(coordinator)
+        drainMainQueue()
+
+        XCTAssertFalse(harness.audio.setLevels.isEmpty)
+        XCTAssertTrue(harness.mediaKeys.commands.isEmpty)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+        doubleTapCorner(on: coordinator, at: 1.0, x: 0.95, y: 0.95)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.audio.toggleMuteCount, 1)
+        XCTAssertTrue(harness.mediaKeys.commands.isEmpty)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+    }
+
+    func testCornerMuteUsesNativeMuteKeyWhenAvailable() {
+        let harness = makeHarness(systemHUD: true)
+        doubleTapCorner(on: harness.coordinator, at: 0.0, x: 0.95, y: 0.95)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.mediaKeys.commands, [.mute])
+        XCTAssertEqual(harness.mediaKeys.fineFlags, [false])
+        XCTAssertEqual(harness.audio.toggleMuteCount, 0)
+        XCTAssertGreaterThan(harness.audio.refreshCount, 0)
+        XCTAssertGreaterThanOrEqual(harness.hud.dismissCount, 1)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
+        XCTAssertEqual(harness.haptics.buzzes, [.light])
+    }
+
+    func testNativeKeyPostingFailureFallsBackToCustomHUD() {
+        let harness = makeHarness(systemHUD: true)
+        harness.mediaKeys.sendSucceeds = false
+        let coordinator = harness.coordinator
+
+        slideRightEdge(coordinator)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.mediaKeys.commands, [.volumeUp])
+        XCTAssertEqual(harness.audio.setLevels.count, 1)
+        XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+        XCTAssertGreaterThan(harness.audio.level, 0.5)
+        coordinator.handle(lift(at: 0.25))
+        drainMainQueue()
+
+        let attempts = harness.mediaKeys.commands.count
+        slideRightEdge(coordinator, at: 1.0)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.mediaKeys.commands.count, attempts, "The session stays on the fallback path")
+        XCTAssertEqual(harness.audio.setLevels.count, 2)
+        XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+    }
+
+    func testNativeMuteFailureFallsBackToDirectMute() {
+        let harness = makeHarness(systemHUD: true)
+        harness.mediaKeys.sendSucceeds = false
+        doubleTapCorner(on: harness.coordinator, at: 0.0, x: 0.95, y: 0.95)
+        drainMainQueue()
+
+        XCTAssertEqual(harness.mediaKeys.commands, [.mute])
+        XCTAssertEqual(harness.audio.toggleMuteCount, 1)
+        XCTAssertTrue(harness.audio.isMuted)
+        XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
+        XCTAssertEqual(harness.hud.levels.last?.muted, true)
+    }
+
+    func testCancelledNativeSlideRefreshesLevelsAndClearsStepper() {
+        let harness = makeHarness(systemHUD: true, configure: pausedStore)
+        let coordinator = harness.coordinator
+
+        slideRightEdge(coordinator)
+        drainMainQueue()
+        let sentBefore = harness.mediaKeys.commands.count
+        XCTAssertGreaterThan(sentBefore, 0)
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+
+        coordinator.refreshPausedState(for: "com.example.paused")
+        drainMainQueue()
+        XCTAssertGreaterThan(harness.audio.refreshCount, 0)
+
+        coordinator.refreshPausedState(for: "com.example.other")
+        slideRightEdge(coordinator, at: 1.0)
+        drainMainQueue()
+
+        XCTAssertGreaterThan(harness.mediaKeys.commands.count, sentBefore)
+        XCTAssertTrue(harness.audio.setLevels.isEmpty)
+        XCTAssertTrue(harness.hud.levels.isEmpty)
     }
 
     // MARK: - Pause and resume

@@ -13,6 +13,7 @@ public enum Diagnostics {
         print("MultitouchSupport framework : \(TrackpadMonitor.isAvailable ? "available" : "MISSING")")
         print("Precise brightness control  : \(brightness.supportsPreciseControl ? "available" : "fallback to key events")")
         print("Accessibility permission    : \(AccessibilityPermission.isTrusted ? "granted" : "NOT granted")")
+        print("Post-event access           : \(AccessibilityPermission.canPostEvents ? "granted" : "NOT granted")")
         print("Open at login supported     : \(LoginItem.isSupported ? "yes" : "no (running outside an .app bundle)")")
         print("")
         print(String(format: "Volume    : %.0f%%%@", audio.level * 100, audio.isMuted ? " (muted)" : ""))

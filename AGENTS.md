@@ -51,14 +51,16 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 316 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 335 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
 
 - `Sources/HotEdge/main.swift`: entrypoint only (CLI flags, then `AppDelegate`/`AppCoordinator`).
 - `Sources/HotEdgeCore/Model/`: pure, testable logic — `SlideEngine` (consumes
-  `TouchFrame`s and emits delegate events; no AppKit/I/O), `EdgeGeometry`, `Settings`
+  `TouchFrame`s and emits delegate events; no AppKit/I/O), `SystemHUDStepper` (turns a
+  slide into net volume/brightness key presses, 1/16 normally and 1/64 with fine flags),
+  `EdgeGeometry`, `Settings`
   (JSON in UserDefaults; forgiving decoding: missing keys default, unknown keys ignored,
   malformed paused-app entries skipped, malformed middle-app entries fall back to their
   defaults). Every edge slide/swipe gesture uses the unified two-finger model: one finger
@@ -93,9 +95,11 @@ no third-party dependencies.
   hardcoded 96-byte `MTTouch` layout; normalized 0…1 coords with y toward the screen.
 - `Sources/HotEdgeCore/System/`: CoreAudio volume, private `DisplayServices` brightness
   (key-event fallback), private `MediaRemote` plus `/usr/bin/osascript` JXA for Now Playing
-  read/seek, media keys via CGEvent, Accessibility, cursor freezing, `SMAppService` login
-  item, haptics. Corner actions also live here: Lock Screen via `SACLockScreenImmediate`
-  in private `login.framework`, Show Desktop via `CoreDockSendNotification`, and Low
+  read/seek, media keys via CGEvent (including volume, brightness and mute keys with
+  Shift+Option fine-step flags), Accessibility plus post-event capability, cursor freezing,
+  `SMAppService` login item, haptics. Corner actions also live here: Lock Screen via
+  `SACLockScreenImmediate` in private `login.framework`, Show Desktop via
+  `CoreDockSendNotification`, and Low
   Power Mode via `/usr/bin/pmset -a lowpowermode 1` using passwordless `sudo -n` or an
   administrator-privilege `/usr/bin/osascript` prompt. Middle-edge app launches go through
   `ApplicationLaunching` (`ApplicationLaunchController` in production), which opens the
@@ -118,7 +122,9 @@ no third-party dependencies.
   analytics or telemetry (the GitHub updater was removed).
 - `Sources/HotEdgeCore/UI/`: HUD (`HUDMetrics`: 300×64, 16 segments, exact layout
   assertions; always inherits the system appearance and recolours live via
-  `viewDidChangeEffectiveAppearance`, with no HUD appearance setting), status item
+  `viewDidChangeEffectiveAppearance`, with no HUD appearance setting; shows seek, media
+  glyphs, messages and level fallback while the native macOS HUD handles volume,
+  brightness and mute when available), status item
   (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
   hides the item with `NSStatusItem.isVisible` while the app keeps running, and
   `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
@@ -146,11 +152,15 @@ no third-party dependencies.
   session before falling back to the global media key. Corner actions route through
   `SystemActionPerforming` (`SystemActionController` in production) and middle-edge app
   launches route through `ApplicationLaunching` (`ApplicationLaunchController` in
-  production); both show HUD/haptic feedback. Hardware/system access sits behind
+  production); both show HUD/haptic feedback. Volume/brightness slides and mute use the
+  native macOS HUD by default when `showHUD` is on and key events can be posted: keys go
+  through `MediaKeySending` instead of direct CoreAudio/DisplayServices writes, levels are
+  refreshed after the slide, and any unavailable permission or failed event construction
+  falls back to direct writes plus the custom HUD. Hardware/system access sits behind
   protocols or injection points (`LevelController`, `StatusItemDataSource`,
-  `SystemActionPerforming`, `ApplicationLaunching`, `PermissionState`,
-  `MusicSessionControlling`, `YouTubePlaybackDetecting`, `KeyboardActivity`) so tests
-  never touch real hardware or trigger permission prompts.
+  `SystemActionPerforming`, `ApplicationLaunching`, `MediaKeySending`, `PermissionState`,
+  `MusicSessionControlling`, `YouTubePlaybackDetecting`, `KeyboardActivity`,
+  `systemHUDAvailability`) so tests never touch real hardware or trigger permission prompts.
 
 ## Conventions and constraints
 
@@ -160,8 +170,9 @@ no third-party dependencies.
 - UI metrics are asserted by tests — change code and expectations together.
 - `VERSION` drives the bundle version; keep `HotEdgeVersion.marketingFallback` in
   `Version.swift` in sync when bumping it.
-- Accessibility is only needed for media keys; volume/brightness must keep working without
-  it. Music Behavior is opt-in; its browser/media control and targeted play/pause on
+- Accessibility is needed for media keys and for the native HUD replayed by volume,
+  brightness and mute; those must keep working without it via direct writes and the custom
+  HUD. Music Behavior is opt-in; its browser/media control and targeted play/pause on
   Music and Spotify use Apple Events (Automation), described by
   `NSAppleEventsUsageDescription` in `scripts/build-app.sh`. Don't trigger Accessibility
   or Automation permission prompts in tests.

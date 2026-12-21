@@ -16,6 +16,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private let systemActions: any SystemActionPerforming
     private let appLauncher: any ApplicationLaunching
     private let musicSession: any MusicSessionControlling
+    private let systemHUDAvailability: () -> Bool
     let musicBehavior: MusicBehaviorController
     private var activeBundleIdentifier: String?
 
@@ -42,6 +43,23 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private var hapticsEnabled = true
     private var hapticStrength: HapticStrength = .medium
     private var lastLoginItemPreference: Bool?
+
+    /// Main-thread state for a level slide replayed as system keys so macOS
+    /// draws its native HUD.
+    private struct SystemHUDSlide {
+        let target: EdgeAction
+        var stepper: SystemHUDStepper
+    }
+    private var systemHUDSlide: SystemHUDSlide?
+    /// Set once a system key event cannot be built or posted, so the rest of
+    /// the session falls back to direct writes and the custom HUD.
+    private var systemHUDPostingFailed = false
+
+    /// The native HUD is the default for volume, brightness and mute when the
+    /// HUD is shown and the system lets us post the media-key events.
+    private var usesSystemHUD: Bool {
+        !systemHUDPostingFailed && store.settings.showHUD && systemHUDAvailability()
+    }
 
     // Seeking/scrubbing (main thread only)
     /// Where the media was when the scrub started.
@@ -70,7 +88,10 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             musicSession: SystemMusicSessionController.shared,
             youTubeDetector: YouTubePlaybackDetector.shared,
             playbackActivity: AudioPlaybackActivityObserver.shared,
-            keyboardActivity: .live
+            keyboardActivity: .live,
+            systemHUDAvailability: {
+                AccessibilityPermission.isTrusted && AccessibilityPermission.canPostEvents
+            }
         )
     }
 
@@ -89,7 +110,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         musicSession: any MusicSessionControlling = SystemMusicSessionController.shared,
         youTubeDetector: any YouTubePlaybackDetecting = YouTubePlaybackDetector.shared,
         playbackActivity: any MusicPlaybackActivityObserving = AudioPlaybackActivityObserver.shared,
-        keyboardActivity: KeyboardActivity = .live
+        keyboardActivity: KeyboardActivity = .live,
+        systemHUDAvailability: @escaping () -> Bool = { false }
     ) {
         self.store = store
         self.audio = audio
@@ -102,6 +124,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         self.systemActions = systemActions
         self.appLauncher = appLauncher
         self.musicSession = musicSession
+        self.systemHUDAvailability = systemHUDAvailability
         self.musicBehavior = MusicBehaviorController(
             store: store,
             mediaSession: musicSession,
@@ -222,8 +245,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             }
         )
 
-        // Media keys are the only thing that needs Accessibility, so a user
-        // who has no enabled Media edge is never asked for it.
+        // Native HUD key presses and media keys need Accessibility, so a user
+        // who has turned off every gesture that uses them is never asked.
         promptForAccessibilityIfNeeded()
 
         if !store.settings.hasCompletedSetup {
@@ -522,7 +545,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             invalidateScrubFeedback()
         }
 
-        if settings.hasEnabledMediaEdge {
+        if settings.requiresAccessibility {
             promptForAccessibilityIfNeeded()
         }
 
@@ -534,11 +557,10 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         statusItem?.refresh()
     }
 
-    /// CoreAudio or DisplayServices reported a change (including our own).
     private var didPromptForAccessibility = false
 
     private func promptForAccessibilityIfNeeded() {
-        guard store.settings.hasEnabledMediaEdge, !AccessibilityPermission.isTrusted else { return }
+        guard store.settings.requiresAccessibility, !AccessibilityPermission.isTrusted else { return }
         guard !didPromptForAccessibility else { return }
         didPromptForAccessibility = true
         AccessibilityPermission.requestIfNeeded()
@@ -573,8 +595,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     }
 
     public func requestAccessibility() {
-        // Media keys are the only thing that needs Accessibility, so a user
-        // who has no enabled Media edge is never asked for it.
+        // Native HUD key presses and media keys need Accessibility, so a user
+        // who has turned off every gesture that uses them is never asked.
         promptForAccessibilityIfNeeded()
         AccessibilityPermission.openSystemSettings()
     }
@@ -592,24 +614,47 @@ extension AppCoordinator: SlideEngineDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isCurrentAction(generation) else { return }
             self.invalidateScrubFeedback()
-            self.hud.show(edge: target, level: self.level(for: target), muted: self.audio.isMuted)
+            self.systemHUDSlide = nil
+            if self.usesSystemHUD, target == .volume || target == .brightness {
+                self.systemHUDSlide = SystemHUDSlide(
+                    target: target,
+                    stepper: SystemHUDStepper(start: self.level(for: target))
+                )
+                self.hud.dismiss()
+                return
+            }
+            if self.store.settings.showHUD {
+                self.hud.show(edge: target, level: self.level(for: target), muted: self.audio.isMuted)
+            }
         }
     }
 
-    public func slideEngine(_ engine: SlideEngine, didUpdateSlide target: EdgeAction, level: Double) {
+    public func slideEngine(
+        _ engine: SlideEngine,
+        didUpdateSlide target: EdgeAction,
+        level: Double,
+        fine: Bool
+    ) {
         let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isCurrentAction(generation) else { return }
-            switch target {
-            case .volume:
-                self.audio.setLevel(level)
-                self.hud.show(edge: .volume, level: self.audio.level, muted: self.audio.isMuted)
-            case .brightness:
-                self.brightness.setLevel(level)
-                self.hud.show(edge: .brightness, level: self.brightness.level, muted: false)
-            case .seek, .media:
-                break
+            if var slide = self.systemHUDSlide, slide.target == target {
+                guard self.usesSystemHUD else {
+                    self.systemHUDSlide = nil
+                    self.applyLevelUpdate(target: target, level: level)
+                    return
+                }
+                let presses = slide.stepper.presses(toFollow: level, fine: fine)
+                self.systemHUDSlide = slide
+                guard presses != 0 else { return }
+                if !self.sendSystemKeys(presses, fine: fine, for: target) {
+                    self.systemHUDPostingFailed = true
+                    self.systemHUDSlide = nil
+                    self.applyLevelUpdate(target: target, level: level)
+                }
+                return
             }
+            self.applyLevelUpdate(target: target, level: level)
         }
     }
 
@@ -617,6 +662,7 @@ extension AppCoordinator: SlideEngineDelegate {
         let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isCurrentAction(generation) else { return }
+            self.finishSystemHUDSlide()
             self.statusItem?.refresh()
             self.refreshSnapshot()
         }
@@ -626,6 +672,7 @@ extension AppCoordinator: SlideEngineDelegate {
         let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isCurrentAction(generation) else { return }
+            self.finishSystemHUDSlide()
             self.statusItem?.refresh()
             self.refreshSnapshot()
         }
@@ -731,9 +778,74 @@ extension AppCoordinator: SlideEngineDelegate {
     }
 
     private func toggleMute() {
+        if usesSystemHUD {
+            if mediaKeys.send(.mute, fine: false) {
+                hud.dismiss()
+                audio.refresh()
+                refreshSnapshot()
+                statusItem?.refresh()
+                return
+            }
+            systemHUDPostingFailed = true
+            systemHUDSlide = nil
+        }
         audio.toggleMute()
-        hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
+        if store.settings.showHUD {
+            hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
+        }
         statusItem?.refresh()
+    }
+
+    // MARK: Native HUD
+
+    /// Applies one slide update with direct system writes and the custom HUD.
+    private func applyLevelUpdate(target: EdgeAction, level: Double) {
+        switch target {
+        case .volume:
+            audio.setLevel(level)
+            if store.settings.showHUD {
+                hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
+            }
+        case .brightness:
+            brightness.setLevel(level)
+            if store.settings.showHUD {
+                hud.show(edge: .brightness, level: brightness.level, muted: false)
+            }
+        case .seek, .media:
+            break
+        }
+    }
+
+    /// Sends volume or brightness key presses for the native HUD. Returns
+    /// false when an event could not be posted so the caller can fall back.
+    private func sendSystemKeys(_ count: Int, fine: Bool, for target: EdgeAction) -> Bool {
+        guard count != 0 else { return true }
+        let key: MediaKeyController.Command
+        switch target {
+        case .volume:
+            key = count > 0 ? .volumeUp : .volumeDown
+        case .brightness:
+            key = count > 0 ? .brightnessUp : .brightnessDown
+        case .seek, .media:
+            return true
+        }
+        for _ in 0..<abs(count) {
+            guard mediaKeys.send(key, fine: fine) else { return false }
+        }
+        return true
+    }
+
+    /// Clears a native-HUD slide and re-reads the level the system keys
+    /// changed, so the menu readout and the next slide start from the truth.
+    private func finishSystemHUDSlide() {
+        guard let slide = systemHUDSlide else { return }
+        systemHUDSlide = nil
+        switch slide.target {
+        case .volume: audio.refresh()
+        case .brightness: brightness.refresh()
+        case .seek, .media: break
+        }
+        refreshSnapshot()
     }
 
     // MARK: Seeking
@@ -795,6 +907,7 @@ extension AppCoordinator: SlideEngineDelegate {
     /// Drops any pending scrub lookup and feedback because another action or
     /// a pause superseded it.
     private func invalidateScrubFeedback() {
+        finishSystemHUDSlide()
         scrubSession += 1
         scrubStart = nil
         scrubOffset = 0

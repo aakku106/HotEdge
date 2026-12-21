@@ -45,7 +45,7 @@ Accessibility again — that is expected, not a bug.
 
 ```
 Sources/HotEdgeCore/
-  Model/       Settings, edge geometry, SlideEngine (pure, fully unit-tested)
+  Model/       Settings, edge geometry, SlideEngine, SystemHUDStepper (pure, fully unit-tested)
   Multitouch/  dlopen bindings for MultitouchSupport + TrackpadMonitor
   System/      CoreAudio, DisplayServices, media keys, Music Behavior sessions/Apple
                Events, app launching, haptics, permissions
@@ -59,9 +59,9 @@ Two rules keep this maintainable:
 
 1. **Hardware behind a protocol.** Anything that talks to the system (`LevelController`,
    `StatusItemDataSource`, `SystemActionPerforming`, `ApplicationLaunching`,
-   `PermissionState`, `MusicSessionControlling`, `YouTubePlaybackDetecting`,
-   `KeyboardActivity`) is injectable, so tests never touch real hardware or trigger
-   Accessibility/Automation prompts.
+   `PermissionState`, `MediaKeySending`, `MusicSessionControlling`, `YouTubePlaybackDetecting`,
+   `KeyboardActivity`, `systemHUDAvailability`) is injectable, so tests never touch real
+   hardware or trigger Accessibility/Automation prompts.
 2. **Gestures are data.** `SlideEngine` takes `TouchFrame`s and emits events; no
    AppKit, no I/O. If you add a gesture, add frames to
    `Tests/HotEdgeCoreTests/SlideEngineTests.swift` instead of testing by hand.

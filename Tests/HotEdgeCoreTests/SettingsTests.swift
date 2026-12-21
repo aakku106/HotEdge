@@ -503,10 +503,46 @@ final class SettingsTests: XCTestCase {
         settings.setEdgeEnabled(false, for: .top)
         settings.setAction(.volume, for: .bottom)
         settings.setEdgeEnabled(true, for: .bottom)
-        XCTAssertFalse(settings.hasEnabledMediaEdge, "enabled Volume edges do not need Accessibility")
+        XCTAssertFalse(settings.hasEnabledMediaEdge, "enabled Volume edges are not Media edges")
 
         settings.setAction(.media, for: .left)
         XCTAssertTrue(settings.hasEnabledMediaEdge)
+    }
+
+    func testAccessibilityRequirementCoversNativeHUDAndMediaKeys() {
+        var settings = Settings()
+
+        XCTAssertTrue(settings.hasEnabledLevelEdge)
+        XCTAssertTrue(settings.hasEnabledMuteCorner)
+        XCTAssertTrue(settings.requiresAccessibility)
+
+        settings.setAction(.seek, for: .left)
+        settings.setAction(.seek, for: .right)
+        settings.setAction(.lockScreen, for: .topRight)
+        settings.setEdgeEnabled(false, for: .bottom)
+        settings.setEdgeEnabled(false, for: .top)
+        XCTAssertFalse(settings.hasEnabledLevelEdge)
+        XCTAssertFalse(settings.hasEnabledMuteCorner)
+        XCTAssertFalse(settings.requiresAccessibility)
+
+        settings.showHUD = false
+        settings.setAction(.volume, for: .left)
+        settings.setAction(.mute, for: .topRight)
+        XCTAssertTrue(settings.hasEnabledLevelEdge)
+        XCTAssertTrue(settings.hasEnabledMuteCorner)
+        XCTAssertFalse(
+            settings.requiresAccessibility,
+            "Without the HUD, direct level and mute changes need no Accessibility"
+        )
+
+        settings.showHUD = true
+        XCTAssertTrue(settings.requiresAccessibility)
+
+        settings.showHUD = false
+        settings.setAction(.media, for: .top)
+        settings.setEdgeEnabled(true, for: .top)
+        XCTAssertTrue(settings.hasEnabledMediaEdge)
+        XCTAssertTrue(settings.requiresAccessibility, "Media keys always need Accessibility")
     }
 
     func testCornerActionAndEnabledHelpers() {

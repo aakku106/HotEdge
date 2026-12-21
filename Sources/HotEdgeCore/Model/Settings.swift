@@ -665,6 +665,28 @@ public struct Settings: Codable, Equatable, Sendable {
         Edge.allCases.contains { isEdgeEnabled($0) && action(for: $0) == .media }
     }
 
+    /// Whether any enabled edge controls volume or brightness.
+    public var hasEnabledLevelEdge: Bool {
+        Edge.allCases.contains { edge in
+            guard isEdgeEnabled(edge) else { return false }
+            let action = action(for: edge)
+            return action == .volume || action == .brightness
+        }
+    }
+
+    /// Whether any enabled corner toggles mute.
+    public var hasEnabledMuteCorner: Bool {
+        Corner.allCases.contains { isCornerEnabled($0) && action(for: $0) == .mute }
+    }
+
+    /// Whether any gesture needs Accessibility: media keys always need it, and
+    /// volume, brightness and mute need it while the HUD is shown so the
+    /// native macOS HUD can be replayed as key presses.
+    public var requiresAccessibility: Bool {
+        hasEnabledMediaEdge
+            || (showHUD && (hasEnabledLevelEdge || hasEnabledMuteCorner))
+    }
+
     // MARK: - Music Behavior
 
     /// Whether Music Behavior is on and has at least one active trigger.

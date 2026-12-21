@@ -26,6 +26,17 @@ release section below names the project and author responsible for its changes.
 ## [Unreleased]
 
 ### Added
+- **Native macOS volume, brightness and mute HUD by default.** Volume and
+  brightness slides and corner mute now replay the same media-key events as the
+  keyboard, so macOS applies the change and shows its own HUD, matching the
+  system keys. It needs Accessibility, which HotEdge asks for whenever a level,
+  mute or media gesture is enabled. Without permission, or if a key event
+  cannot be built or posted, HotEdge automatically falls back to direct
+  CoreAudio/DisplayServices writes and its own HUD — there is no extra setting
+  to toggle. Precise Sliding and ⇧⌥ Fine Control use the native 1/64 key steps
+  (⇧⌥ key modifiers), and the cached audio/brightness levels are refreshed
+  after a native slide. Seek, media glyphs, messages and fallback states still
+  use the custom HUD, which continues to follow the system appearance.
 - **Music Behavior — automatic background music pausing.** **Settings → General →
   Music Behavior** opens an in-window subscreen with a master switch,
   independent **Pause for YouTube Playback** and **Pause for Any Browser Audio**
