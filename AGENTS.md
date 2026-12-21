@@ -76,7 +76,8 @@ no third-party dependencies.
   separate from two-finger edge gestures; middle double-taps work with one or two fingers,
   exclude corners, ignore `bottomQuarterOnly`, and an enabled middle app takes precedence
   over Media edge double-tap play/pause. All tap gestures (corner and edge-middle
-  double-taps, Media double-tap play/pause, three-finger tap) are suppressed for 400 ms
+  double-taps, Media double-tap play/pause, three-finger tap) are suppressed for a
+  configurable 500 ms default
   after a key press using `KeyboardActivity` (CoreGraphics
   `secondsSinceLastEventType`, no event tap or permission); two-finger edge slides still
   work, and contacts held through typing are ineligible for taps until they lift. Legacy

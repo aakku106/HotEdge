@@ -38,22 +38,42 @@ public struct TouchFrame: Sendable {
 /// typing. Reading the last key-down time needs no event tap or permission.
 public struct KeyboardActivity {
     /// Tap gestures are ignored for this long after the most recent key press.
-    public static let typingCooldown: TimeInterval = 0.4
+    public static let typingCooldown: TimeInterval = 0.5
 
     private let secondsSinceLastKeyDown: () -> TimeInterval
+    private let cooldown: TimeInterval
 
-    public init(secondsSinceLastKeyDown: @escaping () -> TimeInterval) {
+    public init(
+        secondsSinceLastKeyDown: @escaping () -> TimeInterval,
+        cooldown: TimeInterval = typingCooldown
+    ) {
         self.secondsSinceLastKeyDown = secondsSinceLastKeyDown
+        self.cooldown = min(max(cooldown, 0), 1.5)
     }
 
     /// True during the cooldown immediately after a key press.
     public var isTyping: Bool {
-        Self.isTyping(secondsSinceLastKeyDown: secondsSinceLastKeyDown())
+        Self.isTyping(
+            secondsSinceLastKeyDown: secondsSinceLastKeyDown(),
+            cooldown: cooldown
+        )
+    }
+
+    /// Evaluates typing protection using a live user-configured duration.
+    public func isTyping(cooldown: TimeInterval) -> Bool {
+        Self.isTyping(
+            secondsSinceLastKeyDown: secondsSinceLastKeyDown(),
+            cooldown: cooldown
+        )
     }
 
     /// Pure cutoff check, exposed for tests.
-    public static func isTyping(secondsSinceLastKeyDown elapsed: TimeInterval) -> Bool {
-        elapsed >= 0 && elapsed < typingCooldown
+    public static func isTyping(
+        secondsSinceLastKeyDown elapsed: TimeInterval,
+        cooldown: TimeInterval = typingCooldown
+    ) -> Bool {
+        guard cooldown > 0 else { return false }
+        return elapsed >= 0 && elapsed < min(max(cooldown, 0), 1.5)
     }
 
     /// Reads how long ago the session saw the last key-down.

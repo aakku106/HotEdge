@@ -827,6 +827,21 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
     }
 
+    func testConfiguredTypingCooldownOverridesDefault() {
+        let harness = makeHarness()
+        harness.store.settings.typingTapCooldown = 0.75
+        harness.keyboardActivity.secondsSinceLastKeyDown = 0.6
+
+        doubleTapMiddle(on: harness.coordinator, at: 0.0, x: 0.97, y: 0.5)
+        drainMainQueue()
+        XCTAssertTrue(harness.appLauncher.launched.isEmpty)
+
+        harness.keyboardActivity.secondsSinceLastKeyDown = 0.75
+        doubleTapMiddle(on: harness.coordinator, at: 1.0, x: 0.97, y: 0.5)
+        drainMainQueue()
+        XCTAssertEqual(harness.appLauncher.launched, [.safari])
+    }
+
     // MARK: - Native system HUD
 
     private func slideRightEdge(

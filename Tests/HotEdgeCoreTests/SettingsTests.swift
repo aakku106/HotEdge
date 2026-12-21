@@ -16,6 +16,7 @@ final class SettingsTests: XCTestCase {
         settings.sensitivity = 1.75
         settings.hapticsEnabled = false
         settings.hapticStrength = .strong
+        settings.typingTapCooldown = 0.75
         settings.mediaStripReverse = true
         settings.topLeftCornerAction = .showDesktop
         settings.topRightCornerAction = .lockScreen
@@ -57,6 +58,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(settings.hapticStrength, .light)
         XCTAssertTrue(settings.tapToPlayEnabled)
         XCTAssertTrue(settings.openAtLogin)
+        XCTAssertEqual(settings.typingTapCooldown, 0.5)
         XCTAssertTrue(settings.enabled)
         XCTAssertTrue(settings.showMenuBarIcon)
         XCTAssertFalse(settings.hasCompletedSetup)

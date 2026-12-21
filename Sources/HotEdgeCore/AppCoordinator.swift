@@ -137,7 +137,10 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         engine.delegate = self
         engine.configuration = { [weak self] in self?.currentSnapshot() ?? EngineConfiguration() }
         engine.modifiers = { .current }
-        engine.isTyping = { keyboardActivity.isTyping }
+        engine.isTyping = { [weak self] in
+            guard let self else { return false }
+            return keyboardActivity.isTyping(cooldown: self.store.settings.typingTapCooldown)
+        }
         refreshSnapshot()
     }
 

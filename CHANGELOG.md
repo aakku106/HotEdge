@@ -28,6 +28,11 @@ release section below names the project and author responsible for its changes.
 *HotEdge fork — changes by [aakku106](https://github.com/aakku106).*
 
 ### Added
+- **Configurable typing tap protection.** **Settings → Feel → Tap Protection**
+  now lets you adjust the post-keypress cooldown that suppresses accidental
+  corner double-taps, edge-middle app launches, Media-edge play/pause and
+  three-finger taps. The default is 500 ms; the control ranges from 0 ms
+  (disabled) to 1500 ms.
 - **Native macOS volume, brightness and mute HUD by default.** Volume and
   brightness slides and corner mute now replay the same media-key events as the
   keyboard, so macOS applies the change and shows its own HUD, matching the
@@ -114,7 +119,8 @@ release section below names the project and author responsible for its changes.
 ### Changed
 - **Typing no longer triggers accidental tap gestures.** Corner double-taps,
   edge-middle app launches, Media-edge double-tap play/pause and the
-  three-finger tap are ignored for 400 ms after the last key press, so hands
+  three-finger tap are ignored for 500 ms after the last key press by
+  default, with the duration configurable in Settings, so hands
   brushing the trackpad while typing cannot switch apps or run actions.
   Two-finger edge slides still work during typing, and contacts held through
   the cooldown cannot become taps when it ends. The check reads only the time

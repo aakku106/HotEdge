@@ -241,6 +241,22 @@ struct SettingsTabContent: View {
             }
 
             Section {
+                LabeledContent("Typing Tap Protection") {
+                    slider($store.settings.typingTapCooldown, in: 0...1.5, step: 0.05) {
+                        Text(store.settings.typingTapCooldown == 0
+                             ? "Off"
+                             : "\(Int(store.settings.typingTapCooldown * 1000)) ms")
+                    }
+                }
+            } header: {
+                Text("Tap Protection")
+            } footer: {
+                Text("Ignore accidental corner, edge-middle, Media double-tap and three-finger taps for this duration after a key press. Set to Off to disable.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Toggle("Haptics", isOn: $store.settings.hapticsEnabled)
                     .toggleStyle(.switch)
                 LabeledContent("Strength") {

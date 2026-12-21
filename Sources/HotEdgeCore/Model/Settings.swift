@@ -301,6 +301,8 @@ public struct Settings: Codable, Equatable, Sendable {
     /// Tap once with three fingers anywhere to play or pause.
     /// (The name is kept so saved settings still load.)
     public var tripleTapPlayPause: Bool = true
+    /// How long after a key press accidental trackpad taps are suppressed.
+    public var typingTapCooldown: Double = 0.5
 
     // HUD, menu bar & startup
     public var showHUD: Bool = true
@@ -408,6 +410,10 @@ public struct Settings: Codable, Equatable, Sendable {
         mediaStripReverse = try c.decodeIfPresent(Bool.self, forKey: .mediaStripReverse) ?? d.mediaStripReverse
         tapToPlayEnabled = try c.decodeIfPresent(Bool.self, forKey: .tapToPlayEnabled) ?? d.tapToPlayEnabled
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
+        let decodedTypingTapCooldown = try c.decodeIfPresent(Double.self, forKey: .typingTapCooldown) ?? d.typingTapCooldown
+        typingTapCooldown = decodedTypingTapCooldown.isFinite
+            ? min(max(decodedTypingTapCooldown, 0), 1.5)
+            : d.typingTapCooldown
         showHUD = try c.decodeIfPresent(Bool.self, forKey: .showHUD) ?? d.showHUD
         showMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? d.showMenuBarIcon
         openAtLogin = try c.decodeIfPresent(Bool.self, forKey: .openAtLogin) ?? d.openAtLogin
