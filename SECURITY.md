@@ -7,7 +7,7 @@ is supported.
 
 ## Reporting a vulnerability
 
-Please email **aakku@adarashagaihre.com.np** with:
+Please email **<aakku@adarashagaihre.com.np>** with:
 
 - the HotEdge version (`swift run HotEdge --diagnose` prints it),
 - your macOS version and Mac model,
@@ -29,4 +29,4 @@ acknowledgement within a few days, and credit in the release notes if you want i
   They are used deliberately, feature-detected, and documented in the README; a
   macOS update breaking them is a bug report, not a vulnerability.
 - Gatekeeper warnings. Builds are ad-hoc signed and not notarised, so the first
-  launch needs *Open Anyway*; build it yourself to skip that.
+  launch needs _Open Anyway_; build it yourself to skip that.

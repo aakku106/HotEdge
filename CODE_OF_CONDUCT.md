@@ -38,7 +38,7 @@ Examples of unacceptable behaviour:
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behaviour may be
-reported privately to the maintainer at **aakku@adarashagaihre.com.np**. All
+reported privately to the maintainer at **<aakku@adarashagaihre.com.np>**. All
 complaints will be reviewed and investigated promptly and fairly. The maintainer is obligated to
 respect the privacy and security of the reporter of any incident.
 
@@ -46,6 +46,6 @@ respect the privacy and security of the reporter of any incident.
 
 This Code of Conduct is adapted from the [Contributor Covenant][homepage],
 version 2.1, available at
-https://www.contributor-covenant.org/version/2/1/code_of_conduct.html.
+<https://www.contributor-covenant.org/version/2/1/code_of_conduct.html>.
 
 [homepage]: https://www.contributor-covenant.org

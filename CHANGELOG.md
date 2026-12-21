@@ -28,6 +28,7 @@ release section below names the project and author responsible for its changes.
 *HotEdge fork — changes by [aakku106](https://github.com/aakku106).*
 
 ### Added
+
 - **Configurable typing tap protection.** **Settings → Feel → Tap Protection**
   now lets you adjust the post-keypress cooldown that suppresses accidental
   corner double-taps, edge-middle app launches, Media-edge play/pause and
@@ -117,6 +118,7 @@ release section below names the project and author responsible for its changes.
   Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
 
 ### Changed
+
 - **Typing no longer triggers accidental tap gestures.** Corner double-taps,
   edge-middle app launches, Media-edge double-tap play/pause and the
   three-finger tap are ignored for 500 ms after the last key press by
@@ -165,6 +167,7 @@ release section below names the project and author responsible for its changes.
   This stops YouTube in a browser from accidentally toggling background music.
 
 ### Removed
+
 - **HUD Appearance picker.** The HUD now always follows the macOS light/dark
   appearance and recolours itself live while visible when the system theme
   changes from Settings, Control Center or a Shortcut. Saved `appearance`
@@ -188,6 +191,7 @@ release section below names the project and author responsible for its changes.
   written back.
 
 ### Fixed
+
 - **Wake and trackpad reliability.** Sleep/wake reconnect work now discards
   stale retries when a later wake notification starts a fresh reconnect cycle,
   and trackpad callback routing synchronizes handler changes so stop/restart

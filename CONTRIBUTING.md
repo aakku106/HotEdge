@@ -126,7 +126,7 @@ your model and the raw contact output in the issue.
 
 ## Pull requests
 
-- One focused change per PR, with a sentence on *why* in the description.
+- One focused change per PR, with a sentence on _why_ in the description.
 - `make test` must pass; add a test for behaviour that is not already covered.
 - Match the surrounding style: 4-space indent, `// MARK:` sections, doc comments
   on types, no force-unwraps on user-facing data, no third-party packages.
