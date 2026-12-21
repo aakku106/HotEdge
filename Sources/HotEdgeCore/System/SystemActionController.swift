@@ -20,15 +20,25 @@ final class SystemActionController: SystemActionPerforming {
         qos: .userInitiated
     )
 
+    private typealias LockScreen = @convention(c) () -> Void
+    private typealias SendDockNotification = @convention(c) (CFString, UnsafeMutableRawPointer?) -> Void
+
+    /// Resolved once so repeated corner actions do not `dlopen` (and leak a
+    /// framework reference) on every invocation.
+    private static let lockScreenFunction: LockScreen? = symbol(
+        in: "/System/Library/PrivateFrameworks/login.framework/Versions/A/login",
+        named: "SACLockScreenImmediate"
+    )
+    private static let showDesktopFunction: SendDockNotification? = symbol(
+        in: "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
+        named: "CoreDockSendNotification"
+    )
+
     private init() {}
 
     /// Locks the screen immediately through the private login framework call.
     func lockScreen() -> Bool {
-        typealias LockScreen = @convention(c) () -> Void
-        guard let lockScreen: LockScreen = Self.symbol(
-            in: "/System/Library/PrivateFrameworks/login.framework/Versions/A/login",
-            named: "SACLockScreenImmediate"
-        ) else {
+        guard let lockScreen = Self.lockScreenFunction else {
             return false
         }
         lockScreen()
@@ -39,11 +49,7 @@ final class SystemActionController: SystemActionPerforming {
     /// Mission Control shortcut uses. No synthetic key event or Accessibility
     /// permission is needed.
     func showDesktop() -> Bool {
-        typealias SendDockNotification = @convention(c) (CFString, UnsafeMutableRawPointer?) -> Void
-        guard let send: SendDockNotification = Self.symbol(
-            in: "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
-            named: "CoreDockSendNotification"
-        ) else {
+        guard let send = Self.showDesktopFunction else {
             return false
         }
         send("com.apple.showdesktop.awake" as CFString, nil)

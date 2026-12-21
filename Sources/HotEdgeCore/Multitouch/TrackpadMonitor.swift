@@ -55,7 +55,11 @@ final class MultitouchLibrary {
     static let shared: MultitouchLibrary? = MultitouchLibrary()
 
     typealias CreateDefaultFn = @convention(c) () -> MTDeviceRef?
-    typealias CreateListFn = @convention(c) () -> CFArray?
+    /// Raw pointer because the manually cast function returns a Create-rule
+    /// (+1) `CFArray`; Swift cannot infer that from the bitcast signature, so
+    /// ownership is taken explicitly with `takeRetainedValue()`.
+    typealias CreateListFn = @convention(c) () -> UnsafeMutableRawPointer?
+    typealias ReleaseFn = @convention(c) (MTDeviceRef) -> Void
     typealias RegisterFn = @convention(c) (MTDeviceRef, MTFrameCallback) -> Void
     typealias UnregisterFn = @convention(c) (MTDeviceRef, MTFrameCallback) -> Void
     typealias StartFn = @convention(c) (MTDeviceRef, Int32) -> Void
@@ -65,6 +69,7 @@ final class MultitouchLibrary {
 
     let createDefault: CreateDefaultFn?
     let createList: CreateListFn?
+    let release: ReleaseFn?
     let register: RegisterFn
     let unregister: UnregisterFn?
     let start: StartFn
@@ -75,6 +80,7 @@ final class MultitouchLibrary {
     private init(
         createDefault: CreateDefaultFn?,
         createList: CreateListFn?,
+        release: ReleaseFn?,
         register: @escaping RegisterFn,
         unregister: UnregisterFn?,
         start: @escaping StartFn,
@@ -84,6 +90,7 @@ final class MultitouchLibrary {
     ) {
         self.createDefault = createDefault
         self.createList = createList
+        self.release = release
         self.register = register
         self.unregister = unregister
         self.start = start
@@ -106,6 +113,7 @@ final class MultitouchLibrary {
         let start = unsafeBitCast(startSym, to: StartFn.self)
         let createDefault = dlsym(handle, "MTDeviceCreateDefault").map { unsafeBitCast($0, to: CreateDefaultFn.self) }
         let createList = dlsym(handle, "MTDeviceCreateList").map { unsafeBitCast($0, to: CreateListFn.self) }
+        let release = dlsym(handle, "MTDeviceRelease").map { unsafeBitCast($0, to: ReleaseFn.self) }
         let unregister = dlsym(handle, "MTUnregisterContactFrameCallback").map { unsafeBitCast($0, to: UnregisterFn.self) }
         let stop = dlsym(handle, "MTDeviceStop").map { unsafeBitCast($0, to: StopFn.self) }
         let builtIn = dlsym(handle, "MTDeviceIsBuiltIn").map { unsafeBitCast($0, to: BuiltInFn.self) }
@@ -116,6 +124,7 @@ final class MultitouchLibrary {
         self.init(
             createDefault: createDefault,
             createList: createList,
+            release: release,
             register: register,
             unregister: unregister,
             start: start,
@@ -178,12 +187,20 @@ public final class TrackpadMonitor {
 
     public static var isAvailable: Bool { MultitouchLibrary.shared != nil }
 
-    private var devices: [MTDeviceRef] = []
+    /// Device handles returned by `MTDeviceCreateList` own the devices only
+    /// while the array is alive, so each device's unregister/stop must stay
+    /// tied to the retained list.
     private var retainedList: CFArray?
+    private var retainedDefaultDevice: MTDeviceRef?
+    private var devices: [MTDeviceRef] = []
     private var running = false
     private let stateLock = NSLock()
 
     public init() {}
+
+    deinit {
+        stop()
+    }
 
     public var isRunning: Bool {
         stateLock.lock()
@@ -201,7 +218,7 @@ public final class TrackpadMonitor {
 
         let found = enumerateDevices(library: library)
         guard !found.isEmpty else {
-            TouchRouter.setHandler(nil)
+            stop()
             return false
         }
 
@@ -221,21 +238,26 @@ public final class TrackpadMonitor {
         stateLock.lock()
         let current = devices
         let wasRunning = running
+        let defaultDevice = retainedDefaultDevice
+        let previousList = retainedList
         devices = []
+        retainedDefaultDevice = nil
+        retainedList = nil
         running = false
         stateLock.unlock()
 
-        guard wasRunning || !current.isEmpty else {
-            TouchRouter.setHandler(nil)
-            return
-        }
-        if let library = MultitouchLibrary.shared {
-            for device in current {
-                library.unregister?(device, TouchRouter.callback)
-                library.stop?(device)
+        // Keep the device list alive until its device handles are stopped.
+        withExtendedLifetime(previousList) {
+            if wasRunning || !current.isEmpty, let library = MultitouchLibrary.shared {
+                for device in current {
+                    library.unregister?(device, TouchRouter.callback)
+                    library.stop?(device)
+                }
             }
         }
-        retainedList = nil
+        if let defaultDevice, let release = MultitouchLibrary.shared?.release {
+            release(defaultDevice)
+        }
         TouchRouter.setHandler(nil)
     }
 
@@ -249,7 +271,8 @@ public final class TrackpadMonitor {
     private func enumerateDevices(library: MultitouchLibrary) -> [MTDeviceRef] {
         var result: [MTDeviceRef] = []
 
-        if let createList = library.createList, let list = createList() {
+        if let createList = library.createList, let raw = createList() {
+            let list = Unmanaged<CFArray>.fromOpaque(raw).takeRetainedValue()
             retainedList = list
             let count = CFArrayGetCount(list)
             for index in 0..<count {
@@ -262,6 +285,7 @@ public final class TrackpadMonitor {
         }
 
         if let createDefault = library.createDefault, let device = createDefault() {
+            retainedDefaultDevice = device
             result.append(device)
         }
         return result

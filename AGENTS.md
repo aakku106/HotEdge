@@ -51,7 +51,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 339 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 343 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture

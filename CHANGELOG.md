@@ -202,6 +202,13 @@ release section below names the project and author responsible for its changes.
 
 ### Fixed
 
+- **Deadlock, leak and thread-safety hardening.** AppleScript helpers now drain
+  stdout before waiting and discard stderr, so large browser tab/page output
+  cannot deadlock gesture or Music Behavior work on a full pipe. Corner
+  lock-screen/show-desktop symbols resolve once instead of leaking a framework
+  handle per action, trackpad device lists and fallback devices follow Core
+  Foundation ownership and are released on stop, and cached settings and
+  audio/brightness levels are synchronized between the touch and main threads.
 - **Wake and trackpad reliability.** Sleep/wake reconnect work now discards
   stale retries when a later wake notification starts a fresh reconnect cycle,
   and trackpad callback routing synchronizes handler changes so stop/restart

@@ -162,23 +162,10 @@ public final class NowPlayingController {
     }
 
     private static func runScript() -> PlaybackState? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-l", "JavaScript", "-e", script]
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = Pipe()
-
-        do {
-            try process.run()
-        } catch {
+        guard let output = AppleScriptRunner.run(arguments: ["-l", "JavaScript", "-e", script]) else {
             return nil
         }
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
         return parseState(text)
     }
 

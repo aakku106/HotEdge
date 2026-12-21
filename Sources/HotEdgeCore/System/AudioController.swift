@@ -23,6 +23,10 @@ public final class AudioController: LevelController {
     /// FourCC for `kAudioHardwareServiceDeviceProperty_VirtualMainVolume`.
     private static let virtualMainVolume: AudioObjectPropertySelector = 0x766D_7663 // 'vmvc'
 
+    /// Guards the cached level/mute values, which the touch thread reads
+    /// while the main thread refreshes them or applies a slide. Device and
+    /// listener state stay main-thread only.
+    private let levelLock = NSLock()
     private var cachedDevice = AudioDeviceID(0)
     private var cachedLevel: Double = 0.5
     private var cachedMuted = false
@@ -46,23 +50,31 @@ public final class AudioController: LevelController {
     }
 
     public var level: Double {
-        cachedLevel
+        levelLock.lock()
+        defer { levelLock.unlock() }
+        return cachedLevel
     }
 
     public var isMuted: Bool {
-        cachedMuted
+        levelLock.lock()
+        defer { levelLock.unlock() }
+        return cachedMuted
     }
 
     public func refresh() {
         let device = defaultOutputDevice()
         cachedDevice = device
         guard device != 0 else { return }
-        if let value = readVolume(device: device) {
-            cachedLevel = Double(value)
+        let volume = readVolume(device: device)
+        let muted = readMute(device: device)
+        levelLock.lock()
+        if let volume {
+            cachedLevel = Double(volume)
         }
-        if let muted = readMute(device: device) {
+        if let muted {
             cachedMuted = muted
         }
+        levelLock.unlock()
     }
 
     // MARK: - Observation
@@ -145,21 +157,34 @@ public final class AudioController: LevelController {
         let device = currentDevice()
         guard device != 0 else { return }
 
+        levelLock.lock()
+        let wasMuted = cachedMuted
+        levelLock.unlock()
+
         // Writing a non-zero level always unmutes, like the system volume keys.
-        if clamped > 0, cachedMuted {
+        if clamped > 0, wasMuted {
             writeMute(device: device, muted: false)
-            cachedMuted = false
         }
         writeVolume(device: device, value: clamped)
+
+        levelLock.lock()
+        if clamped > 0, wasMuted {
+            cachedMuted = false
+        }
         cachedLevel = Double(clamped)
+        levelLock.unlock()
     }
 
     public func toggleMute() {
         let device = currentDevice()
         guard device != 0 else { return }
+        levelLock.lock()
         let newValue = !cachedMuted
+        levelLock.unlock()
         writeMute(device: device, muted: newValue)
+        levelLock.lock()
         cachedMuted = newValue
+        levelLock.unlock()
     }
 
     // MARK: - Device

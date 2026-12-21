@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import HotEdgeCore
 
@@ -1061,6 +1062,27 @@ final class SettingsTests: XCTestCase {
         let expectation = expectation(forNotification: .hotEdgeSettingsDidChange, object: store)
         store.settings.sensitivity = 1.2
         wait(for: [expectation], timeout: 1)
+    }
+
+    func testSettingsChangesPublishObjectWillChange() throws {
+        let (suiteName, defaults) = try makeDefaults("willChange")
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let store = SettingsStore(defaults: defaults)
+        var changes = 0
+        let cancellable = store.objectWillChange.sink { changes += 1 }
+        defer { cancellable.cancel() }
+
+        var settings = store.settings
+        settings.leftEdge = .media
+        store.settings = settings
+        XCTAssertEqual(changes, 1)
+
+        // Writing an identical value is ignored and must not notify SwiftUI.
+        store.settings = settings
+        XCTAssertEqual(changes, 1)
     }
 
     private func makeDefaults(_ label: String) throws -> (suiteName: String, defaults: UserDefaults) {

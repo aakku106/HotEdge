@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// What a trackpad edge controls.
@@ -779,10 +780,19 @@ public final class SettingsStore: ObservableObject {
     /// login, even when copied settings say otherwise.
     public let isDeveloperBuild: Bool
 
-    @Published private var storedSettings: Settings
+    /// Serializes reads/writes of `storedSettings`: the touch thread reads
+    /// settings while the UI edits them on the main thread.
+    private let settingsLock = NSRecursiveLock()
+    private var storedSettings: Settings
+
+    /// SwiftUI observes this manually rather than through `@Published` so it
+    /// is sent after `settingsLock` has been released.
+    public let objectWillChange = ObservableObjectPublisher()
 
     public var settings: Settings {
         get {
+            settingsLock.lock()
+            defer { settingsLock.unlock() }
             var value = storedSettings
             if isDeveloperBuild {
                 value.applyDeveloperBuildOverrides()
@@ -790,6 +800,7 @@ public final class SettingsStore: ObservableObject {
             return value
         }
         set {
+            settingsLock.lock()
             var normalized = newValue
             if isDeveloperBuild {
                 normalized.applyDeveloperBuildOverrides()
@@ -814,9 +825,14 @@ public final class SettingsStore: ObservableObject {
                 // matching the pre-exclusivity runtime behavior.
                 normalized.musicYouTubePauseEnabled = false
             }
-            guard normalized != storedSettings else { return }
+            guard normalized != storedSettings else {
+                settingsLock.unlock()
+                return
+            }
             storedSettings = normalized
             save()
+            settingsLock.unlock()
+            objectWillChange.send()
             NotificationCenter.default.post(name: .hotEdgeSettingsDidChange, object: self)
         }
     }
