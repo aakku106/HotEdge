@@ -83,7 +83,7 @@ commit only what changed.
 
 There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),
 settings content 540 wide with a 515 pt base height (measured height grows when a
-tab needs more; currently 716 pt on newer macOS), every control on the same trailing
+tab needs more, capped at 720 pt), every control on the same trailing
 edge. If you change a metric on purpose, update `HUDMetrics`/`Layout` and the
 expectation together.
 
