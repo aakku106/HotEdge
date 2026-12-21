@@ -143,12 +143,6 @@ updater, analytics or accounts, and sends nothing anywhere.
 - **Private macOS APIs:** Lock Screen, Show Desktop and media information use
   undocumented system calls, which may stop working after a macOS update.
 
-## Thank you
-
-A big thank you to **[shashvat1965](https://github.com/shashvat1965)** for creating
-[SlideSense](https://github.com/shashvat1965/slidesense) and sharing it as open source.
-HotEdge would not exist without it. If you like HotEdge, please give SlideSense a ⭐ too.
-
 ## Credits and license
 
 HotEdge is the third fork of [SlideSense](https://github.com/shashvat1965/slidesense) by
