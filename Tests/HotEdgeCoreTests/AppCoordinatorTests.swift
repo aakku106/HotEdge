@@ -315,6 +315,10 @@ final class AppCoordinatorTests: XCTestCase {
         }
     }
 
+    private final class StubKeyboardActivity {
+        var secondsSinceLastKeyDown: TimeInterval = 10
+    }
+
     private struct Harness {
         let coordinator: AppCoordinator
         let store: SettingsStore
@@ -330,6 +334,7 @@ final class AppCoordinatorTests: XCTestCase {
         let musicSession: StubMusicSession
         let youTubeDetector: StubYouTubeDetector
         let playbackActivity: StubPlaybackActivity
+        let keyboardActivity: StubKeyboardActivity
     }
 
     // MARK: - Helpers
@@ -353,6 +358,7 @@ final class AppCoordinatorTests: XCTestCase {
         let musicSession = StubMusicSession()
         let youTubeDetector = StubYouTubeDetector()
         let playbackActivity = StubPlaybackActivity()
+        let keyboardActivity = StubKeyboardActivity()
         let coordinator = AppCoordinator(
             store: store,
             audio: audio,
@@ -366,7 +372,10 @@ final class AppCoordinatorTests: XCTestCase {
             appLauncher: appLauncher,
             musicSession: musicSession,
             youTubeDetector: youTubeDetector,
-            playbackActivity: playbackActivity
+            playbackActivity: playbackActivity,
+            keyboardActivity: KeyboardActivity(
+                secondsSinceLastKeyDown: { keyboardActivity.secondsSinceLastKeyDown }
+            )
         )
         return Harness(
             coordinator: coordinator,
@@ -382,7 +391,8 @@ final class AppCoordinatorTests: XCTestCase {
             appLauncher: appLauncher,
             musicSession: musicSession,
             youTubeDetector: youTubeDetector,
-            playbackActivity: playbackActivity
+            playbackActivity: playbackActivity,
+            keyboardActivity: keyboardActivity
         )
     }
 
@@ -741,6 +751,39 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertEqual(harness.appLauncher.launched, [.safari])
         XCTAssertEqual(harness.hud.messages, ["Opening Safari"])
         XCTAssertEqual(harness.haptics.buzzes, [.light])
+    }
+
+    // MARK: - Typing cooldown
+
+    func testRecentTypingSuppressesMiddleAppLaunchUntilCooldownEnds() {
+        let harness = makeHarness()
+        let coordinator = harness.coordinator
+        harness.keyboardActivity.secondsSinceLastKeyDown = 0.1
+
+        doubleTapMiddle(on: coordinator, at: 0.0, x: 0.97, y: 0.5)
+        drainMainQueue()
+        XCTAssertTrue(harness.appLauncher.launched.isEmpty)
+        XCTAssertTrue(harness.hud.messages.isEmpty)
+
+        harness.keyboardActivity.secondsSinceLastKeyDown = KeyboardActivity.typingCooldown
+        doubleTapMiddle(on: coordinator, at: 1.0, x: 0.97, y: 0.5)
+        drainMainQueue()
+        XCTAssertEqual(harness.appLauncher.launched, [.safari])
+        XCTAssertEqual(harness.hud.messages, ["Opening Safari"])
+    }
+
+    func testRecentTypingStillAllowsEdgeSlides() {
+        let harness = makeHarness()
+        harness.keyboardActivity.secondsSinceLastKeyDown = 0.05
+        let coordinator = harness.coordinator
+
+        coordinator.handle(frame(at: 0.0, x: 0.95, y: 0.2))
+        coordinator.handle(frame(at: 0.02, x: 0.95, y: 0.4))
+        drainMainQueue()
+
+        XCTAssertFalse(harness.audio.setLevels.isEmpty)
+        XCTAssertGreaterThan(harness.audio.level, 0.5)
+        XCTAssertEqual(harness.hud.levels.last?.edge, .volume)
     }
 
     // MARK: - Pause and resume

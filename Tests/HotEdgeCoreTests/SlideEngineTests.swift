@@ -68,13 +68,15 @@ private final class Recorder: SlideEngineDelegate {
 final class SlideEngineTests: XCTestCase {
     private func makeEngine(
         _ configure: (inout EngineConfiguration) -> Void = { _ in },
-        modifiers: @escaping () -> ModifierState = { [] }
+        modifiers: @escaping () -> ModifierState = { [] },
+        isTyping: @escaping () -> Bool = { false }
     ) -> (SlideEngine, Recorder) {
         let engine = SlideEngine()
         var config = EngineConfiguration()
         configure(&config)
         engine.configuration = { config }
         engine.modifiers = modifiers
+        engine.isTyping = isTyping
         let recorder = Recorder()
         engine.delegate = recorder
         return (engine, recorder)
@@ -1194,5 +1196,125 @@ final class SlideEngineTests: XCTestCase {
 
         XCTAssertEqual(recorder.middleApps, [.alacritty])
         XCTAssertTrue(recorder.commands.isEmpty)
+    }
+
+    // MARK: - Typing cooldown
+
+    private func threeFingers(at time: TimeInterval) -> TouchFrame {
+        TouchFrame(timestamp: time, contacts: [
+            TouchContact(id: 1, x: 0.40, y: 0.50, isTouching: true),
+            TouchContact(id: 2, x: 0.50, y: 0.50, isTouching: true),
+            TouchContact(id: 3, x: 0.60, y: 0.50, isTouching: true)
+        ])
+    }
+
+    private func doubleTapMediaEdge(
+        _ engine: SlideEngine,
+        at time: TimeInterval
+    ) {
+        for index in 0..<2 {
+            let base = time + Double(index) * 0.20
+            engine.process(frame(at: base + 0.00, x: 0.05, y: 0.5))
+            engine.process(frame(at: base + 0.05, x: 0.05, y: 0.5, touching: false))
+        }
+    }
+
+    func testKeyboardActivityCooldownCutoff() {
+        XCTAssertTrue(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 0))
+        XCTAssertTrue(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 0.399))
+        XCTAssertFalse(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 0.4))
+        XCTAssertFalse(KeyboardActivity.isTyping(secondsSinceLastKeyDown: 5))
+        XCTAssertFalse(KeyboardActivity.isTyping(secondsSinceLastKeyDown: -1))
+
+        let recent = KeyboardActivity(secondsSinceLastKeyDown: { 0.1 })
+        let idle = KeyboardActivity(secondsSinceLastKeyDown: { 0.4 })
+        XCTAssertTrue(recent.isTyping)
+        XCTAssertFalse(idle.isTyping)
+    }
+
+    func testTypingCooldownSuppressesCornerDoubleTap() {
+        var typing = true
+        let (engine, recorder) = makeEngine(isTyping: { typing })
+
+        doubleTapCorner(engine, at: 0.0, x: 0.95, y: 0.95)
+        XCTAssertTrue(recorder.cornerActions.isEmpty)
+
+        typing = false
+        doubleTapCorner(engine, at: 1.0, x: 0.95, y: 0.95)
+        XCTAssertEqual(recorder.cornerActions, [.mute])
+    }
+
+    func testTypingCooldownSuppressesMiddleAppDoubleTap() {
+        var typing = true
+        let (engine, recorder) = makeEngine(isTyping: { typing })
+
+        doubleTapMiddle(engine, at: 0.0, edge: .right)
+        XCTAssertTrue(recorder.middleApps.isEmpty)
+
+        typing = false
+        doubleTapMiddle(engine, at: 1.0, edge: .right)
+        XCTAssertEqual(recorder.middleApps, [.safari])
+    }
+
+    func testTypingCooldownSuppressesMediaDoubleTapPlayPause() {
+        var typing = true
+        let (engine, recorder) = makeEngine({
+            $0.leftEdge = .media
+            $0.leftMiddleEnabled = false
+            $0.tapToPlayEnabled = true
+        }, isTyping: { typing })
+
+        doubleTapMediaEdge(engine, at: 0.0)
+        XCTAssertTrue(recorder.commands.isEmpty)
+
+        typing = false
+        doubleTapMediaEdge(engine, at: 1.0)
+        XCTAssertEqual(recorder.commands, [.playPause])
+    }
+
+    func testTypingCooldownSuppressesThreeFingerTap() {
+        var typing = true
+        let (engine, recorder) = makeEngine(isTyping: { typing })
+
+        engine.process(threeFingers(at: 0.0))
+        engine.process(lift(at: 0.05))
+        XCTAssertTrue(recorder.commands.isEmpty)
+
+        typing = false
+        engine.process(threeFingers(at: 1.0))
+        engine.process(lift(at: 1.05))
+        XCTAssertEqual(recorder.commands, [.playPause])
+    }
+
+    func testEdgeSlidesStillWorkDuringTypingCooldown() {
+        let (engine, recorder) = makeEngine({ $0.currentVolume = 0.5 }, isTyping: { true })
+
+        engine.process(frame(at: 0.0, x: 0.95, y: 0.2))
+        engine.process(frame(at: 0.02, x: 0.95, y: 0.6))
+        XCTAssertEqual(recorder.begins, [.volume])
+        XCTAssertFalse(recorder.updates.isEmpty)
+
+        engine.process(lift(at: 0.3))
+        engine.process(frame(at: 0.4, x: 0.8, y: 0.05))
+        engine.process(frame(at: 0.42, x: 0.4, y: 0.05))
+        XCTAssertEqual(recorder.commands, [.next])
+    }
+
+    func testContactHeldThroughTypingCooldownDoesNotBecomeThreeFingerTap() {
+        var typing = true
+        let (engine, recorder) = makeEngine(isTyping: { typing })
+
+        engine.process(threeFingers(at: 0.0))
+        engine.process(threeFingers(at: 0.02))
+        typing = false
+        // The same contacts are still down after the cooldown ends.
+        engine.process(threeFingers(at: 0.05))
+        engine.process(lift(at: 0.08))
+        XCTAssertTrue(recorder.commands.isEmpty)
+
+        // Once they lift, fresh touches are recognized normally.
+        engine.process(threeFingers(at: 1.0))
+        engine.process(lift(at: 1.05))
+        XCTAssertEqual(recorder.commands, [.playPause])
     }
 }

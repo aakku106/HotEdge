@@ -68,7 +68,9 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             systemActions: SystemActionController.shared,
             appLauncher: ApplicationLaunchController.shared,
             musicSession: SystemMusicSessionController.shared,
-            youTubeDetector: YouTubePlaybackDetector.shared
+            youTubeDetector: YouTubePlaybackDetector.shared,
+            playbackActivity: AudioPlaybackActivityObserver.shared,
+            keyboardActivity: .live
         )
     }
 
@@ -86,7 +88,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         appLauncher: any ApplicationLaunching = ApplicationLaunchController.shared,
         musicSession: any MusicSessionControlling = SystemMusicSessionController.shared,
         youTubeDetector: any YouTubePlaybackDetecting = YouTubePlaybackDetector.shared,
-        playbackActivity: any MusicPlaybackActivityObserving = AudioPlaybackActivityObserver.shared
+        playbackActivity: any MusicPlaybackActivityObserving = AudioPlaybackActivityObserver.shared,
+        keyboardActivity: KeyboardActivity = .live
     ) {
         self.store = store
         self.audio = audio
@@ -110,6 +113,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         engine.delegate = self
         engine.configuration = { [weak self] in self?.currentSnapshot() ?? EngineConfiguration() }
         engine.modifiers = { .current }
+        engine.isTyping = { keyboardActivity.isTyping }
         refreshSnapshot()
     }
 

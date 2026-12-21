@@ -51,7 +51,7 @@ which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by s
 | **Menu-bar pause** | Pause all gestures for 1 hour or until you choose Resume. |
 | **Hide the menu bar icon** | Keep gestures working without using menu bar space; open HotEdge again to show Settings. |
 | **macOS-style HUD** | The on-screen display looks like the real macOS volume control. |
-| **Smart gestures** | Normal two-finger scrolling and swiping are ignored, so they never change your volume. |
+| **Smart gestures** | Normal two-finger scrolling and swiping are ignored, so they never change your volume. Tap gestures are ignored for 400 ms after a key press, so hands brushing the trackpad while typing do not trigger app switches or actions; two-finger edge slides still work. |
 
 Every feature can be turned on or off in **Settings**.
 
@@ -114,7 +114,7 @@ never imports or copies XHotEdge's settings.
 ## Good to know
 
 - **Upgrading from SlideSense or SwipePad?** HotEdge copies your saved settings the first time it opens (SwipePad's settings first if both were used). macOS will ask for Accessibility again because the app has a new bundle id.
-- **Local and private by design.** The HotEdge app makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything it does runs locally on your Mac; new versions are installed manually or through Homebrew.
+- **Local and private by design.** The HotEdge app makes no network calls at all: no analytics, no telemetry, no accounts and no update checks. Everything it does runs locally on your Mac; new versions are installed manually or through Homebrew. The typing cooldown only reads how long ago the system saw a key press — it does not log keystrokes and needs no new permission.
 - **Music Behavior is local and opt-in.** It is off by default. When enabled, it uses Apple Events — macOS asks for **Automation** permission the first time — to check supported browser tabs for playing YouTube (Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium; Firefox is not supported) and to pause or resume Music and Spotify. **Pause for Any Browser Audio** skips the YouTube tab checks entirely and pauses whenever a supported browser outputs audio, resuming after browser audio stops. Other media apps are controlled through the local Now Playing / MediaRemote system, and targeted play/pause on Music or Spotify can also use Apple Events. It only resumes music it paused itself, leaves music you paused manually alone, and never makes network calls.
 - **Corner double-taps** need only one finger and are separate from the two-finger edge gestures. Enabling Low Power Mode tries passwordless `sudo pmset` first and otherwise asks for administrator approval with a macOS prompt. Lock Screen and Show Desktop use local macOS system APIs.
 - **Edge middle double-taps** launch the app assigned to each edge's middle region. They work with one finger or with a second resting finger, ignore the corner areas and do not require a modifier. An enabled middle app takes priority over Media edge double-tap play/pause; turn the middle app switch off to get play/pause back on a Media edge.

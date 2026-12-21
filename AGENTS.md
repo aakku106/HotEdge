@@ -51,7 +51,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 305 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 314 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -73,7 +73,12 @@ no third-party dependencies.
   Middle = Safari). One-finger corner double-taps and edge-middle app double-taps are
   separate from two-finger edge gestures; middle double-taps work with one or two fingers,
   exclude corners, ignore `bottomQuarterOnly`, and an enabled middle app takes precedence
-  over Media edge double-tap play/pause. Legacy `topScrubEnabled`/`mediaStripEnabled` map
+  over Media edge double-tap play/pause. All tap gestures (corner and edge-middle
+  double-taps, Media double-tap play/pause, three-finger tap) are suppressed for 400 ms
+  after a key press using `KeyboardActivity` (CoreGraphics
+  `secondsSinceLastEventType`, no event tap or permission); two-finger edge slides still
+  work, and contacts held through typing are ineligible for taps until they lift. Legacy
+  `topScrubEnabled`/`mediaStripEnabled` map
   onto the top/bottom enabled flags, legacy `quickMuteEnabled` maps onto
   `topRightCornerEnabled` (new key wins), and the removed `flipVerticalEdges`,
   `requireModifier` and `mediaStripOneFinger` keys are ignored. Music Behavior
@@ -142,8 +147,8 @@ no third-party dependencies.
   production); both show HUD/haptic feedback. Hardware/system access sits behind
   protocols or injection points (`LevelController`, `StatusItemDataSource`,
   `SystemActionPerforming`, `ApplicationLaunching`, `PermissionState`,
-  `MusicSessionControlling`, `YouTubePlaybackDetecting`) so tests never touch real
-  hardware or trigger permission prompts.
+  `MusicSessionControlling`, `YouTubePlaybackDetecting`, `KeyboardActivity`) so tests
+  never touch real hardware or trigger permission prompts.
 
 ## Conventions and constraints
 

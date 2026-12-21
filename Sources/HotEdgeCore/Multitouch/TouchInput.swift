@@ -34,6 +34,34 @@ public struct TouchFrame: Sendable {
     }
 }
 
+/// Recent keyboard activity, used to ignore accidental trackpad taps while
+/// typing. Reading the last key-down time needs no event tap or permission.
+public struct KeyboardActivity {
+    /// Tap gestures are ignored for this long after the most recent key press.
+    public static let typingCooldown: TimeInterval = 0.4
+
+    private let secondsSinceLastKeyDown: () -> TimeInterval
+
+    public init(secondsSinceLastKeyDown: @escaping () -> TimeInterval) {
+        self.secondsSinceLastKeyDown = secondsSinceLastKeyDown
+    }
+
+    /// True during the cooldown immediately after a key press.
+    public var isTyping: Bool {
+        Self.isTyping(secondsSinceLastKeyDown: secondsSinceLastKeyDown())
+    }
+
+    /// Pure cutoff check, exposed for tests.
+    public static func isTyping(secondsSinceLastKeyDown elapsed: TimeInterval) -> Bool {
+        elapsed >= 0 && elapsed < typingCooldown
+    }
+
+    /// Reads how long ago the session saw the last key-down.
+    public static let live = KeyboardActivity {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+    }
+}
+
 /// Keyboard modifiers used for Shift + Option fine control, read without
 /// touching the event stream.
 public struct ModifierState: OptionSet, Sendable {

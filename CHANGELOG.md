@@ -97,6 +97,14 @@ release section below names the project and author responsible for its changes.
   Left = Brightness, Right = Volume, Top = Seek and Bottom = Media.
 
 ### Changed
+- **Typing no longer triggers accidental tap gestures.** Corner double-taps,
+  edge-middle app launches, Media-edge double-tap play/pause and the
+  three-finger tap are ignored for 400 ms after the last key press, so hands
+  brushing the trackpad while typing cannot switch apps or run actions.
+  Two-finger edge slides still work during typing, and contacts held through
+  the cooldown cannot become taps when it ends. The check reads only the time
+  since the last key-down via CoreGraphics — no key logging, event tap or new
+  permission.
 - **Music Behavior uses less energy.** YouTube detection is event-driven:
   idle periods do no polling, no supported browser means no work, and when
   browser audio starts while music is playing HotEdge checks once (with a
