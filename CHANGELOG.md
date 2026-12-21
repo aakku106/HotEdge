@@ -150,7 +150,7 @@ release section below names the project and author responsible for its changes.
     picker and enable switch for each of the four edges, a **Corner
     Double-Taps** section with an action picker and enable switch for each of
     the four corners, and a **Tap Gestures** section for the three-finger tap.
-  - **Feel** groups sliding behavior, Haptics and the HUD (moved from General).
+  - **Feel** groups sliding behavior, Tap Protection and Haptics.
   - **General** now holds Permissions, Paused Apps (moved from Apps), Startup &
     Menu Bar (Open at Login moved from Startup), and Application actions.
 - Added an **Exp** (experiments) tab before Edges, and removed the redundant

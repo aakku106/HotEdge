@@ -56,7 +56,7 @@ commitments.
 | **Native macOS HUD**                        | Volume, brightness and mute show Apple's own macOS HUD when Accessibility is granted, with fine 1/64 steps for Precise Sliding and ⇧⌥ Fine Control. Without permission or when key events cannot be posted, HotEdge automatically falls back to its own HUD and direct level control. Seek, media glyphs, messages and fallback states use HotEdge's HUD, which follows the system light/dark appearance.                                                                                                              |
 | **Smart gestures**                          | Normal two-finger scrolling and swiping are ignored, so they never change your volume. Tap gestures are ignored for 500 ms after a key press by default, with the duration configurable in **Settings → Feel → Tap Protection** (set it to Off to disable), so hands brushing the trackpad while typing do not trigger app switches or actions; two-finger edge slides still work.                                                                                                                                     |
 
-Every feature can be turned on or off in **Settings**.
+Gestures and optional behaviors can be configured in **Settings**.
 
 ## Install
 
