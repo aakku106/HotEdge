@@ -29,6 +29,8 @@ release section below names the project and author responsible for its changes.
 
 ### Added
 
+- **About HotEdge.** General now shows the app version, creator, MIT license,
+  repository and manual update instructions.
 - **Configurable typing tap protection.** **Settings → Feel → Tap Protection**
   now lets you adjust the post-keypress cooldown that suppresses accidental
   corner double-taps, edge-middle app launches, Media-edge play/pause and

@@ -64,7 +64,7 @@ final class SettingsWindowTests: XCTestCase {
 
     // MARK: - Tab sizing
 
-    func testEveryTabFitsWithoutClipping() {
+    func testEveryFixedTabFitsWithoutClipping() {
         let fixture = makeFixture()
         let permissionState = PermissionState(isTrusted: true)
         let controller = SettingsWindowController(store: fixture.store)
@@ -73,7 +73,7 @@ final class SettingsWindowTests: XCTestCase {
         let contentHeight = window.contentLayoutRect.height
         XCTAssertGreaterThanOrEqual(contentHeight, SettingsWindowController.contentSize.height)
 
-        for tab in SettingsTab.allCases {
+        for tab in SettingsTab.allCases where tab != .general {
             controller.selectTab(tab)
             XCTAssertEqual(controller.selectedTab, tab)
 
@@ -88,6 +88,23 @@ final class SettingsWindowTests: XCTestCase {
                 "\(tab.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
             )
         }
+    }
+
+    func testGeneralAboutContentScrollsWithinWindowHeightCap() {
+        let fixture = makeFixture()
+        let controller = SettingsWindowController(store: fixture.store)
+        let window = controller.prepareWindow()
+        let generalHeight = SettingsWindowController.fittingHeight(
+            of: .general,
+            store: fixture.store,
+            permissionState: PermissionState(isTrusted: true)
+        )
+
+        XCTAssertGreaterThan(generalHeight, window.contentLayoutRect.height)
+        XCTAssertLessThanOrEqual(
+            window.contentLayoutRect.height,
+            SettingsWindowController.Layout.maximumHeight + 0.5
+        )
     }
 
     func testEveryConfiguratorRegionFitsWithoutClipping() {
@@ -131,6 +148,13 @@ final class SettingsWindowTests: XCTestCase {
                 store: fixture.store,
                 permissionState: permissionState
             )
+            if tab == .general {
+                XCTAssertLessThanOrEqual(
+                    window.contentLayoutRect.height,
+                    SettingsWindowController.Layout.maximumHeight + 0.5
+                )
+                continue
+            }
             XCTAssertLessThanOrEqual(
                 height,
                 window.contentLayoutRect.height + 0.5,

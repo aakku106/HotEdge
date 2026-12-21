@@ -140,10 +140,12 @@ no third-party dependencies.
   SwiftUI settings window (base content 540×515; `measuredHeight()` measures every Exp
   region across every edge action and every corner action, plus the General Music
   Behavior subscreen in its default and selected-sources layouts, and may grow if a tab
-  needs more — currently 716 pt — capped at 720 so long paused-app lists scroll instead
-  of stretching the window). The General tab has a **Music Behavior** row that pushes the
-  Music Behavior form inside the same window (`showMusicBehavior()`), with a toolbar Back
-  button when shown; switching tabs returns to the tab root. The Media tab has an **Edge
+  needs more, capped at 720 pt so long General content and paused-app lists scroll instead
+  of stretching the window. General includes an **About HotEdge** section with version,
+  creator, license, repository and manual update links. The General tab has a **Music
+  Behavior** row that pushes the Music Behavior form inside the same window
+  (`showMusicBehavior()`), with a toolbar Back button when shown; switching tabs returns
+  to the tab root. The Media tab has an **Edge
   Middle Double-Taps** grid with an app chooser and enable switch per edge, a **Corner
   Double-Taps** section with an action picker and enable switch per corner, and a **Tap
   Gestures** section for the three-finger tap. The shared `AppIcon`/`MiddleAppPicker`

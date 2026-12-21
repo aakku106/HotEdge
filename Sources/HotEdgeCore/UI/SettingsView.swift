@@ -499,10 +499,47 @@ struct SettingsTabContent: View {
                 .hotEdgeGlassButton()
             } header: {
                 Text("Application")
-            } footer: {
-                Text("HotEdge \(Self.appVersion) · based on SlideSense · MIT licensed")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                LabeledContent("Version") {
+                    Text("HotEdge \(Self.appVersion)")
+                }
+                LabeledContent("Creator") {
+                    aboutLink(
+                        "Aakku (Adarasha Gaihre)",
+                        destination: URL(string: "https://github.com/aakku106")!
+                    )
+                }
+                LabeledContent("License") {
+                    aboutLink(
+                        "MIT License",
+                        destination: URL(string: "https://github.com/aakku106/HotEdge/blob/main/LICENSE")!
+                    )
+                }
+                LabeledContent("Repository") {
+                    aboutLink(
+                        "aakku106/HotEdge",
+                        destination: URL(string: "https://github.com/aakku106/HotEdge")!
+                    )
+                }
+                LabeledContent("Updates") {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        aboutLink(
+                            "GitHub Releases",
+                            destination: URL(string: "https://github.com/aakku106/HotEdge/releases/latest")!
+                        )
+                        Text("Download and replace the app, or update with Homebrew:")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing)
+                        Text("brew upgrade --cask hotedge")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("About HotEdge")
             }
         }
         .formStyle(.grouped)
@@ -909,6 +946,11 @@ struct SettingsTabContent: View {
 
     private func percent(_ value: Double) -> String {
         String(format: "%.0f%%", value * 100)
+    }
+
+    private func aboutLink(_ title: String, destination: URL) -> some View {
+        Link(title, destination: destination)
+            .foregroundStyle(.blue)
     }
 
     private static var appVersion: String {
