@@ -182,6 +182,11 @@ release section below names the project and author responsible for its changes.
   written back.
 
 ### Fixed
+- **Wake and trackpad reliability.** Sleep/wake reconnect work now discards
+  stale retries when a later wake notification starts a fresh reconnect cycle,
+  and trackpad callback routing synchronizes handler changes so stop/restart
+  operations cannot race a touch callback. Cached brightness refreshes once per
+  touch sequence instead of repeatedly during one-finger contact.
 - **Top-edge seeking now anchors strictly to the current playback position and
   relative finger movement.** Starting a scrub at any trackpad position keeps
   the playback anchor fetched for that gesture, and progress is calculated only

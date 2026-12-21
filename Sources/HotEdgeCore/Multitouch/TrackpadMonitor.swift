@@ -148,6 +148,12 @@ enum TouchRouter {
     static let lock = NSLock()
     static var handler: ((UnsafeMutablePointer<MTTouch>, Int, Double) -> Void)?
 
+    static func setHandler(_ handler: ((UnsafeMutablePointer<MTTouch>, Int, Double) -> Void)?) {
+        lock.lock()
+        self.handler = handler
+        lock.unlock()
+    }
+
     static let callback: MTFrameCallback = { _, touches, count, timestamp, _ in
         lock.lock()
         let handler = TouchRouter.handler
@@ -189,13 +195,13 @@ public final class TrackpadMonitor {
     public func start() -> Bool {
         guard let library = MultitouchLibrary.shared else { return false }
         stop()
-        TouchRouter.handler = { [weak self] records, count, timestamp in
+        TouchRouter.setHandler { [weak self] records, count, timestamp in
             self?.handle(records: records, count: count, timestamp: timestamp)
         }
 
         let found = enumerateDevices(library: library)
         guard !found.isEmpty else {
-            TouchRouter.handler = nil
+            TouchRouter.setHandler(nil)
             return false
         }
 
@@ -220,7 +226,7 @@ public final class TrackpadMonitor {
         stateLock.unlock()
 
         guard wasRunning || !current.isEmpty else {
-            TouchRouter.handler = nil
+            TouchRouter.setHandler(nil)
             return
         }
         if let library = MultitouchLibrary.shared {
@@ -230,7 +236,7 @@ public final class TrackpadMonitor {
             }
         }
         retainedList = nil
-        TouchRouter.handler = nil
+        TouchRouter.setHandler(nil)
     }
 
     public func restart() {

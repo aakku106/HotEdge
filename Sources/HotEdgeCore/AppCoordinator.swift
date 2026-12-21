@@ -32,9 +32,10 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     /// captures the value and drops itself when it no longer matches, so
     /// cancelled work cannot act even after gestures resume.
     private var actionGeneration: UInt64 = 0
+    private var wakeReconnectGeneration: UInt64 = 0
 
     private var observers: [NSObjectProtocol] = []
-    private var lastTouchRefresh: TimeInterval = 0
+    private var levelRefreshNeeded = true
     private var frozen = false
     /// True while gestures are paused by the frontmost app or the menu bar.
     private var paused = false
@@ -282,14 +283,17 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         defer { stateLock.unlock() }
 
         let paused = snapshot.paused
+        if frame.activeContacts.isEmpty {
+            levelRefreshNeeded = true
+        }
 
         // A slide starts from the live system level. Levels are cached and kept
-        // fresh by the CoreAudio/DisplayServices callbacks, but re-read once when
-        // a finger lands so a change made without a notification cannot make the
-        // slide jump. Nothing here runs while the pad is untouched or paused.
+        // fresh by the CoreAudio/DisplayServices callbacks, but re-read once
+        // for each touch sequence so a change made without a notification
+        // cannot make the slide jump.
         if !paused, !engine.isTrackingSlide, frame.activeContacts.count == 1,
-           frame.timestamp - lastTouchRefresh > 0.25 {
-            lastTouchRefresh = frame.timestamp
+           levelRefreshNeeded {
+            levelRefreshNeeded = false
             brightness.refresh()
             refreshSnapshot()
         }
@@ -315,10 +319,14 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private func reconnectTrackpadAfterWake() {
         refreshPausedState()
         schedulePauseExpiry()
+        wakeReconnectGeneration &+= 1
+        let generation = wakeReconnectGeneration
         let delays: [Double] = [1.5, 5, 15]
         for delay in delays {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.store.settings.enabled else { return }
+                guard let self,
+                      generation == self.wakeReconnectGeneration,
+                      self.store.settings.enabled else { return }
                 // Do not cut off a slide that is happening right now.
                 self.stateLock.lock()
                 if self.engine.isTrackingSlide {
