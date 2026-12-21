@@ -13,6 +13,12 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private let mediaKeys: any MediaKeySending
     private let nowPlaying: any NowPlayingControlling
     private let haptics: any HapticPerforming
+    private let systemActions: any SystemActionPerforming
+    private let appLauncher: any ApplicationLaunching
+    private let musicSession: any MusicSessionControlling
+    private let systemHUDAvailability: () -> Bool
+    let musicBehavior: MusicBehaviorController
+    private var activeBundleIdentifier: String?
 
     private var statusItem: StatusItemController!
     private var settingsWindow: SettingsWindowController!
@@ -26,9 +32,10 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     /// captures the value and drops itself when it no longer matches, so
     /// cancelled work cannot act even after gestures resume.
     private var actionGeneration: UInt64 = 0
+    private var wakeReconnectGeneration: UInt64 = 0
 
     private var observers: [NSObjectProtocol] = []
-    private var lastTouchRefresh: TimeInterval = 0
+    private var levelRefreshNeeded = true
     private var frozen = false
     /// True while gestures are paused by the frontmost app or the menu bar.
     private var paused = false
@@ -38,7 +45,24 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private var hapticStrength: HapticStrength = .medium
     private var lastLoginItemPreference: Bool?
 
-    // Top edge scrubbing (main thread only)
+    /// Main-thread state for a level slide replayed as system keys so macOS
+    /// draws its native HUD.
+    private struct SystemHUDSlide {
+        let target: EdgeAction
+        var stepper: SystemHUDStepper
+    }
+    private var systemHUDSlide: SystemHUDSlide?
+    /// Set once a system key event cannot be built or posted, so the rest of
+    /// the session falls back to direct writes and the custom HUD.
+    private var systemHUDPostingFailed = false
+
+    /// The native HUD is the default for volume, brightness and mute when the
+    /// HUD is shown and the system lets us post the media-key events.
+    private var usesSystemHUD: Bool {
+        !systemHUDPostingFailed && systemHUDAvailability()
+    }
+
+    // Seeking/scrubbing (main thread only)
     /// Where the media was when the scrub started.
     private var scrubStart: NowPlayingController.Position?
     private var scrubOffset: Double = 0
@@ -47,7 +71,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     /// an old lookup is ignored.
     private var scrubSession = 0
     private var lastSeekTime: TimeInterval = 0
-    /// Seconds you move through when the finger crosses the whole top edge.
+    /// Seconds you move through when the finger crosses an edge's full span.
     private static let scrubWindowSeconds: Double = 180
 
     public convenience init(store: SettingsStore = .shared) {
@@ -55,11 +79,20 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             store: store,
             audio: AudioController.shared,
             brightness: BrightnessController.shared,
-            hud: HUDController(store: store),
+            hud: HUDController(),
             freezer: CursorFreezer(),
             mediaKeys: MediaKeyController.shared,
             nowPlaying: NowPlayingController.shared,
-            haptics: Haptics.shared
+            haptics: Haptics.shared,
+            systemActions: SystemActionController.shared,
+            appLauncher: ApplicationLaunchController.shared,
+            musicSession: SystemMusicSessionController.shared,
+            youTubeDetector: YouTubePlaybackDetector.shared,
+            playbackActivity: AudioPlaybackActivityObserver.shared,
+            keyboardActivity: .live,
+            systemHUDAvailability: {
+                AccessibilityPermission.isTrusted && AccessibilityPermission.canPostEvents
+            }
         )
     }
 
@@ -72,7 +105,14 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         freezer: any CursorFreezing,
         mediaKeys: any MediaKeySending,
         nowPlaying: any NowPlayingControlling,
-        haptics: any HapticPerforming
+        haptics: any HapticPerforming,
+        systemActions: any SystemActionPerforming = SystemActionController.shared,
+        appLauncher: any ApplicationLaunching = ApplicationLaunchController.shared,
+        musicSession: any MusicSessionControlling = SystemMusicSessionController.shared,
+        youTubeDetector: any YouTubePlaybackDetecting = YouTubePlaybackDetector.shared,
+        playbackActivity: any MusicPlaybackActivityObserving = AudioPlaybackActivityObserver.shared,
+        keyboardActivity: KeyboardActivity = .live,
+        systemHUDAvailability: @escaping () -> Bool = { false }
     ) {
         self.store = store
         self.audio = audio
@@ -82,11 +122,25 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         self.mediaKeys = mediaKeys
         self.nowPlaying = nowPlaying
         self.haptics = haptics
+        self.systemActions = systemActions
+        self.appLauncher = appLauncher
+        self.musicSession = musicSession
+        self.systemHUDAvailability = systemHUDAvailability
+        self.musicBehavior = MusicBehaviorController(
+            store: store,
+            mediaSession: musicSession,
+            youTubeDetector: youTubeDetector,
+            playbackActivity: playbackActivity
+        )
         super.init()
 
         engine.delegate = self
         engine.configuration = { [weak self] in self?.currentSnapshot() ?? EngineConfiguration() }
         engine.modifiers = { .current }
+        engine.isTyping = { [weak self] in
+            guard let self else { return false }
+            return keyboardActivity.isTyping(cooldown: self.store.settings.typingTapCooldown)
+        }
         refreshSnapshot()
     }
 
@@ -94,10 +148,12 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
 
     public func start() {
         statusItem = StatusItemController(store: store, dataSource: self)
-        settingsWindow = SettingsWindowController(store: store)
+        settingsWindow = SettingsWindowController(
+            store: store,
+            onQuit: { [weak self] in self?.requestQuit() }
+        )
 
         monitor.onFrame = { [weak self] frame in self?.handle(frame) }
-        monitor.flipVertical = store.settings.flipVerticalEdges
 
         observers.append(
             NotificationCenter.default.addObserver(
@@ -136,15 +192,41 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
                 queue: .main
             ) { [weak self] notification in
                 let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                self?.refreshPausedState(
-                    for: app?.bundleIdentifier ?? NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-                )
+                let bundleIdentifier = app?.bundleIdentifier
+                    ?? NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                self?.handleApplicationDidActivate(bundleIdentifier)
+            }
+        )
+
+        observers.append(
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didLaunchApplicationNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                self?.handleApplicationDidLaunch(app?.bundleIdentifier)
+            }
+        )
+
+        observers.append(
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didTerminateApplicationNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                self?.handleApplicationDidTerminate(app?.bundleIdentifier)
             }
         )
 
         refreshSnapshot()
         refreshPausedState()
         schedulePauseExpiry()
+        musicBehavior.start()
+        let initialFrontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        activeBundleIdentifier = initialFrontmost
+        musicBehavior.applicationDidActivate(initialFrontmost)
         if store.settings.enabled {
             startMonitoring()
         }
@@ -167,8 +249,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             }
         )
 
-        // Media keys are the only thing that needs Accessibility, so a user who
-        // turns the media strip off is never asked for it.
+        // Native HUD key presses and media keys need Accessibility, so a user
+        // who has turned off every gesture that uses them is never asked.
         promptForAccessibilityIfNeeded()
 
         if !store.settings.hasCompletedSetup {
@@ -177,6 +259,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     }
 
     public func stop() {
+        musicBehavior.stop()
         audio.onChange = nil
         audio.stopObserving()
         statusItem?.willOpen = nil
@@ -203,14 +286,17 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         defer { stateLock.unlock() }
 
         let paused = snapshot.paused
+        if frame.activeContacts.isEmpty {
+            levelRefreshNeeded = true
+        }
 
         // A slide starts from the live system level. Levels are cached and kept
-        // fresh by the CoreAudio/DisplayServices callbacks, but re-read once when
-        // a finger lands so a change made without a notification cannot make the
-        // slide jump. Nothing here runs while the pad is untouched or paused.
+        // fresh by the CoreAudio/DisplayServices callbacks, but re-read once
+        // for each touch sequence so a change made without a notification
+        // cannot make the slide jump.
         if !paused, !engine.isTrackingSlide, frame.activeContacts.count == 1,
-           frame.timestamp - lastTouchRefresh > 0.25 {
-            lastTouchRefresh = frame.timestamp
+           levelRefreshNeeded {
+            levelRefreshNeeded = false
             brightness.refresh()
             refreshSnapshot()
         }
@@ -236,10 +322,14 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     private func reconnectTrackpadAfterWake() {
         refreshPausedState()
         schedulePauseExpiry()
+        wakeReconnectGeneration &+= 1
+        let generation = wakeReconnectGeneration
         let delays: [Double] = [1.5, 5, 15]
         for delay in delays {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.store.settings.enabled else { return }
+                guard let self,
+                      generation == self.wakeReconnectGeneration,
+                      self.store.settings.enabled else { return }
                 // Do not cut off a slide that is happening right now.
                 self.stateLock.lock()
                 if self.engine.isTrackingSlide {
@@ -270,19 +360,36 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         var new = EngineConfiguration()
         new.leftEdge = settings.leftEdge
         new.rightEdge = settings.rightEdge
+        new.topEdge = settings.topEdge
+        new.bottomEdge = settings.bottomEdge
+        new.leftEdgeEnabled = settings.leftEdgeEnabled
+        new.rightEdgeEnabled = settings.rightEdgeEnabled
+        new.topEdgeEnabled = settings.topEdgeEnabled
+        new.bottomEdgeEnabled = settings.bottomEdgeEnabled
         new.edgeWidth = settings.edgeWidth
         new.bottomQuarterOnly = settings.bottomQuarterOnly
         new.sensitivity = settings.sensitivity
         new.currentBrightness = brightness.level
         new.currentVolume = audio.level
-        new.mediaStripEnabled = settings.mediaStripEnabled
         new.mediaStripReverse = settings.mediaStripReverse
-        new.quickMuteEnabled = settings.quickMuteEnabled
+        new.topLeftCornerAction = settings.topLeftCornerAction
+        new.topRightCornerAction = settings.topRightCornerAction
+        new.bottomLeftCornerAction = settings.bottomLeftCornerAction
+        new.bottomRightCornerAction = settings.bottomRightCornerAction
+        new.topLeftCornerEnabled = settings.topLeftCornerEnabled
+        new.topRightCornerEnabled = settings.topRightCornerEnabled
+        new.bottomLeftCornerEnabled = settings.bottomLeftCornerEnabled
+        new.bottomRightCornerEnabled = settings.bottomRightCornerEnabled
+        new.leftMiddleApp = settings.leftMiddleApp
+        new.rightMiddleApp = settings.rightMiddleApp
+        new.topMiddleApp = settings.topMiddleApp
+        new.bottomMiddleApp = settings.bottomMiddleApp
+        new.leftMiddleEnabled = settings.leftMiddleEnabled
+        new.rightMiddleEnabled = settings.rightMiddleEnabled
+        new.topMiddleEnabled = settings.topMiddleEnabled
+        new.bottomMiddleEnabled = settings.bottomMiddleEnabled
         new.tapToPlayEnabled = settings.tapToPlayEnabled
-        new.topScrubEnabled = settings.topScrubEnabled
-        new.mediaStripOneFinger = settings.mediaStripOneFinger
         new.tripleTapEnabled = settings.tripleTapPlayPause
-        new.requireModifier = settings.requireModifier
         new.fineControlWithModifiers = settings.fineControlWithModifiers
         new.preciseSliding = settings.preciseSliding
 
@@ -293,8 +400,6 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         hapticsEnabled = settings.hapticsEnabled
         hapticStrength = settings.hapticStrength
         stateLock.unlock()
-
-        monitor.flipVertical = settings.flipVerticalEdges
     }
 
     private func currentSnapshot() -> EngineConfiguration {
@@ -418,10 +523,27 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         }
     }
 
+    // MARK: - Application events
+
+    func handleApplicationDidActivate(_ bundleIdentifier: String?) {
+        activeBundleIdentifier = bundleIdentifier
+        refreshPausedState(for: bundleIdentifier)
+        musicBehavior.applicationDidActivate(bundleIdentifier)
+    }
+
+    func handleApplicationDidLaunch(_ bundleIdentifier: String?) {
+        musicBehavior.applicationDidLaunch(bundleIdentifier)
+    }
+
+    func handleApplicationDidTerminate(_ bundleIdentifier: String?) {
+        musicBehavior.applicationDidTerminate(bundleIdentifier)
+    }
+
     func settingsDidChange() {
         refreshSnapshot()
         refreshPausedState()
         schedulePauseExpiry()
+        musicBehavior.settingsDidChange()
 
         let settings = store.settings
         if settings.enabled {
@@ -434,7 +556,7 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
             invalidateScrubFeedback()
         }
 
-        if settings.mediaStripEnabled {
+        if settings.requiresAccessibility {
             promptForAccessibilityIfNeeded()
         }
 
@@ -446,11 +568,10 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         statusItem?.refresh()
     }
 
-    /// CoreAudio or DisplayServices reported a change (including our own).
     private var didPromptForAccessibility = false
 
     private func promptForAccessibilityIfNeeded() {
-        guard store.settings.mediaStripEnabled, !AccessibilityPermission.isTrusted else { return }
+        guard store.settings.requiresAccessibility, !AccessibilityPermission.isTrusted else { return }
         guard !didPromptForAccessibility else { return }
         didPromptForAccessibility = true
         AccessibilityPermission.requestIfNeeded()
@@ -485,8 +606,8 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
     }
 
     public func requestAccessibility() {
-        // Media keys are the only thing that needs Accessibility, so a user who
-        // turns the media strip off is never asked for it.
+        // Native HUD key presses and media keys need Accessibility, so a user
+        // who has turned off every gesture that uses them is never asked.
         promptForAccessibilityIfNeeded()
         AccessibilityPermission.openSystemSettings()
     }
@@ -504,22 +625,45 @@ extension AppCoordinator: SlideEngineDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isCurrentAction(generation) else { return }
             self.invalidateScrubFeedback()
+            self.systemHUDSlide = nil
+            if self.usesSystemHUD, target == .volume || target == .brightness {
+                self.systemHUDSlide = SystemHUDSlide(
+                    target: target,
+                    stepper: SystemHUDStepper(start: self.level(for: target))
+                )
+                self.hud.dismiss()
+                return
+            }
             self.hud.show(edge: target, level: self.level(for: target), muted: self.audio.isMuted)
         }
     }
 
-    public func slideEngine(_ engine: SlideEngine, didUpdateSlide target: EdgeAction, level: Double) {
+    public func slideEngine(
+        _ engine: SlideEngine,
+        didUpdateSlide target: EdgeAction,
+        level: Double,
+        fine: Bool
+    ) {
         let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isCurrentAction(generation) else { return }
-            switch target {
-            case .volume:
-                self.audio.setLevel(level)
-                self.hud.show(edge: .volume, level: self.audio.level, muted: self.audio.isMuted)
-            case .brightness:
-                self.brightness.setLevel(level)
-                self.hud.show(edge: .brightness, level: self.brightness.level, muted: false)
+            if var slide = self.systemHUDSlide, slide.target == target {
+                guard self.usesSystemHUD else {
+                    self.systemHUDSlide = nil
+                    self.applyLevelUpdate(target: target, level: level)
+                    return
+                }
+                let presses = slide.stepper.presses(toFollow: level, fine: fine)
+                self.systemHUDSlide = slide
+                guard presses != 0 else { return }
+                if !self.sendSystemKeys(presses, fine: fine, for: target) {
+                    self.systemHUDPostingFailed = true
+                    self.systemHUDSlide = nil
+                    self.applyLevelUpdate(target: target, level: level)
+                }
+                return
             }
+            self.applyLevelUpdate(target: target, level: level)
         }
     }
 
@@ -527,6 +671,7 @@ extension AppCoordinator: SlideEngineDelegate {
         let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isCurrentAction(generation) else { return }
+            self.finishSystemHUDSlide()
             self.statusItem?.refresh()
             self.refreshSnapshot()
         }
@@ -536,6 +681,7 @@ extension AppCoordinator: SlideEngineDelegate {
         let generation = currentActionGeneration()
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isCurrentAction(generation) else { return }
+            self.finishSystemHUDSlide()
             self.statusItem?.refresh()
             self.refreshSnapshot()
         }
@@ -554,7 +700,7 @@ extension AppCoordinator: SlideEngineDelegate {
             self.invalidateScrubFeedback()
             switch command {
             case .playPause:
-                self.mediaKeys.send(.playPause)
+                self.toggleActivePlayPause()
                 self.hud.showMedia(.playPause)
             case .next:
                 self.mediaKeys.send(.next)
@@ -562,16 +708,150 @@ extension AppCoordinator: SlideEngineDelegate {
             case .previous:
                 self.mediaKeys.send(.previous)
                 self.hud.showMedia(.previous)
-            case .mute:
-                self.audio.toggleMute()
-                self.hud.show(edge: .volume, level: self.audio.level, muted: self.audio.isMuted)
-                self.statusItem?.refresh()
             }
             self.confirmActionHaptic()
         }
     }
 
-    // MARK: Top edge scrubbing
+    public func slideEngine(_ engine: SlideEngine, didRecognizeCornerAction action: CornerAction) {
+        let generation = advanceActionGeneration()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.invalidateScrubFeedback()
+            switch action {
+            case .mute:
+                self.toggleMute()
+            case .lockScreen:
+                if !self.systemActions.lockScreen() {
+                    self.hud.showMessage("Couldn't Lock Screen")
+                }
+            case .showDesktop:
+                if self.systemActions.showDesktop() {
+                    self.hud.showMessage("Show Desktop")
+                } else {
+                    self.hud.showMessage("Couldn't Show Desktop")
+                }
+            case .lowPowerMode:
+                self.hud.showMessage("Enabling Low Power Mode…")
+                self.systemActions.enableLowPowerMode { [weak self] succeeded in
+                    guard let self else { return }
+                    let finish = {
+                        guard self.isCurrentAction(generation) else { return }
+                        self.hud.showMessage(
+                            succeeded ? "Low Power Mode On" : "Couldn't Enable Low Power Mode"
+                        )
+                    }
+                    if Thread.isMainThread {
+                        finish()
+                    } else {
+                        DispatchQueue.main.async(execute: finish)
+                    }
+                }
+            }
+            self.confirmActionHaptic()
+        }
+    }
+
+    public func slideEngine(_ engine: SlideEngine, didRecognizeMiddleApp app: EdgeMiddleApp) {
+        let generation = advanceActionGeneration()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isCurrentAction(generation) else { return }
+            self.invalidateScrubFeedback()
+            self.hud.showMessage("Opening \(app.name)")
+            self.confirmActionHaptic()
+            self.appLauncher.launch(app) { [weak self] succeeded in
+                guard let self else { return }
+                guard !succeeded else { return }
+                let finish = {
+                    guard self.isCurrentAction(generation) else { return }
+                    self.hud.showMessage("Couldn't Open \(app.name)")
+                }
+                if Thread.isMainThread {
+                    finish()
+                } else {
+                    DispatchQueue.main.async(execute: finish)
+                }
+            }
+        }
+    }
+
+    private func toggleActivePlayPause() {
+        guard let active = activeBundleIdentifier, !active.isEmpty else {
+            mediaKeys.send(.playPause)
+            return
+        }
+        musicSession.togglePlayPause(for: active) { [weak self] handled in
+            guard let self, !handled else { return }
+            self.mediaKeys.send(.playPause)
+        }
+    }
+
+    private func toggleMute() {
+        if usesSystemHUD {
+            if mediaKeys.send(.mute, fine: false) {
+                hud.dismiss()
+                audio.refresh()
+                refreshSnapshot()
+                statusItem?.refresh()
+                return
+            }
+            systemHUDPostingFailed = true
+            systemHUDSlide = nil
+        }
+        audio.toggleMute()
+        hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
+        statusItem?.refresh()
+    }
+
+    // MARK: Native HUD
+
+    /// Applies one slide update with direct system writes and the custom HUD.
+    private func applyLevelUpdate(target: EdgeAction, level: Double) {
+        switch target {
+        case .volume:
+            audio.setLevel(level)
+            hud.show(edge: .volume, level: audio.level, muted: audio.isMuted)
+        case .brightness:
+            brightness.setLevel(level)
+            hud.show(edge: .brightness, level: brightness.level, muted: false)
+        case .seek, .media:
+            break
+        }
+    }
+
+    /// Sends volume or brightness key presses for the native HUD. Returns
+    /// false when an event could not be posted so the caller can fall back.
+    private func sendSystemKeys(_ count: Int, fine: Bool, for target: EdgeAction) -> Bool {
+        guard count != 0 else { return true }
+        let key: MediaKeyController.Command
+        switch target {
+        case .volume:
+            key = count > 0 ? .volumeUp : .volumeDown
+        case .brightness:
+            key = count > 0 ? .brightnessUp : .brightnessDown
+        case .seek, .media:
+            return true
+        }
+        for _ in 0..<abs(count) {
+            guard mediaKeys.send(key, fine: fine) else { return false }
+        }
+        return true
+    }
+
+    /// Clears a native-HUD slide and re-reads the level the system keys
+    /// changed, so the menu readout and the next slide start from the truth.
+    private func finishSystemHUDSlide() {
+        guard let slide = systemHUDSlide else { return }
+        systemHUDSlide = nil
+        switch slide.target {
+        case .volume: audio.refresh()
+        case .brightness: brightness.refresh()
+        case .seek, .media: break
+        }
+        refreshSnapshot()
+    }
+
+    // MARK: Seeking
 
     public func slideEngineDidBeginScrub(_ engine: SlideEngine) {
         let generation = advanceActionGeneration()
@@ -630,10 +910,13 @@ extension AppCoordinator: SlideEngineDelegate {
     /// Drops any pending scrub lookup and feedback because another action or
     /// a pause superseded it.
     private func invalidateScrubFeedback() {
+        finishSystemHUDSlide()
         scrubSession += 1
         scrubStart = nil
         scrubOffset = 0
         scrubFinished = false
+        // A new gesture should not inherit the previous gesture's throttle.
+        lastSeekTime = 0
     }
 
     /// Shows the new time in the HUD and moves the media there.
@@ -642,13 +925,16 @@ extension AppCoordinator: SlideEngineDelegate {
 
         // Short songs: the whole edge = the whole song. Long videos: 3 minutes.
         let window = min(start.duration, Self.scrubWindowSeconds)
+        // Anchor to where playback was when the gesture began; scrubOffset is
+        // the finger's relative displacement from its initial position.
         let target = min(max(start.elapsed + scrubOffset * window, 0), max(start.duration - 1, 0))
 
         hud.showScrub(position: target, duration: start.duration, forward: scrubOffset >= 0)
 
-        // Seek a few times a second while sliding, and once more at the end.
+        // Seek a few times a second once the finger has actually moved, and
+        // once more at the end. Merely resolving the anchor must not seek.
         let now = ProcessInfo.processInfo.systemUptime
-        if final || now - lastSeekTime > 0.2 {
+        if final || (scrubOffset != 0 && now - lastSeekTime > 0.2) {
             lastSeekTime = now
             nowPlaying.seek(to: target)
             seekHaptic(final: final)
@@ -662,6 +948,7 @@ extension AppCoordinator: SlideEngineDelegate {
         switch target {
         case .volume: return audio.level
         case .brightness: return brightness.level
+        case .seek, .media: return 0
         }
     }
 }

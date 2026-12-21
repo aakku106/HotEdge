@@ -14,6 +14,9 @@ public final class BrightnessController: LevelController {
     private typealias SetBrightnessFn = @convention(c) (CGDirectDisplayID, Float) -> Int32
     private var getBrightness: GetBrightnessFn?
     private var setBrightness: SetBrightnessFn?
+    /// Protects the cached level/display state, which the touch thread
+    /// refreshes while the main thread applies a slide.
+    private let stateLock = NSRecursiveLock()
     private var display: CGDirectDisplayID
     private var fallbackLevel: Double = 0.5
     private var cachedLevel: Double = 0.5
@@ -40,13 +43,17 @@ public final class BrightnessController: LevelController {
     }
 
     public var level: Double {
-        cachedLevel
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return cachedLevel
     }
 
     /// Brightness has no mute.
     public var isMuted: Bool { false }
 
     public func refresh() {
+        stateLock.lock()
+        defer { stateLock.unlock() }
         display = BrightnessController.builtInDisplay() ?? CGMainDisplayID()
         guard let getBrightness else {
             cachedLevel = fallbackLevel
@@ -62,6 +69,8 @@ public final class BrightnessController: LevelController {
     }
 
     public func setLevel(_ level: Double) {
+        stateLock.lock()
+        defer { stateLock.unlock() }
         let clamped = Float(min(max(level, 0), 1))
         cachedLevel = Double(clamped)
 

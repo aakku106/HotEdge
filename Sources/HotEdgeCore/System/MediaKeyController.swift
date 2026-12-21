@@ -5,6 +5,20 @@ import Foundation
 /// Media-key surface used by `AppCoordinator`; tests inject a recorder.
 protocol MediaKeySending: AnyObject {
     func send(_ command: MediaKeyController.Command)
+    /// Sends a key press with optional Shift + Option fine-step flags.
+    /// Returns false when the event could not be built or posted.
+    @discardableResult
+    func send(_ command: MediaKeyController.Command, fine: Bool) -> Bool
+}
+
+extension MediaKeySending {
+    /// Existing recorders only implement `send(_:)`; they succeed without
+    /// distinguishing fine-step flags.
+    @discardableResult
+    func send(_ command: MediaKeyController.Command, fine: Bool) -> Bool {
+        send(command)
+        return true
+    }
 }
 
 /// Posts the same system-defined key events the media keys on a keyboard send.
@@ -39,25 +53,35 @@ public final class MediaKeyController {
     private init() {}
 
     public func send(_ command: Command) {
+        _ = send(command, fine: false)
+    }
+
+    @discardableResult
+    public func send(_ command: Command, fine: Bool) -> Bool {
         switch command {
-        case .playPause: press(.play)
-        case .next: press(.fast)
-        case .previous: press(.rewind)
-        case .volumeUp: press(.soundUp)
-        case .volumeDown: press(.soundDown)
-        case .brightnessUp: press(.brightnessUp)
-        case .brightnessDown: press(.brightnessDown)
-        case .mute: press(.mute)
+        case .playPause: return press(.play, fine: fine)
+        case .next: return press(.fast, fine: fine)
+        case .previous: return press(.rewind, fine: fine)
+        case .volumeUp: return press(.soundUp, fine: fine)
+        case .volumeDown: return press(.soundDown, fine: fine)
+        case .brightnessUp: return press(.brightnessUp, fine: fine)
+        case .brightnessDown: return press(.brightnessDown, fine: fine)
+        case .mute: return press(.mute, fine: fine)
         }
     }
 
-    private func press(_ key: Key) {
-        post(key: key, down: true)
-        post(key: key, down: false)
+    private func press(_ key: Key, fine: Bool) -> Bool {
+        let down = post(key: key, down: true, fine: fine)
+        let up = post(key: key, down: false, fine: fine)
+        return down && up
     }
 
-    private func post(key: Key, down: Bool) {
-        let flags = NSEvent.ModifierFlags(rawValue: 0xa00) // fn + numeric pad
+    private func post(key: Key, down: Bool, fine: Bool) -> Bool {
+        var flags = NSEvent.ModifierFlags(rawValue: 0xa00) // fn + numeric pad
+        if fine {
+            // ⇧⌥ makes the system volume and brightness keys use 1/64 steps.
+            flags.formUnion([.shift, .option])
+        }
         let state: Int = down ? 0xA : 0xB
         let data1 = Int(key.rawValue << 16) | (state << 8)
         guard
@@ -73,8 +97,9 @@ public final class MediaKeyController {
                 data2: -1
             ),
             let cgEvent = event.cgEvent
-        else { return }
+        else { return false }
         cgEvent.post(tap: .cghidEventTap)
+        return true
     }
 }
 

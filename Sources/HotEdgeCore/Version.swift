@@ -1,11 +1,29 @@
 import Foundation
 
+/// Build identity shared by settings, menu-bar and login-item code.
+public enum HotEdgeBuild {
+    /// Bundle identifier of the shipped HotEdge app.
+    public static let productionBundleIdentifier = "io.github.aakku106.hotedge"
+    /// Bundle identifier of the local XHotEdge developer test build.
+    public static let developerBundleIdentifier = "io.github.aakku106.xhotedge"
+
+    /// Whether `identifier` belongs to the XHotEdge developer test build.
+    public static func isDeveloper(identifier: String?) -> Bool {
+        identifier == developerBundleIdentifier
+    }
+
+    /// Whether the current process is the XHotEdge developer test build.
+    public static var isDeveloperBuild: Bool {
+        isDeveloper(identifier: Bundle.main.bundleIdentifier)
+    }
+}
+
 /// Version metadata that works from a `.app` bundle, from `swift run`, and
 /// from the test harness (where `Bundle.main` is the test runner, not the app).
 public enum HotEdgeVersion {
     /// Keep in sync with the `VERSION` file at the repository root; the build
     /// script stamps the same value into `Info.plist`.
-    public static let marketingFallback = "0.0.1"
+    public static let marketingFallback = "0.0.2"
 
     public static var marketing: String {
         bundleValue(for: "CFBundleShortVersionString") ?? marketingFallback
@@ -18,7 +36,7 @@ public enum HotEdgeVersion {
     /// Only trust version keys that come from our own app bundle.
     private static func bundleValue(for key: String) -> String? {
         let bundle = Bundle.main
-        guard bundle.bundleIdentifier == "io.github.aakku106.hotedge",
+        guard bundle.bundleIdentifier == HotEdgeBuild.productionBundleIdentifier,
               let value = bundle.object(forInfoDictionaryKey: key) as? String,
               !value.isEmpty
         else { return nil }

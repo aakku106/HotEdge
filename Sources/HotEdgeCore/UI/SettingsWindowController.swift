@@ -2,9 +2,21 @@ import AppKit
 import SwiftUI
 
 /// Holds the settings window's state outside of SwiftUI so the app can drive
-/// the tab selection programmatically.
+/// the selected tab programmatically.
 final class SettingsWindowModel: ObservableObject {
     @Published var selection: SettingsTab = .edges
+    /// Whether the General tab is showing the pushed Music Behavior screen.
+    @Published var musicBehaviorShown = false
+
+    func select(_ tab: SettingsTab) {
+        musicBehaviorShown = false
+        selection = tab
+    }
+
+    func showMusicBehavior() {
+        selection = .general
+        musicBehaviorShown = true
+    }
 }
 
 /// Root of the hosted tree. It observes the window model so that
@@ -14,13 +26,32 @@ private struct SettingsRootView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
     @ObservedObject var model: SettingsWindowModel
+    var onQuit: () -> Void
 
     var body: some View {
         SettingsView(
             store: store,
             permissionState: permissionState,
-            selection: $model.selection
+            selection: $model.selection,
+            musicBehaviorShown: $model.musicBehaviorShown,
+            onQuit: onQuit
         )
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                if model.musicBehaviorShown {
+                    Button {
+                        model.musicBehaviorShown = false
+                    } label: {
+                        Label("General", systemImage: "chevron.left")
+                    }
+                    .help("Back to General")
+                    .accessibilityLabel("Back to General")
+                }
+            }
+            ToolbarItem(placement: .principal) {
+                SettingsTabBar(model: model)
+            }
+        }
     }
 }
 
@@ -29,18 +60,19 @@ public final class SettingsWindowController {
     enum Layout {
         static let width: CGFloat = 540
 
-        /// The fixed content size shared by every tab, measured from the
-        /// tallest tab at `width`. A window that changes size when the user
-        /// switches tabs is the Apple anti-pattern; this one never moves.
+        /// The base content height, and the fixed height shared by every tab
+        /// once `measuredHeight()` fits the tallest tab at `width`. A window
+        /// that changes size when the user switches tabs is the Apple
+        /// anti-pattern; this one never moves.
         ///
         /// These are content heights only: the tab strip lives in the window's
         /// titlebar (52 pt), not in the content view. Measured at 540 pt wide
-        /// with the footnotes wrapped: edges 515 is the tallest tab, so 515 is
-        /// the shared base.
+        /// with the footnotes wrapped; 515 is the floor, and taller tabs grow
+        /// the fixed window at creation.
         static let height: CGFloat = 515
 
-        /// Dynamic lists (the paused-apps tab) scroll inside the form instead
-        /// of stretching the fixed window past the screen.
+        /// Dynamic lists (the Paused Apps section) scroll inside the form
+        /// instead of stretching the fixed window past the screen.
         static let maximumHeight: CGFloat = 720
 
         static let autosaveName = "HotEdgeSettingsWindow"
@@ -53,21 +85,31 @@ public final class SettingsWindowController {
 
     private let store: SettingsStore
     private let permissionState: PermissionState
+    private let onQuit: () -> Void
     private let model = SettingsWindowModel()
     private var window: NSWindow?
     private var hostingController: NSHostingController<SettingsRootView>?
 
     // MARK: - Lifecycle
 
-    public init(store: SettingsStore) {
+    public init(
+        store: SettingsStore,
+        onQuit: @escaping () -> Void = { NSApp.terminate(nil) }
+    ) {
         self.store = store
         self.permissionState = PermissionState()
+        self.onQuit = onQuit
     }
 
     /// Injection point for tests and snapshots (e.g. to render the granted state).
-    init(store: SettingsStore, permissionState: PermissionState) {
+    init(
+        store: SettingsStore,
+        permissionState: PermissionState,
+        onQuit: @escaping () -> Void = { NSApp.terminate(nil) }
+    ) {
         self.store = store
         self.permissionState = permissionState
+        self.onQuit = onQuit
     }
 
     // MARK: - Presentation
@@ -89,7 +131,16 @@ public final class SettingsWindowController {
         if window == nil {
             window = makeWindow()
         }
-        model.selection = tab
+        model.select(tab)
+    }
+
+    /// Opens the Music Behavior subscreen in General. Used by tests, snapshots
+    /// and future deep links.
+    public func showMusicBehavior() {
+        if window == nil {
+            window = makeWindow()
+        }
+        model.showMusicBehavior()
     }
 
     /// Called by the coordinator so the window can update the permission row.
@@ -103,7 +154,8 @@ public final class SettingsWindowController {
         let root = SettingsRootView(
             store: store,
             permissionState: permissionState,
-            model: model
+            model: model,
+            onQuit: onQuit
         )
         let hosting = NSHostingController(rootView: root)
         hosting.sizingOptions = []
@@ -117,6 +169,9 @@ public final class SettingsWindowController {
             defer: false
         )
         window.title = "HotEdge Settings"
+        // The custom tab strip is the titlebar's principal toolbar item; hide
+        // the title so it stays centered without a duplicate window title.
+        window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         window.contentViewController = hosting
         window.setContentSize(size)
@@ -150,16 +205,178 @@ public final class SettingsWindowController {
         store: SettingsStore,
         permissionState: PermissionState
     ) -> CGFloat {
+        guard tab == .general else {
+            return fittingHeightWithoutMusicBehavior(
+                of: tab,
+                store: store,
+                permissionState: permissionState
+            )
+        }
+
+        let rootHeight = fittingHeightWithoutMusicBehavior(
+            of: tab,
+            store: store,
+            permissionState: permissionState
+        )
+        return max(rootHeight, musicBehaviorFittingHeight(store: store, permissionState: permissionState))
+    }
+
+    /// Measures the pushed Music Behavior screen, including the taller
+    /// selected-sources layout and a representative trigger list.
+    static func musicBehaviorFittingHeight(
+        store: SettingsStore,
+        permissionState: PermissionState
+    ) -> CGFloat {
+        var heights: [CGFloat] = [
+            regionFittingHeight(
+                of: .general,
+                region: .leftEdge,
+                store: store,
+                permissionState: permissionState,
+                musicBehaviorShown: true
+            )
+        ]
+        let selected = variantStore(from: store) { settings in
+            settings.musicBehaviorEnabled = true
+            settings.musicSourceMode = .selected
+            if settings.musicSourceApps.isEmpty {
+                settings.musicSourceApps = [.spotify, .music]
+            }
+            if settings.musicTriggerApps.isEmpty {
+                settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+            }
+        }
+        heights.append(
+            regionFittingHeight(
+                of: .general,
+                region: .leftEdge,
+                store: selected,
+                permissionState: permissionState,
+                musicBehaviorShown: true
+            )
+        )
+        let anyBrowser = variantStore(from: store) { settings in
+            settings.musicBehaviorEnabled = true
+            settings.musicAnyBrowserAudioEnabled = true
+            settings.musicSourceMode = .selected
+            if settings.musicSourceApps.isEmpty {
+                settings.musicSourceApps = [.spotify, .music]
+            }
+            if settings.musicTriggerApps.isEmpty {
+                settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+            }
+        }
+        heights.append(
+            regionFittingHeight(
+                of: .general,
+                region: .leftEdge,
+                store: anyBrowser,
+                permissionState: permissionState,
+                musicBehaviorShown: true
+            )
+        )
+        return heights.max() ?? 0
+    }
+
+    private static func fittingHeightWithoutMusicBehavior(
+        of tab: SettingsTab,
+        store: SettingsStore,
+        permissionState: PermissionState
+    ) -> CGFloat {
+        guard tab == .exp else {
+            return regionFittingHeight(
+                of: tab,
+                region: .leftEdge,
+                store: store,
+                permissionState: permissionState
+            )
+        }
+
+        // The custom configurator shows extra controls for some selected
+        // regions and some assignments (Media edges add related toggles and
+        // long corner summaries wrap differently), so measure every region
+        // and every action assignment and fit the tallest one.
+        var heights: [CGFloat] = []
+        for region in TrackpadRegion.allCases {
+            if let edge = region.edge {
+                for action in EdgeAction.allCases {
+                    let variant = variantStore(from: store) { $0.setAction(action, for: edge) }
+                    heights.append(
+                        regionFittingHeight(
+                            of: tab,
+                            region: region,
+                            store: variant,
+                            permissionState: permissionState
+                        )
+                    )
+                }
+            } else if let corner = region.corner {
+                for action in CornerAction.allCases {
+                    let variant = variantStore(from: store) { $0.setAction(action, for: corner) }
+                    heights.append(
+                        regionFittingHeight(
+                            of: tab,
+                            region: region,
+                            store: variant,
+                            permissionState: permissionState
+                        )
+                    )
+                }
+            } else {
+                heights.append(
+                    regionFittingHeight(
+                        of: tab,
+                        region: region,
+                        store: store,
+                        permissionState: permissionState
+                    )
+                )
+            }
+        }
+        return heights.max() ?? 0
+    }
+
+    /// A throwaway store with one settings mutation applied, used to measure
+    /// the tallest configurator layout without touching the live store.
+    private static func variantStore(
+        from store: SettingsStore,
+        mutate: (inout Settings) -> Void
+    ) -> SettingsStore {
+        let suiteName = "HotEdgeMeasure.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else { return store }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let variant = SettingsStore(
+            defaults: defaults,
+            legacyDefaults: [],
+            isDeveloperBuild: store.isDeveloperBuild
+        )
+        var settings = store.settings
+        mutate(&settings)
+        variant.settings = settings
+        return variant
+    }
+
+    static func regionFittingHeight(
+        of tab: SettingsTab,
+        region: TrackpadRegion,
+        store: SettingsStore,
+        permissionState: PermissionState,
+        musicBehaviorShown: Bool = false
+    ) -> CGFloat {
         // Pinning the width is what makes this useful: without it SwiftUI
         // reports the form's natural width (wider than the window) and the
         // footnotes would not be wrapped, so the height would come out short.
         //
-        // The tab content, not the TabView: the tab strip is hoisted into the
-        // window's titlebar, so it never consumes content height.
+        // Only the tab content is measured: the custom tab strip is hoisted
+        // into the window's titlebar, so it never consumes content height.
         let view = SettingsTabContent(
             tab: tab,
             store: store,
-            permissionState: permissionState
+            permissionState: permissionState,
+            onQuit: {},
+            initialRegion: region,
+            musicBehaviorShown: musicBehaviorShown
         )
         .frame(width: Layout.width)
         let hosting = NSHostingView(rootView: view)
@@ -188,4 +405,5 @@ public final class SettingsWindowController {
     }
 
     var selectedTab: SettingsTab { model.selection }
+    var isShowingMusicBehavior: Bool { model.musicBehaviorShown }
 }

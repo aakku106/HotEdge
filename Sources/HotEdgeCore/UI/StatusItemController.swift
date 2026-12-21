@@ -76,7 +76,7 @@ public final class StatusItemController {
             NSBezierPath(roundedRect: leftBar, xRadius: 0.75, yRadius: 0.75).fill()
             NSBezierPath(roundedRect: rightBar, xRadius: 0.75, yRadius: 0.75).fill()
 
-            // Top and bottom bars (seeking and the media strip), a bit dimmer
+            // Top and bottom bars (secondary edges), a bit dimmer
             dimColor.setFill()
             let topBar = NSRect(x: 8, y: 11.5, width: 6, height: 1.25)
             let bottomBar = NSRect(x: 8, y: 5.25, width: 6, height: 1.25)
@@ -108,7 +108,9 @@ public final class StatusItemController {
     /// Cheap update called about once a second and after every settings change.
     /// Never rebuilds the menu, so an open menu keeps its highlight.
     public func refresh() {
-        statusItem?.isVisible = store.settings.showMenuBarIcon
+        // XHotEdge must always keep a way back to Settings and Quit, even when
+        // copied settings or a direct write try to hide the menu bar item.
+        statusItem?.isVisible = store.isDeveloperBuild || store.settings.showMenuBarIcon
         updateButtonAppearance()
         updateReadouts()
 

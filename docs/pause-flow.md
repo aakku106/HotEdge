@@ -1,7 +1,7 @@
 # Pause flow
 
-HotEdge pauses gestures while the frontmost app is in **Settings → Apps → Paused
-Apps**, or while a menu-bar pause is active. The same refresh also runs when a
+HotEdge pauses gestures while the frontmost app is in **Settings → General →
+Paused Apps**, or while a menu-bar pause is active. The same refresh also runs when a
 timed pause expires, when pause settings change, or after wake, so an
 in-progress gesture cannot keep changing volume or brightness while paused.
 

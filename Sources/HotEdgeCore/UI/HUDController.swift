@@ -42,8 +42,6 @@ public final class HUDController {
         static let visibleDuration: TimeInterval = 1.0
     }
 
-    private let store: SettingsStore
-
     private var panel: HUDPanel?
     private var hudView: HUDView?
     private var hideWorkItem: DispatchWorkItem?
@@ -51,9 +49,7 @@ public final class HUDController {
     /// fade-out completion can never order out a panel that was just re-shown.
     private var presentationToken: UInt = 0
 
-    public init(store: SettingsStore) {
-        self.store = store
-    }
+    public init() {}
 
     deinit {
         hideWorkItem?.cancel()
@@ -73,7 +69,7 @@ public final class HUDController {
         }
     }
 
-    /// Top edge scrubbing: time bar plus "1:23 / 6:04".
+    /// Edge seeking: time bar plus "1:23 / 6:04".
     public func showScrub(position: Double, duration: Double, forward: Bool) {
         onMain { [weak self] in
             guard let self else { return }
@@ -88,7 +84,7 @@ public final class HUDController {
         }
     }
 
-    /// A short status message, e.g. "Nothing playing" when a top-edge seek
+    /// A short status message, e.g. "Nothing playing" when a seek
     /// has nothing to control.
     public func showMessage(_ text: String) {
         onMain { [weak self] in
@@ -106,20 +102,13 @@ public final class HUDController {
     // MARK: - Presentation
 
     private func presentLevel(edge: EdgeAction, level: Double, muted: Bool) {
-        guard store.settings.showHUD else {
-            hidePanel(immediately: true)
-            return
-        }
-
         let panel = ensurePanel()
-        applyAppearance(to: panel)
 
         let isAlreadyVisible = panel.isVisible
         hudView?.configure(
             edge: edge,
             level: level,
             muted: muted,
-            appearance: store.settings.appearance,
             animated: isAlreadyVisible
         )
         hudView?.layoutSubtreeIfNeeded()
@@ -130,19 +119,12 @@ public final class HUDController {
     }
 
     private func presentScrub(seconds: Double, duration: Double, forward: Bool) {
-        guard store.settings.showHUD else {
-            hidePanel(immediately: true)
-            return
-        }
-
         let panel = ensurePanel()
-        applyAppearance(to: panel)
 
         hudView?.configure(
             scrubPosition: seconds,
             duration: duration,
             forward: forward,
-            appearance: store.settings.appearance,
             animated: panel.isVisible
         )
         hudView?.layoutSubtreeIfNeeded()
@@ -153,15 +135,9 @@ public final class HUDController {
     }
 
     private func presentMedia(_ symbol: MediaSymbol) {
-        guard store.settings.showHUD else {
-            hidePanel(immediately: true)
-            return
-        }
-
         let panel = ensurePanel()
-        applyAppearance(to: panel)
 
-        hudView?.configure(media: symbol, appearance: store.settings.appearance)
+        hudView?.configure(media: symbol)
         hudView?.layoutSubtreeIfNeeded()
 
         position(panel)
@@ -170,15 +146,9 @@ public final class HUDController {
     }
 
     private func presentMessage(_ text: String) {
-        guard store.settings.showHUD else {
-            hidePanel(immediately: true)
-            return
-        }
-
         let panel = ensurePanel()
-        applyAppearance(to: panel)
 
-        hudView?.configure(message: text, appearance: store.settings.appearance)
+        hudView?.configure(message: text)
         hudView?.layoutSubtreeIfNeeded()
 
         position(panel)
@@ -286,6 +256,9 @@ public final class HUDController {
         panel.isExcludedFromWindowsMenu = true
         panel.animationBehavior = .none
         panel.title = "HotEdge HUD"
+        // Always inherit the system appearance so the HUD follows light/dark
+        // changes from Settings, Control Center or Shortcuts automatically.
+        panel.appearance = nil
 
         let view = HUDView(frame: NSRect(origin: .zero, size: size))
         panel.contentView = view
@@ -293,17 +266,6 @@ public final class HUDController {
         self.panel = panel
         self.hudView = view
         return panel
-    }
-
-    private func applyAppearance(to panel: NSPanel) {
-        switch store.settings.appearance {
-        case .system:
-            panel.appearance = nil
-        case .light:
-            panel.appearance = NSAppearance(named: .aqua)
-        case .dark:
-            panel.appearance = NSAppearance(named: .darkAqua)
-        }
     }
 
     /// Top-right of whichever screen currently contains the pointer. Called on

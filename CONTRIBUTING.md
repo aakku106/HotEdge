@@ -5,8 +5,6 @@ are all welcome.
 
 ## Good first issues
 
-- A trackpad whose vertical axis is reported the other way round (the **Flip
-  vertical edges** setting exists for this — telling us your model helps).
 - Magic Mouse support: `TrackpadMonitor` already enumerates every multitouch
   device; the missing piece is choosing the right edge geometry per device.
 - Copy review of the settings footnotes and the README.
@@ -28,7 +26,7 @@ toolchain, with no third-party Swift packages.
 git clone git@github.com:aakku106/HotEdge.git
 cd HotEdge
 swift build          # or: make build
-make test            # gesture engine, HUD layout, settings window, menu
+make test            # gesture engine, HUD, settings, music behavior, menu
 make run             # builds HotEdge.app and opens it
 ./scripts/install.sh # builds and installs to /Applications
 ```
@@ -36,17 +34,21 @@ make run             # builds HotEdge.app and opens it
 You need macOS 13 or later and a Swift 6 toolchain (Xcode 16+ is easiest). There
 are no third-party dependencies.
 
-`make app` assembles `HotEdge.app` in the repository root and ad-hoc signs it.
-Because every rebuild replaces the binary and the signature, macOS may ask for
+`make app` assembles `HotEdge.app` in the repository root. It signs with a
+local `"HotEdge Local Signing"` certificate when one exists, otherwise with an
+available Apple Development or Developer ID Application identity so macOS keeps
+Accessibility permission across rebuilds. With no identity at all it falls back
+to ad-hoc signing, where every rebuild changes the signature and macOS asks for
 Accessibility again — that is expected, not a bug.
 
 ## How the code is organised
 
 ```
 Sources/HotEdgeCore/
-  Model/       Settings, edge geometry, SlideEngine (pure, fully unit-tested)
+  Model/       Settings, edge geometry, SlideEngine, SystemHUDStepper (pure, fully unit-tested)
   Multitouch/  dlopen bindings for MultitouchSupport + TrackpadMonitor
-  System/      CoreAudio, DisplayServices, media keys, haptics, permissions
+  System/      CoreAudio, DisplayServices, media keys, Music Behavior sessions/Apple
+               Events, app launching, haptics, permissions
   UI/          Menu bar item, settings window, HUD
 Sources/HotEdge/     entry point, --dump-touches, --diagnose, --demo-hud
 Tests/HotEdgeCoreTests/
@@ -56,8 +58,10 @@ docs/                screenshots and developer notes ([pause flow](docs/pause-fl
 Two rules keep this maintainable:
 
 1. **Hardware behind a protocol.** Anything that talks to the system (`LevelController`,
-   `StatusItemDataSource`, `PermissionState`) is injectable, so tests never touch
-   real hardware.
+   `StatusItemDataSource`, `SystemActionPerforming`, `ApplicationLaunching`,
+   `PermissionState`, `MediaKeySending`, `MusicSessionControlling`, `YouTubePlaybackDetecting`,
+   `KeyboardActivity`, `systemHUDAvailability`) is injectable, so tests never touch real
+   hardware or trigger Accessibility/Automation prompts.
 2. **Gestures are data.** `SlideEngine` takes `TouchFrame`s and emits events; no
    AppKit, no I/O. If you add a gesture, add frames to
    `Tests/HotEdgeCoreTests/SlideEngineTests.swift` instead of testing by hand.
@@ -73,13 +77,40 @@ open Snapshots
 
 That renders, at 2×, every HUD state (levels, muted, brightness, top-edge seek
 forward/backward, media glyphs and the "Nothing playing" message, light and
-dark) plus every settings tab in both appearances. Review the images, then
+dark) plus every settings tab and the Music Behavior subscreen (default,
+selected-sources and any-browser layouts) in both system appearances. Review the images, then
 commit only what changed.
 
 There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),
-settings content 540 wide with a 515 pt base height (measured height can grow on
-newer macOS), every control on the same trailing edge. If you change a metric on
-purpose, update `HUDMetrics`/`Layout` and the expectation together.
+settings content 540 wide with a 515 pt base height (measured height grows when a
+tab needs more, capped at 720 pt), every control on the same trailing
+edge. If you change a metric on purpose, update `HUDMetrics`/`Layout` and the
+expectation together.
+
+## Testing the XHotEdge developer build
+
+To test local changes on your Mac without replacing your installed HotEdge app:
+
+```bash
+make dev                        # or: ./scripts/dev-app.sh
+./scripts/dev-app.sh --debug    # faster debug build
+```
+
+The script builds `XHotEdge.app` in the repository root with its own bundle id
+(`io.github.aakku106.xhotedge`), stops running XHotEdge, HotEdge, SwipePad and
+SlideSense processes, copies the latest settings into XHotEdge (HotEdge first,
+then SwipePad, then SlideSense), and launches XHotEdge with Settings in front.
+Each run refreshes XHotEdge's settings from the source app; `XHotEdge.app` is
+gitignored and never part of a release.
+
+XHotEdge is for local development and testing only — not daily use. It may
+contain breaking changes or serious bugs. It always keeps its menu bar icon
+visible and never registers itself to open at login, even if copied settings
+have those options set the other way. XHotEdge uses its own preferences domain,
+and production HotEdge never imports or copies settings from XHotEdge. Because
+it has a separate bundle id macOS asks for Accessibility for XHotEdge separately
+(using a stable signing certificate or identity keeps that permission across dev
+rebuilds; ad-hoc signing resets it every time).
 
 ## Debugging on real hardware
 
@@ -90,12 +121,12 @@ swift run HotEdge --demo-hud      # cycles the HUD on screen
 ```
 
 `--dump-touches` prints normalised coordinates with `y` pointing towards the
-screen. If an edge feels inverted on your Mac, note your model and what you saw
-in the issue — it usually means the vertical axis needs flipping.
+screen. If an edge gesture responds along the wrong axis on your Mac, include
+your model and the raw contact output in the issue.
 
 ## Pull requests
 
-- One focused change per PR, with a sentence on *why* in the description.
+- One focused change per PR, with a sentence on _why_ in the description.
 - `make test` must pass; add a test for behaviour that is not already covered.
 - Match the surrounding style: 4-space indent, `// MARK:` sections, doc comments
   on types, no force-unwraps on user-facing data, no third-party packages.

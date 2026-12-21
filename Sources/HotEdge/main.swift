@@ -3,8 +3,8 @@
 // Built on SlideSense by shashvat1965: https://github.com/shashvat1965/slidesense
 // Thank you, Shashvat, for making SlideSense open source. Reading the trackpad,
 // the HUD, and the volume and brightness control all come from your work.
-// HotEdge adds Second Finger mode, top-edge seeking, the three-finger tap,
-// a new HUD and icon, and a few fixes on top of it.
+// HotEdge adds two-finger edge gestures, top-edge seeking, the three-finger
+// tap, a new HUD and icon, and a few fixes on top of it.
 
 import AppKit
 import HotEdgeCore
@@ -24,9 +24,7 @@ if CommandLine.arguments.contains("--diagnose") {
 if CommandLine.arguments.contains("--demo-hud") {
     let demoApp = NSApplication.shared
     demoApp.setActivationPolicy(.accessory)
-    let defaults = UserDefaults(suiteName: "io.github.aakku106.hotedge.demo") ?? .standard
-    let store = SettingsStore(defaults: defaults)
-    let hud = HUDController(store: store)
+    let hud = HUDController()
     hud.show(edge: .volume, level: 0.64, muted: false)
     DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
         hud.show(edge: .brightness, level: 0.86, muted: false)
