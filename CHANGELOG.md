@@ -27,19 +27,23 @@ release section below names the project and author responsible for its changes.
 
 ### Added
 - **Music Behavior — automatic background music pausing.** **Settings → General →
-  Music Behavior** opens an in-window subscreen with a master switch, an
-  independent **Pause for YouTube Playback** toggle, **Selected Applications**
-  triggers, and a **Music Sources** picker. While a YouTube video plays in Safari,
-  Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium (Firefox and unavailable
-  sessions are skipped), or while a selected app opens or is in front, HotEdge
-  pauses background music and resumes it only when every active trigger ends.
+  Music Behavior** opens an in-window subscreen with a master switch,
+  independent **Pause for YouTube Playback** and **Pause for Any Browser Audio**
+  toggles, **Selected Applications** triggers, and a **Music Sources** picker.
+  While a YouTube video plays in Safari, Chrome, Arc, Brave, Edge, Vivaldi,
+  Opera or Chromium (Firefox and unavailable sessions are skipped), or while a
+  selected app opens or is in front, HotEdge pauses background music and
+  resumes it only when every active trigger ends. Turning on **Pause for Any
+  Browser Audio** skips YouTube detection and pauses whenever any supported
+  browser outputs audio, resuming after browser audio stops; it takes
+  precedence when both browser toggles are on.
   HotEdge remembers the exact app it paused and resumes only that app, never music
   you paused yourself; manually resuming music ends HotEdge's ownership. Music
   Sources can pause any detected media app (including Spotify and Music even when
   a browser holds the system Now Playing slot) or only a chosen list of apps.
   Detection and control are entirely local via Apple Events (macOS asks for
-  **Automation** permission on first use), Now Playing and MediaRemote. Music
-  Behavior is off by default.
+  **Automation** permission on first use), CoreAudio output observation, Now
+  Playing and MediaRemote. Music Behavior is off by default.
 - **Local developer test build.** `make dev` (or `./scripts/dev-app.sh`)
   builds `XHotEdge.app` with its own bundle id, stops running HotEdge, SwipePad
   and SlideSense, copies their latest settings into XHotEdge and opens Settings.
@@ -99,8 +103,10 @@ release section below names the project and author responsible for its changes.
   couple of short retries for Now Playing) and then relies on CoreAudio output
   events to know YouTube is still playing. Music resumes after a short browser
   silence grace period, so playback gaps between videos do not toggle music.
-  The legacy timer and fallback polling only run on systems without CoreAudio
-  process observation.
+  **Pause for Any Browser Audio** skips YouTube detection entirely and drives
+  the trigger directly from browser output events, with the same silence grace
+  period. The legacy timer and fallback polling only run on systems without
+  CoreAudio process observation.
 - Settings now carries HotEdge's glowing yellow-orange logo accent on buttons,
   active tabs, toggles, pickers and sliders. The titlebar tab strip is custom
   drawn so the active tab follows that accent while keeping the same window

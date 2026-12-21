@@ -51,7 +51,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 291 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 305 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -79,7 +79,9 @@ no third-party dependencies.
   `requireModifier` and `mediaStripOneFinger` keys are ignored. Music Behavior
   settings use forgiving decoding too: `musicBehaviorEnabled` defaults false,
   `musicYouTubePauseEnabled` and `musicTriggerAppsEnabled` default true,
-  `musicTriggerApps` defaults empty, `musicSourceMode` defaults to `.anyDetected`,
+  `musicAnyBrowserAudioEnabled` defaults false (when true, pauses for any
+  supported browser audio and skips YouTube detection), `musicTriggerApps`
+  defaults empty, `musicSourceMode` defaults to `.anyDetected`,
   and `musicSourceApps` defaults to Spotify and Music; malformed entries are
   skipped. Add gesture tests to `SlideEngineTests` instead of testing by hand.
 - `Sources/HotEdgeCore/Multitouch/`: `dlopen`s private `MultitouchSupport.framework`;
@@ -101,9 +103,11 @@ no third-party dependencies.
   Playing fallback, and `AudioPlaybackActivityObserver` watches CoreAudio process
   output events so YouTube detection is a one-shot check when browser/music audio
   starts; browser output keeps the trigger alive and music resumes after a short
-  silence grace period (older systems fall back to periodic polling). No repeating
-  poll timer runs while YouTube plays, and `NowPlayingController` supplies playback
-  state. `scripts/build-app.sh`
+  silence grace period. With `musicAnyBrowserAudioEnabled`, the detector is
+  skipped and browser output events directly drive the same trigger and grace
+  period (older systems fall back to periodic YouTube polling). No repeating
+  poll timer runs while browser playback triggers, and `NowPlayingController`
+  supplies playback state. `scripts/build-app.sh`
   writes `NSAppleEventsUsageDescription` for the macOS Automation prompt. **No networking
   in the app**: HotEdge is deliberately local and private — do not add network calls,
   analytics or telemetry (the GitHub updater was removed).

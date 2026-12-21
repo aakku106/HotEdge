@@ -335,6 +335,9 @@ public struct Settings: Codable, Equatable, Sendable {
     public var musicBehaviorEnabled: Bool = false
     /// Pause background music while a YouTube video plays in a supported browser.
     public var musicYouTubePauseEnabled: Bool = true
+    /// Pause background music whenever any supported browser outputs audio,
+    /// skipping YouTube detection. Takes precedence when enabled.
+    public var musicAnyBrowserAudioEnabled: Bool = false
     /// Pause background music while a selected trigger app opens or is in front.
     public var musicTriggerAppsEnabled: Bool = true
     /// Apps that trigger automatic music pausing.
@@ -436,6 +439,7 @@ public struct Settings: Codable, Equatable, Sendable {
         }
         musicBehaviorEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicBehaviorEnabled) ?? d.musicBehaviorEnabled
         musicYouTubePauseEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicYouTubePauseEnabled) ?? d.musicYouTubePauseEnabled
+        musicAnyBrowserAudioEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicAnyBrowserAudioEnabled) ?? d.musicAnyBrowserAudioEnabled
         musicTriggerAppsEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicTriggerAppsEnabled) ?? d.musicTriggerAppsEnabled
         if let entries = try? c.decodeIfPresent([LossyDecodable<MusicBehaviorApp>].self, forKey: .musicTriggerApps) {
             musicTriggerApps = Self.validMusicApps(entries)
@@ -684,7 +688,7 @@ public struct Settings: Codable, Equatable, Sendable {
     /// Whether Music Behavior is on and has at least one active trigger.
     public var hasMusicBehaviorWork: Bool {
         guard musicBehaviorEnabled else { return false }
-        if musicYouTubePauseEnabled { return true }
+        if musicYouTubePauseEnabled || musicAnyBrowserAudioEnabled { return true }
         return musicTriggerAppsEnabled && !musicTriggerApps.isEmpty
     }
 

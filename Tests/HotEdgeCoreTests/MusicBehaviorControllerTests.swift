@@ -244,6 +244,11 @@ final class MusicBehaviorControllerTests: XCTestCase {
         store.settings.addMusicTriggerApp(triggerApp)
     }
 
+    private func configureAnyBrowserAudio(_ store: SettingsStore) {
+        store.settings.musicBehaviorEnabled = true
+        store.settings.musicAnyBrowserAudioEnabled = true
+    }
+
     /// Simulates the browser no longer producing audio and the silence grace
     /// period expiring, without waiting for the real grace timer.
     private func simulateYouTubeBrowserAudioEnded(
@@ -1257,5 +1262,335 @@ final class MusicBehaviorControllerTests: XCTestCase {
         XCTAssertEqual(harness.media.pausedSessions.count, 1)
         harness.controller.applicationDidActivate("com.apple.finder")
         XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+    }
+
+    // MARK: - Any-browser audio trigger
+
+    func testAnyBrowserAudioPausesWithoutYouTubeDetection() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        harness.playbackActivity.activeBundleIdentifiers = ["com.spotify.client"]
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+
+        harness.playbackActivity.setActive(["com.spotify.client", "com.apple.Safari"])
+
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+        XCTAssertEqual(harness.media.fetchCandidates.first, ["com.spotify.client", "com.apple.Music"])
+    }
+
+    func testAnyBrowserAudioWorksWithYouTubeToggleDisabled() {
+        let harness = makeHarness { store in
+            configureAnyBrowserAudio(store)
+            store.settings.musicYouTubePauseEnabled = false
+        }
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+
+        harness.playbackActivity.setActive([])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+    }
+
+    func testAnyBrowserAudioStopResumesAfterGrace() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+
+        harness.playbackActivity.setActive([])
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+    }
+
+    func testAnyBrowserAudioReturningDuringGracePreventsResume() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        harness.playbackActivity.setActive([])
+        harness.playbackActivity.setActive(["com.apple.Safari"])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+    }
+
+    func testAnyBrowserAudioWithoutMusicOnlyFetchesSessionsWhenMusicStarts() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        harness.playbackActivity.activeBundleIdentifiers = ["com.apple.Safari"]
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertTrue(harness.media.fetchRequests.isEmpty)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.playbackActivity.setActive(["com.spotify.client", "com.apple.Safari"])
+
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+    }
+
+    func testAnyBrowserAudioMapsWebKitHelperToSafariSession() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.WebKit.GPU"
+        ]
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        harness.playbackActivity.setActive([])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+    }
+
+    func testAnyBrowserAudioStaysActiveWhileAnotherBrowserPlaysAudio() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        // Safari stops but Chrome is still producing audio.
+        harness.playbackActivity.setActive(["com.google.Chrome"])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+
+        harness.playbackActivity.setActive([])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+    }
+
+    func testManualResumeDuringAnyBrowserAudioReleasesOwnership() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+        harness.playbackActivity.setActive(["com.apple.Safari"])
+
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.playbackActivity.setActive(["com.spotify.client", "com.apple.Safari"])
+
+        harness.playbackActivity.setActive([])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+    }
+
+    func testEnablingAnyBrowserAudioSkipsYouTubeDetectionAndKeepsPause() {
+        let harness = makeHarness { store in
+            store.settings.musicBehaviorEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.detector.fetchStatusNowCount, 1)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+        let detectorFetchCount = harness.detector.fetchCount
+
+        harness.store.settings.musicAnyBrowserAudioEnabled = true
+        harness.controller.settingsDidChange()
+
+        XCTAssertEqual(harness.detector.fetchCount, detectorFetchCount)
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+
+        harness.playbackActivity.setActive([])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+        XCTAssertEqual(harness.detector.fetchCount, detectorFetchCount)
+    }
+
+    func testActiveAnyBrowserAudioDoesNotRunRepeatingTimer() {
+        let harness = makeHarness(
+            pollInterval: 0.01,
+            configure: configureAnyBrowserAudio
+        )
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertEqual(harness.media.fetchRequests.count, 1)
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+    }
+
+    func testAnyBrowserAudioIgnoresUnsupportedBrowsersAndMapsChromiumHelpers() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        let chromePlaying = MusicSession(
+            isPlaying: true,
+            bundleIdentifier: "com.google.Chrome",
+            title: "Video",
+            artist: nil
+        )
+        harness.media.sessions = [chromePlaying, spotify]
+
+        // Firefox is intentionally unsupported and must not trigger a pause.
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "org.mozilla.firefox"
+        ]
+        harness.controller.start()
+        harness.playbackActivity.setActive([
+            "com.spotify.client",
+            "org.mozilla.firefox"
+        ])
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertTrue(harness.media.pausedSessions.isEmpty)
+
+        // Chromium helper audio maps to Chrome so Chrome's own media session
+        // is not mistaken for background music.
+        harness.playbackActivity.setActive([
+            "com.spotify.client",
+            "com.google.Chrome.helper"
+        ])
+        XCTAssertEqual(harness.detector.fetchCount, 0)
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        harness.playbackActivity.setActive([])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+    }
+
+    func testAnyBrowserAudioOverlapsWithApplicationTrigger() {
+        let harness = makeHarness { store in
+            configureAppTrigger(store)
+            store.settings.musicAnyBrowserAudioEnabled = true
+        }
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+
+        harness.controller.applicationDidActivate(triggerBundleIdentifier)
+        harness.playbackActivity.setActive([])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertTrue(
+            harness.media.resumedSessions.isEmpty,
+            "The application trigger still holds the pause"
+        )
+
+        harness.controller.applicationDidActivate("com.apple.finder")
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+    }
+
+    func testManualResumeDuringAnyBrowserAudioIsNotPausedAgainInSameEpisode() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        harness.playbackActivity.activeBundleIdentifiers = [
+            "com.spotify.client",
+            "com.apple.Safari"
+        ]
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+        harness.playbackActivity.setActive(["com.apple.Safari"])
+
+        // The user resumes Spotify while Safari is still producing audio.
+        harness.media.sessions = [safariPlaying, spotify]
+        harness.playbackActivity.setActive([
+            "com.spotify.client",
+            "com.apple.Safari"
+        ])
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+
+        // Browser audio briefly stopping and returning in the same episode
+        // must not re-pause the music the user resumed.
+        harness.playbackActivity.setActive([])
+        harness.playbackActivity.setActive([
+            "com.spotify.client",
+            "com.apple.Safari"
+        ])
+        XCTAssertEqual(harness.media.pausedSessions.count, 1)
+        harness.playbackActivity.setActive([])
+        harness.controller.anyBrowserSilenceGraceTimerFired()
+        XCTAssertTrue(harness.media.resumedSessions.isEmpty)
+
+        // A new browser audio episode may pause it again.
+        harness.playbackActivity.setActive([
+            "com.spotify.client",
+            "com.apple.Safari"
+        ])
+        XCTAssertEqual(harness.media.pausedSessions.count, 2)
+    }
+
+    func testUnsupportedPlaybackObserverUsesLegacyYouTubeFallbackInAnyBrowserMode() {
+        let harness = makeHarness(configure: configureAnyBrowserAudio)
+        harness.playbackActivity.isSupported = false
+        harness.playbackActivity.activeBundleIdentifiers = []
+        harness.detector.status = youTubeStatus(playing: true, browser: "com.apple.Safari")
+        harness.media.sessions = [safariPlaying, spotify]
+
+        harness.controller.start()
+        XCTAssertEqual(harness.media.pausedSessions, [spotify])
+        XCTAssertGreaterThan(harness.detector.fetchStatusCount, 0)
+        XCTAssertEqual(harness.detector.fetchStatusNowCount, 0)
+
+        harness.detector.status = youTubeStatus(playing: false, browser: "com.apple.Safari")
+        harness.controller.poll()
+        XCTAssertEqual(harness.media.resumedSessions, [spotify])
     }
 }

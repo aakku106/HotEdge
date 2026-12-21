@@ -255,6 +255,26 @@ public final class SettingsWindowController {
                 musicBehaviorShown: true
             )
         )
+        let anyBrowser = variantStore(from: store) { settings in
+            settings.musicBehaviorEnabled = true
+            settings.musicAnyBrowserAudioEnabled = true
+            settings.musicSourceMode = .selected
+            if settings.musicSourceApps.isEmpty {
+                settings.musicSourceApps = [.spotify, .music]
+            }
+            if settings.musicTriggerApps.isEmpty {
+                settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+            }
+        }
+        heights.append(
+            regionFittingHeight(
+                of: .general,
+                region: .leftEdge,
+                store: anyBrowser,
+                permissionState: permissionState,
+                musicBehaviorShown: true
+            )
+        )
         return heights.max() ?? 0
     }
 

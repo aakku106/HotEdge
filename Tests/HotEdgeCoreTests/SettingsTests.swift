@@ -29,6 +29,7 @@ final class SettingsTests: XCTestCase {
         settings.appearance = .dark
         settings.musicBehaviorEnabled = true
         settings.musicYouTubePauseEnabled = false
+        settings.musicAnyBrowserAudioEnabled = true
         settings.musicTriggerAppsEnabled = false
         settings.musicTriggerApps = [MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger")]
         settings.musicSourceMode = .selected
@@ -76,6 +77,7 @@ final class SettingsTests: XCTestCase {
 
         XCTAssertFalse(settings.musicBehaviorEnabled)
         XCTAssertTrue(settings.musicYouTubePauseEnabled)
+        XCTAssertFalse(settings.musicAnyBrowserAudioEnabled)
         XCTAssertTrue(settings.musicTriggerAppsEnabled)
         XCTAssertTrue(settings.musicTriggerApps.isEmpty)
         XCTAssertEqual(settings.musicSourceMode, .anyDetected)
@@ -95,6 +97,10 @@ final class SettingsTests: XCTestCase {
 
         settings.musicYouTubePauseEnabled = false
         XCTAssertFalse(settings.hasMusicBehaviorWork, "No trigger apps yet")
+
+        settings.musicAnyBrowserAudioEnabled = true
+        XCTAssertTrue(settings.hasMusicBehaviorWork, "Any-browser audio trigger does not require the YouTube toggle")
+        settings.musicAnyBrowserAudioEnabled = false
 
         settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger"))
         XCTAssertTrue(settings.hasMusicBehaviorWork)
@@ -159,6 +165,7 @@ final class SettingsTests: XCTestCase {
             "sensitivity": 1.4,
             "musicBehaviorEnabled": true,
             "musicYouTubePauseEnabled": false,
+            "musicAnyBrowserAudioEnabled": true,
             "musicTriggerAppsEnabled": false,
             "musicTriggerApps": [
                 {"bundleIdentifier": "com.example.Trigger", "name": "Trigger"},
@@ -181,6 +188,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(decoded.sensitivity, 1.4)
         XCTAssertTrue(decoded.musicBehaviorEnabled)
         XCTAssertFalse(decoded.musicYouTubePauseEnabled)
+        XCTAssertTrue(decoded.musicAnyBrowserAudioEnabled)
         XCTAssertFalse(decoded.musicTriggerAppsEnabled)
         XCTAssertEqual(decoded.musicTriggerApps, [
             MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger")

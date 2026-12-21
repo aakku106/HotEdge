@@ -370,6 +370,27 @@ final class SettingsWindowTests: XCTestCase {
             contentHeight + 0.5,
             "Music Behavior (selected) needs \(selectedHeight) pt but the window only offers \(contentHeight) pt"
         )
+
+        let anyBrowserFixture = makeFixture()
+        anyBrowserFixture.store.settings.musicBehaviorEnabled = true
+        anyBrowserFixture.store.settings.musicAnyBrowserAudioEnabled = true
+        anyBrowserFixture.store.settings.musicSourceMode = .selected
+        anyBrowserFixture.store.settings.musicSourceApps = [.spotify, .music]
+        anyBrowserFixture.store.settings.addMusicTriggerApp(
+            MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
+        )
+        let anyBrowserHeight = SettingsWindowController.regionFittingHeight(
+            of: .general,
+            region: .leftEdge,
+            store: anyBrowserFixture.store,
+            permissionState: permissionState,
+            musicBehaviorShown: true
+        )
+        XCTAssertLessThanOrEqual(
+            anyBrowserHeight,
+            contentHeight + 0.5,
+            "Music Behavior (any browser) needs \(anyBrowserHeight) pt but the window only offers \(contentHeight) pt"
+        )
     }
 
     func testMusicBehaviorSettingsWriteThroughToStore() throws {
@@ -379,6 +400,7 @@ final class SettingsWindowTests: XCTestCase {
 
         fixture.store.settings.musicBehaviorEnabled = true
         fixture.store.settings.musicYouTubePauseEnabled = false
+        fixture.store.settings.musicAnyBrowserAudioEnabled = true
         fixture.store.settings.musicTriggerAppsEnabled = true
         fixture.store.settings.addMusicTriggerApp(trigger)
         fixture.store.settings.musicSourceMode = .selected
@@ -387,6 +409,7 @@ final class SettingsWindowTests: XCTestCase {
         let persisted = try XCTUnwrap(persistedSettings(fixture))
         XCTAssertTrue(persisted.musicBehaviorEnabled)
         XCTAssertFalse(persisted.musicYouTubePauseEnabled)
+        XCTAssertTrue(persisted.musicAnyBrowserAudioEnabled)
         XCTAssertTrue(persisted.musicTriggerAppsEnabled)
         XCTAssertEqual(persisted.musicTriggerApps, [trigger])
         XCTAssertEqual(persisted.musicSourceMode, .selected)
@@ -705,6 +728,29 @@ final class SettingsWindowTests: XCTestCase {
                 of: selectedWindow,
                 to: base,
                 named: "settings-music-behavior-selected-\(suffix).png"
+            )
+        }
+
+        let anyBrowserFixture = makeFixture()
+        anyBrowserFixture.store.settings.musicBehaviorEnabled = true
+        anyBrowserFixture.store.settings.musicAnyBrowserAudioEnabled = true
+        let anyBrowserController = SettingsWindowController(store: anyBrowserFixture.store)
+        let anyBrowserWindow = anyBrowserController.prepareWindow()
+        anyBrowserWindow.isReleasedWhenClosed = false
+        anyBrowserWindow.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        anyBrowserWindow.orderBack(nil)
+        defer { anyBrowserWindow.orderOut(nil) }
+
+        anyBrowserController.showMusicBehavior()
+        for (appearance, suffix) in [
+            (NSAppearance.Name.aqua, "light"),
+            (NSAppearance.Name.darkAqua, "dark")
+        ] {
+            anyBrowserWindow.appearance = NSAppearance(named: appearance)
+            try writeSnapshot(
+                of: anyBrowserWindow,
+                to: base,
+                named: "settings-music-behavior-any-browser-\(suffix).png"
             )
         }
     }

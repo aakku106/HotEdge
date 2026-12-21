@@ -77,8 +77,8 @@ open Snapshots
 
 That renders, at 2×, every HUD state (levels, muted, brightness, top-edge seek
 forward/backward, media glyphs and the "Nothing playing" message, light and
-dark) plus every settings tab and the Music Behavior subscreen (default and
-selected-sources layouts) in both appearances. Review the images, then
+dark) plus every settings tab and the Music Behavior subscreen (default,
+selected-sources and any-browser layouts) in both appearances. Review the images, then
 commit only what changed.
 
 There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),

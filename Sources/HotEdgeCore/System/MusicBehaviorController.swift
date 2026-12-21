@@ -70,8 +70,9 @@ protocol MusicPlaybackActivityObserving: AnyObject {
     func stopObserving()
 }
 
-/// Automatically pauses background music while YouTube playback or a selected
-/// app is triggering, then resumes only the music it paused itself.
+/// Automatically pauses background music while browser playback (YouTube or
+/// any supported browser audio) or a selected app is triggering, then resumes
+/// only the music it paused itself.
 ///
 /// All methods are expected on the main thread. Asynchronous callbacks from
 /// the injected system adapters also arrive on the main thread.
@@ -82,7 +83,7 @@ final class MusicBehaviorController {
     private let playbackActivity: any MusicPlaybackActivityObserving
     private let pollInterval: TimeInterval
 
-    /// How long browser audio must stay silent before the YouTube trigger is
+    /// How long browser audio must stay silent before the browser trigger is
     /// considered over. Covers short gaps between videos/ads and avoids
     /// resuming music for a momentary blip.
     private static let browserSilenceGrace: TimeInterval = 2.0
@@ -99,6 +100,9 @@ final class MusicBehaviorController {
     /// observation (no repeating timer).
     private var youTubeCheckTimer: Timer?
     private var silenceGraceTimer: Timer?
+    private var anyBrowserSilenceTimer: Timer?
+    private var anyBrowserTriggerActive = false
+    private var anyBrowserTriggerBundleIdentifiers: Set<String> = []
     private var youTubeCheckInFlight = false
     private var youTubeCheckAttempts = 0
     private var lastBrowserAudioActive = false
@@ -152,6 +156,7 @@ final class MusicBehaviorController {
         timer?.invalidate()
         youTubeCheckTimer?.invalidate()
         silenceGraceTimer?.invalidate()
+        anyBrowserSilenceTimer?.invalidate()
         playbackActivity.onChange = nil
         playbackActivity.stopObserving()
     }
@@ -167,7 +172,16 @@ final class MusicBehaviorController {
         playbackActivity.startObserving()
         _ = refreshPlaybackActivityFlags()
         if playbackActivity.isSupported {
-            if shouldCheckYouTube {
+            if usesAnyBrowserAudioTrigger {
+                let activated = syncAnyBrowserTrigger(
+                    with: playbackActivity.activeBundleIdentifiers,
+                    scheduleGraceWhenSilent: false
+                )
+                if activated,
+                   hasPlayingBackgroundMusicAudio || pausedSession != nil || pauseInFlight {
+                    evaluate()
+                }
+            } else if shouldCheckYouTube {
                 beginYouTubeDetection()
             }
         } else {
@@ -185,6 +199,7 @@ final class MusicBehaviorController {
         playbackActivity.stopObserving()
         sessionRequestToken &+= 1
         clearYouTubeState(resetDetector: true)
+        clearAnyBrowserTriggerState()
         lastBrowserAudioActive = false
         lastMusicAudioActive = false
         launchedTriggerApplications.removeAll()
@@ -214,8 +229,15 @@ final class MusicBehaviorController {
         launchedTriggerApplications = launchedTriggerApplications.filter {
             settings.isMusicTriggerApp(bundleIdentifier: $0)
         }
-        if !settings.musicBehaviorEnabled || !settings.musicYouTubePauseEnabled {
+        let anyBrowserMode = playbackActivity.isSupported && settings.musicAnyBrowserAudioEnabled
+        if !settings.musicBehaviorEnabled
+            || (!anyBrowserMode && !settings.musicYouTubePauseEnabled) {
             clearYouTubeState(resetDetector: true)
+            clearAnyBrowserTriggerState()
+        } else if anyBrowserMode {
+            clearYouTubeState(resetDetector: true)
+        } else {
+            clearAnyBrowserTriggerState()
         }
         if !settings.musicBehaviorEnabled {
             sessionRequestToken &+= 1
@@ -229,6 +251,12 @@ final class MusicBehaviorController {
             resumeOwnedSession()
         }
 
+        if anyBrowserMode, settings.musicBehaviorEnabled {
+            _ = syncAnyBrowserTrigger(
+                with: playbackActivity.activeBundleIdentifiers,
+                scheduleGraceWhenSilent: false
+            )
+        }
         evaluate()
         if playbackActivity.isSupported {
             _ = refreshPlaybackActivityFlags()
@@ -319,6 +347,25 @@ final class MusicBehaviorController {
             && store.settings.musicYouTubePauseEnabled
     }
 
+    /// Whether event-driven, any-browser audio triggers are selected. On
+    /// systems without CoreAudio process observation this stays false so the
+    /// legacy YouTube polling fallback keeps working.
+    private var usesAnyBrowserAudioTrigger: Bool {
+        running
+            && store.settings.musicBehaviorEnabled
+            && store.settings.musicAnyBrowserAudioEnabled
+            && playbackActivity.isSupported
+    }
+
+    private var browserTriggerActive: Bool {
+        guard running, store.settings.musicBehaviorEnabled else { return false }
+        if usesAnyBrowserAudioTrigger {
+            return anyBrowserTriggerActive
+        }
+        guard store.settings.musicYouTubePauseEnabled else { return false }
+        return youTubeActive && youTubeStatus?.isPlaying == true
+    }
+
     private var hasAnyBrowserAudio: Bool {
         playbackActivity.activeBundleIdentifiers.contains(where: Self.isBrowserAudioBundle)
     }
@@ -352,6 +399,7 @@ final class MusicBehaviorController {
     /// owned trigger is holding it paused).
     private var shouldCheckYouTube: Bool {
         guard youTubeEnabled,
+              !usesAnyBrowserAudioTrigger,
               playbackActivity.isSupported,
               !youTubeTriggerActive else { return false }
         guard hasAnyBrowserAudio else { return false }
@@ -382,6 +430,9 @@ final class MusicBehaviorController {
         }
 
         let active = playbackActivity.activeBundleIdentifiers
+        let anyBrowserTriggerJustActivated = usesAnyBrowserAudioTrigger
+            ? syncAnyBrowserTrigger(with: active, scheduleGraceWhenSilent: true)
+            : false
 
         if pausedSession != nil,
            !pauseInFlight,
@@ -404,7 +455,17 @@ final class MusicBehaviorController {
             requestSessionFetch()
         }
 
-        if youTubeTriggerActive {
+        if usesAnyBrowserAudioTrigger {
+            if anyBrowserTriggerJustActivated {
+                if hasPlayingBackgroundMusicAudio || pausedSession != nil || pauseInFlight {
+                    evaluate()
+                }
+            } else if effectiveTriggerActive,
+                      transitions.musicStarted,
+                      !episodeActive {
+                evaluate()
+            }
+        } else if youTubeTriggerActive {
             updateYouTubeBrowserAudioState()
         } else if shouldCheckYouTube {
             if transitions.browserStarted || transitions.musicStarted {
@@ -443,6 +504,90 @@ final class MusicBehaviorController {
         }
         return false
     }
+
+    // MARK: - Any-browser trigger
+
+    /// Maps CoreAudio process bundle identifiers to the browser bundle
+    /// identifiers used by media sessions, e.g. Safari's WebKit helper to
+    /// `com.apple.Safari` and Chromium helper processes to their browser.
+    private func browserTriggerIdentifiers(for active: Set<String>) -> Set<String> {
+        var identifiers = Set<String>()
+        for bundleIdentifier in active where Self.isBrowserAudioBundle(bundleIdentifier) {
+            identifiers.insert(bundleIdentifier)
+            if bundleIdentifier.hasPrefix("com.apple.WebKit") {
+                identifiers.insert("com.apple.Safari")
+            }
+            if let browser = YouTubePlaybackDetector.supportedBrowsers.first(where: {
+                bundleIdentifier == $0.bundleIdentifier
+                    || bundleIdentifier.hasPrefix($0.bundleIdentifier + ".")
+            }) {
+                identifiers.insert(browser.bundleIdentifier)
+            }
+        }
+        return identifiers
+    }
+
+    /// Updates the any-browser trigger from CoreAudio activity. Returns true
+    /// when the trigger transitioned from inactive to active.
+    @discardableResult
+    private func syncAnyBrowserTrigger(
+        with active: Set<String>,
+        scheduleGraceWhenSilent: Bool
+    ) -> Bool {
+        guard usesAnyBrowserAudioTrigger else { return false }
+        let browserIdentifiers = browserTriggerIdentifiers(for: active)
+        if !browserIdentifiers.isEmpty {
+            anyBrowserSilenceTimer?.invalidate()
+            anyBrowserSilenceTimer = nil
+            anyBrowserTriggerBundleIdentifiers.formUnion(browserIdentifiers)
+            if !anyBrowserTriggerActive {
+                anyBrowserTriggerActive = true
+                return true
+            }
+            return false
+        }
+        if anyBrowserTriggerActive, scheduleGraceWhenSilent {
+            scheduleAnyBrowserSilenceTimer()
+        }
+        return false
+    }
+
+    private func scheduleAnyBrowserSilenceTimer() {
+        guard anyBrowserSilenceTimer == nil else { return }
+        let timer = Timer(timeInterval: Self.browserSilenceGrace, repeats: false) { [weak self] _ in
+            self?.anyBrowserSilenceGraceTimerFired()
+        }
+        timer.tolerance = 0.25
+        RunLoop.main.add(timer, forMode: .common)
+        anyBrowserSilenceTimer = timer
+    }
+
+    /// Exposed internally so tests can expire the browser silence grace period
+    /// without waiting on the timer.
+    func anyBrowserSilenceGraceTimerFired() {
+        anyBrowserSilenceTimer?.invalidate()
+        anyBrowserSilenceTimer = nil
+        guard running, usesAnyBrowserAudioTrigger, anyBrowserTriggerActive else { return }
+        let browserIdentifiers = browserTriggerIdentifiers(
+            for: playbackActivity.activeBundleIdentifiers
+        )
+        if !browserIdentifiers.isEmpty {
+            anyBrowserTriggerBundleIdentifiers.formUnion(browserIdentifiers)
+            return
+        }
+        anyBrowserTriggerActive = false
+        anyBrowserTriggerBundleIdentifiers.removeAll()
+        evaluate()
+    }
+
+    private func clearAnyBrowserTriggerState() {
+        anyBrowserSilenceTimer?.invalidate()
+        anyBrowserSilenceTimer = nil
+        anyBrowserTriggerActive = false
+        anyBrowserTriggerBundleIdentifiers.removeAll()
+    }
+
+    // MARK: - YouTube trigger
 
     private func beginYouTubeDetection() {
         guard shouldCheckYouTube else { return }
@@ -623,12 +768,13 @@ final class MusicBehaviorController {
 
     private var effectiveTriggerActive: Bool {
         guard running, store.settings.musicBehaviorEnabled else { return false }
-        if youTubeTriggerActive { return true }
+        if browserTriggerActive { return true }
         return applicationTriggerActive
     }
 
     private var youTubeTriggerActive: Bool {
-        guard store.settings.musicBehaviorEnabled,
+        guard !usesAnyBrowserAudioTrigger,
+              store.settings.musicBehaviorEnabled,
               store.settings.musicYouTubePauseEnabled else { return false }
         return youTubeActive && youTubeStatus?.isPlaying == true
     }
@@ -808,9 +954,9 @@ final class MusicBehaviorController {
                 // YouTube video being watched; ignore it.
                 continue
             }
-            if youTubeTriggerActive && session.bundleIdentifier == nil {
-                // An unidentified session while YouTube plays could be the
-                // video itself; never treat it as a manual resume.
+            if browserTriggerActive && session.bundleIdentifier == nil {
+                // An unidentified session while browser playback plays could
+                // be the video itself; never treat it as a manual resume.
                 continue
             }
             if session.bundleIdentifier == paused.bundleIdentifier
@@ -836,7 +982,7 @@ final class MusicBehaviorController {
             if let bundle = current.bundleIdentifier, triggering.contains(bundle) {
                 continue
             }
-            if youTubeTriggerActive && current.bundleIdentifier == nil {
+            if browserTriggerActive && current.bundleIdentifier == nil {
                 continue
             }
             if current.bundleIdentifier == session.bundleIdentifier {
@@ -882,9 +1028,9 @@ final class MusicBehaviorController {
            triggeringBundleIdentifiers().contains(bundle) {
             return false
         }
-        // While YouTube is playing, a session with no identifiable app could
-        // be the YouTube video itself; do not risk pausing it.
-        if youTubeTriggerActive && session.bundleIdentifier == nil {
+        // While browser playback is triggering, a session with no identifiable
+        // app could be the video itself; do not risk pausing it.
+        if browserTriggerActive && session.bundleIdentifier == nil {
             return false
         }
         return true
@@ -903,8 +1049,15 @@ final class MusicBehaviorController {
                 identifiers.insert(bundle)
             }
         }
-        if youTubeTriggerActive, let browser = youTubeStatus?.browserBundleIdentifier {
-            identifiers.insert(browser)
+        if browserTriggerActive {
+            if usesAnyBrowserAudioTrigger {
+                identifiers.formUnion(anyBrowserTriggerBundleIdentifiers)
+                identifiers.formUnion(
+                    browserTriggerIdentifiers(for: playbackActivity.activeBundleIdentifiers)
+                )
+            } else if let browser = youTubeStatus?.browserBundleIdentifier {
+                identifiers.insert(browser)
+            }
         }
         return identifiers
     }

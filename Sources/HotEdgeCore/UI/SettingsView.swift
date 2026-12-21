@@ -543,10 +543,12 @@ struct SettingsTabContent: View {
             Section {
                 Toggle("Pause for YouTube Playback", isOn: $store.settings.musicYouTubePauseEnabled)
                     .toggleStyle(.switch)
+                Toggle("Pause for Any Browser Audio", isOn: $store.settings.musicAnyBrowserAudioEnabled)
+                    .toggleStyle(.switch)
             } header: {
-                Text("YouTube Playback")
+                Text("Browser Playback")
             } footer: {
-                Text("Local, separate from app triggers. Watches Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium for playing YouTube; Firefox and unavailable sessions are skipped.")
+                Text(browserPlaybackFootnote)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -653,11 +655,20 @@ struct SettingsTabContent: View {
         }
     }
 
+    private var browserPlaybackFootnote: String {
+        if store.settings.musicAnyBrowserAudioEnabled {
+            return "Takes precedence over YouTube detection when on: pauses music whenever Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium plays any audio, and resumes after browser audio stops. Firefox audio is ignored."
+        }
+        return "Local, separate from app triggers. Watches Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium for playing YouTube; Firefox and unavailable sessions are skipped. Turn on Pause for Any Browser Audio to pause for all browser audio instead."
+    }
+
     private var musicBehaviorSummary: String {
         let settings = store.settings
         guard settings.musicBehaviorEnabled else { return "Off" }
         var parts: [String] = []
-        if settings.musicYouTubePauseEnabled {
+        if settings.musicAnyBrowserAudioEnabled {
+            parts.append("Any browser")
+        } else if settings.musicYouTubePauseEnabled {
             parts.append("YouTube")
         }
         if settings.musicTriggerAppsEnabled, !settings.musicTriggerApps.isEmpty {
