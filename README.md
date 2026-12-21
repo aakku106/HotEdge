@@ -18,6 +18,9 @@ HotEdge is a free menu bar app for MacBooks (macOS 13 or newer, built-in Force T
 trackpad). It is a customized version of [SwipePad](https://github.com/m-alixn/SwipePad),
 which is a fork of [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965.
 
+See the [roadmap](ROADMAP.md) for areas the project may explore; these are not delivery
+commitments.
+
 **Default layout** (every edge can be reassigned in Settings):
 
 ```
