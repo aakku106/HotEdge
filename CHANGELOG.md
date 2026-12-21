@@ -212,6 +212,21 @@ release section below names the project and author responsible for its changes.
   immediately. Bug discovered and reported by **Aakku (Adarasha Gaihre)**;
   technical bug report and implementation instructions written by **ChatGPT**.
 
+### Privacy
+
+- **Local-only operation.** HotEdge makes no network connections and has no
+  updater, analytics or accounts. Trackpad input is used only to recognise
+  gestures and is not stored; settings stay in local user preferences.
+- **Music Behavior data use.** Music Behavior is off by default. When enabled,
+  YouTube detection can read the active tab's address and title through Apple
+  Events in Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium.
+  This information is used in memory for playback detection and is not saved
+  or logged. Local audio and Now Playing information are used to manage music
+  playback. Accessibility is used for media keys; Automation is used only for
+  Music Behavior.
+- **System APIs.** Lock Screen, Show Desktop and media information rely on
+  undocumented macOS APIs that may change in future macOS releases.
+
 ## [0.0.1] — 2026-12-18
 
 *HotEdge fork — changes by [aakku106](https://github.com/aakku106).*
