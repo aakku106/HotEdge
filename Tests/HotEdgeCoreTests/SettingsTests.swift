@@ -72,16 +72,20 @@ final class SettingsTests: XCTestCase {
     // MARK: - Music Behavior
 
     func testMusicBehaviorDefaults() {
+        // Music Behavior is opt-in (off by default) so HotEdge never prompts
+        // for the Automation permission right after first launch. When the
+        // user enables it, Any Browser Audio is the default trigger; the two
+        // browser toggles are mutually exclusive.
         let settings = Settings()
 
         XCTAssertFalse(settings.musicBehaviorEnabled)
-        XCTAssertTrue(settings.musicYouTubePauseEnabled)
-        XCTAssertFalse(settings.musicAnyBrowserAudioEnabled)
+        XCTAssertFalse(settings.musicYouTubePauseEnabled)
+        XCTAssertTrue(settings.musicAnyBrowserAudioEnabled)
         XCTAssertTrue(settings.musicTriggerAppsEnabled)
         XCTAssertTrue(settings.musicTriggerApps.isEmpty)
         XCTAssertEqual(settings.musicSourceMode, .anyDetected)
         XCTAssertEqual(settings.musicSourceApps, [.spotify, .music])
-        XCTAssertFalse(settings.hasMusicBehaviorWork)
+        XCTAssertFalse(settings.hasMusicBehaviorWork, "Music Behavior is off by default")
 
         XCTAssertEqual(MusicSourceMode.anyDetected.label, "Any Detected Media App")
         XCTAssertEqual(MusicSourceMode.selected.label, "Selected Music Apps")
@@ -90,26 +94,98 @@ final class SettingsTests: XCTestCase {
     }
 
     func testMusicBehaviorWorkRequiresEnabledTrigger() {
+        // Music Behavior is off by default; Any Browser Audio is its default
+        // trigger once the master switch is on.
         var settings = Settings()
+
+        XCTAssertFalse(settings.hasMusicBehaviorWork, "Music Behavior is off by default")
         settings.musicBehaviorEnabled = true
-        XCTAssertTrue(settings.hasMusicBehaviorWork, "YouTube detection is enabled by default")
 
-        settings.musicYouTubePauseEnabled = false
-        XCTAssertFalse(settings.hasMusicBehaviorWork, "No trigger apps yet")
+        // With AnyBrowserAudio on (its default), musicBehaviorWork is active.
+        XCTAssertTrue(settings.hasMusicBehaviorWork, "AnyBrowserAudio enabled by default")
 
-        settings.musicAnyBrowserAudioEnabled = true
-        XCTAssertTrue(settings.hasMusicBehaviorWork, "Any-browser audio trigger does not require the YouTube toggle")
+        // Disable AnyBrowserAudio → work requires YouTube Pause or trigger apps.
         settings.musicAnyBrowserAudioEnabled = false
+        // With YouTube Pause still disabled and no trigger apps, work is inactive.
+        XCTAssertFalse(settings.hasMusicBehaviorWork, "No trigger apps, no YouTube Pause, no AnyBrowserAudio")
 
+        // Enable YouTube Pause (with AnyBrowserAudio disabled).
+        settings.musicYouTubePauseEnabled = true
+        // YouTube Pause alone activates work.
+        XCTAssertTrue(settings.hasMusicBehaviorWork, "YouTube Pause enabled activates work")
+
+        // Disable YouTube Pause again.
+        settings.musicYouTubePauseEnabled = false
+        // Without AnyBrowserAudio or YouTube Pause or trigger apps, work is inactive.
+        XCTAssertFalse(settings.hasMusicBehaviorWork, "No triggers active")
+
+        // Add a trigger app.
         settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.example.Trigger", name: "Trigger"))
-        XCTAssertTrue(settings.hasMusicBehaviorWork)
+        // Trigger app alone activates work (when no YouTube/AnyBrowser).
+        XCTAssertTrue(settings.hasMusicBehaviorWork, "Trigger app added activates work")
 
+        // Disable trigger apps.
         settings.musicTriggerAppsEnabled = false
-        XCTAssertFalse(settings.hasMusicBehaviorWork)
+        // Without trigger apps, no YouTube/AnyBrowser, work is inactive.
+        XCTAssertFalse(settings.hasMusicBehaviorWork, "Trigger apps disabled")
 
-        settings.musicTriggerAppsEnabled = true
+        // Disable Music Behavior entirely.
         settings.musicBehaviorEnabled = false
-        XCTAssertFalse(settings.hasMusicBehaviorWork)
+        // Master switch off → work inactive.
+        XCTAssertFalse(settings.hasMusicBehaviorWork, "Music Behavior disabled")
+    }
+
+    func testMusicBehaviorBrowserTogglesAreMutuallyExclusive() {
+        let suiteName = "HotEdgeTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        let store = SettingsStore(defaults: defaults)
+
+        // New defaults: Any Browser Audio on, YouTube Pause off.
+        XCTAssertTrue(store.settings.musicAnyBrowserAudioEnabled)
+        XCTAssertFalse(store.settings.musicYouTubePauseEnabled)
+
+        // Turning YouTube Pause on disables Any Browser Audio.
+        store.settings.musicYouTubePauseEnabled = true
+        XCTAssertTrue(store.settings.musicYouTubePauseEnabled)
+        XCTAssertFalse(store.settings.musicAnyBrowserAudioEnabled)
+
+        // Turning YouTube Pause off does not re-enable the other toggle.
+        store.settings.musicYouTubePauseEnabled = false
+        XCTAssertFalse(store.settings.musicYouTubePauseEnabled)
+        XCTAssertFalse(store.settings.musicAnyBrowserAudioEnabled)
+
+        // Turning Any Browser Audio on disables YouTube Pause.
+        store.settings.musicAnyBrowserAudioEnabled = true
+        XCTAssertTrue(store.settings.musicAnyBrowserAudioEnabled)
+        XCTAssertFalse(store.settings.musicYouTubePauseEnabled)
+
+        // Turning it off does not enable the other toggle either.
+        store.settings.musicAnyBrowserAudioEnabled = false
+        XCTAssertFalse(store.settings.musicAnyBrowserAudioEnabled)
+        XCTAssertFalse(store.settings.musicYouTubePauseEnabled)
+    }
+
+    func testPersistedBothBrowserTogglesNormalizeToAnyBrowserAudio() throws {
+        // Data written before the toggles became mutually exclusive could
+        // carry both; Any Browser Audio wins, matching the old runtime
+        // precedence.
+        let suiteName = "HotEdgeTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+
+        var legacy = Settings()
+        legacy.musicBehaviorEnabled = true
+        legacy.musicYouTubePauseEnabled = true
+        legacy.musicAnyBrowserAudioEnabled = true
+        defaults.set(
+            try JSONEncoder().encode(legacy),
+            forKey: "io.github.aakku106.hotedge.settings.v1"
+        )
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertTrue(store.settings.musicAnyBrowserAudioEnabled)
+        XCTAssertFalse(store.settings.musicYouTubePauseEnabled)
     }
 
     func testMusicBehaviorHelpersAndRoundTrip() throws {

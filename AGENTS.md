@@ -51,7 +51,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 335 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 337 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -84,10 +84,16 @@ no third-party dependencies.
   onto the top/bottom enabled flags, legacy `quickMuteEnabled` maps onto
   `topRightCornerEnabled` (new key wins), and the removed `flipVerticalEdges`,
   `requireModifier`, `mediaStripOneFinger` and `appearance` keys are ignored. Music Behavior
-  settings use forgiving decoding too: `musicBehaviorEnabled` defaults false,
-  `musicYouTubePauseEnabled` and `musicTriggerAppsEnabled` default true,
-  `musicAnyBrowserAudioEnabled` defaults false (when true, pauses for any
-  supported browser audio and skips YouTube detection), `musicTriggerApps`
+  settings use forgiving decoding too: `musicBehaviorEnabled` defaults false
+  (opt-in, so a fresh install never triggers the Automation permission
+  prompt), `musicTriggerAppsEnabled` defaults true,
+  `musicAnyBrowserAudioEnabled` defaults true (when on, pauses for any
+  supported browser audio and skips YouTube detection) and
+  `musicYouTubePauseEnabled` defaults false — the two browser toggles are
+  mutually exclusive: enabling either one through the `SettingsStore` setter
+  disables the other, toggling one off leaves the other unchanged, and
+  settings persisted with both on load normalized to Any Browser Audio (the
+  pre-exclusivity runtime precedence). `musicTriggerApps`
   defaults empty, `musicSourceMode` defaults to `.anyDetected`,
   and `musicSourceApps` defaults to Spotify and Music; malformed entries are
   skipped. Add gesture tests to `SlideEngineTests` instead of testing by hand.
@@ -114,7 +120,9 @@ no third-party dependencies.
   starts; browser output keeps the trigger alive and music resumes after a short
   silence grace period. With `musicAnyBrowserAudioEnabled`, the detector is
   skipped and browser output events directly drive the same trigger and grace
-  period (older systems fall back to periodic YouTube polling). No repeating
+  period (systems without CoreAudio process objects keep the legacy
+  periodic-polling fallback only for `musicYouTubePauseEnabled`; Any Browser
+  Audio needs the observer and stays dormant there). No repeating
   poll timer runs while browser playback triggers, and `NowPlayingController`
   supplies playback state. `scripts/build-app.sh`
   writes `NSAppleEventsUsageDescription` for the macOS Automation prompt. **No networking

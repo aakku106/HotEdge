@@ -314,13 +314,19 @@ public struct Settings: Codable, Equatable, Sendable {
     public var pausedApps: [PausedApp] = []
 
     // Music Behavior
-    /// Master switch for automatic background music pausing.
+    /// Master switch for automatic background music pausing. Off by default:
+    /// Music Behavior is opt-in because its browser and media control needs
+    /// the macOS Automation permission, and HotEdge must not prompt for
+    /// permissions right after first launch.
     public var musicBehaviorEnabled: Bool = false
     /// Pause background music while a YouTube video plays in a supported browser.
-    public var musicYouTubePauseEnabled: Bool = true
+    /// Off by default; mutually exclusive with "Pause for Any Browser Audio"
+    /// (enabling either one disables the other).
+    public var musicYouTubePauseEnabled: Bool = false
     /// Pause background music whenever any supported browser outputs audio,
-    /// skipping YouTube detection. Takes precedence when enabled.
-    public var musicAnyBrowserAudioEnabled: Bool = false
+    /// skipping YouTube detection. On by default (it takes precedence over
+    /// YouTube Pause); mutually exclusive with YouTube Pause.
+    public var musicAnyBrowserAudioEnabled: Bool = true
     /// Pause background music while a selected trigger app opens or is in front.
     public var musicTriggerAppsEnabled: Bool = true
     /// Apps that trigger automatic music pausing.
@@ -783,6 +789,26 @@ public final class SettingsStore: ObservableObject {
             if isDeveloperBuild {
                 normalized.applyDeveloperBuildOverrides()
             }
+            // Enforce mutual exclusivity: only one of YouTube Pause / Any
+            // Browser Audio can be active at a time. Toggling either one on
+            // disables the other; toggling one off leaves the other untouched.
+            // The direction comes from the change against the previous
+            // settings, so the toggle the user just turned on always wins.
+            let youTubePauseTurnedOn = normalized.musicYouTubePauseEnabled
+                && !storedSettings.musicYouTubePauseEnabled
+            let anyBrowserAudioTurnedOn = normalized.musicAnyBrowserAudioEnabled
+                && !storedSettings.musicAnyBrowserAudioEnabled
+            if youTubePauseTurnedOn && !anyBrowserAudioTurnedOn {
+                normalized.musicAnyBrowserAudioEnabled = false
+            } else if anyBrowserAudioTurnedOn {
+                normalized.musicYouTubePauseEnabled = false
+            } else if normalized.musicYouTubePauseEnabled
+                && normalized.musicAnyBrowserAudioEnabled {
+                // Neither was toggled in this write (e.g. reassigning a value
+                // that still carries both): Any Browser Audio takes precedence,
+                // matching the pre-exclusivity runtime behavior.
+                normalized.musicYouTubePauseEnabled = false
+            }
             guard normalized != storedSettings else { return }
             storedSettings = normalized
             save()
@@ -837,9 +863,16 @@ public final class SettingsStore: ObservableObject {
     }
 
     private static func normalized(_ settings: Settings, isDeveloperBuild: Bool) -> Settings {
-        guard isDeveloperBuild else { return settings }
         var copy = settings
-        copy.applyDeveloperBuildOverrides()
+        // Settings persisted before the browser toggles became mutually
+        // exclusive may carry both. Any Browser Audio took precedence at
+        // runtime back then, so normalize to it and drop YouTube Pause.
+        if copy.musicYouTubePauseEnabled && copy.musicAnyBrowserAudioEnabled {
+            copy.musicYouTubePauseEnabled = false
+        }
+        if isDeveloperBuild {
+            copy.applyDeveloperBuildOverrides()
+        }
         return copy
     }
 

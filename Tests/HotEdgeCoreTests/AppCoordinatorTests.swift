@@ -1646,6 +1646,7 @@ final class AppCoordinatorTests: XCTestCase {
         store.settings.openAtLogin = false
         store.settings.musicBehaviorEnabled = true
         store.settings.musicYouTubePauseEnabled = false
+        store.settings.musicAnyBrowserAudioEnabled = false
         store.settings.addMusicTriggerApp(trigger)
     }
 
@@ -1717,6 +1718,7 @@ final class AppCoordinatorTests: XCTestCase {
             store.settings.enabled = false
             store.settings.openAtLogin = false
             store.settings.musicBehaviorEnabled = true
+            store.settings.musicYouTubePauseEnabled = true
         }
         harness.musicSession.sessions = [
             MusicSession(

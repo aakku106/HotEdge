@@ -647,7 +647,7 @@ struct SettingsTabContent: View {
 
     private var browserPlaybackFootnote: String {
         if store.settings.musicAnyBrowserAudioEnabled {
-            return "Takes precedence over YouTube detection when on: pauses music whenever Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium plays any audio, and resumes after browser audio stops. Firefox audio is ignored."
+            return "Pauses music whenever Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium plays any audio, and resumes after browser audio stops. Pause for YouTube Playback turns off automatically while this is on. Firefox audio is ignored."
         }
         return "Local, separate from app triggers. Watches Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium for playing YouTube; Firefox and unavailable sessions are skipped. Turn on Pause for Any Browser Audio to pause for all browser audio instead."
     }

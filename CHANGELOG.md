@@ -44,10 +44,12 @@ release section below names the project and author responsible for its changes.
   While a YouTube video plays in Safari, Chrome, Arc, Brave, Edge, Vivaldi,
   Opera or Chromium (Firefox and unavailable sessions are skipped), or while a
   selected app opens or is in front, HotEdge pauses background music and
-  resumes it only when every active trigger ends. Turning on **Pause for Any
-  Browser Audio** skips YouTube detection and pauses whenever any supported
-  browser outputs audio, resuming after browser audio stops; it takes
-  precedence when both browser toggles are on.
+  resumes it only when every active trigger ends. **Pause for Any Browser
+  Audio** skips YouTube detection and pauses whenever any supported browser
+  outputs audio, resuming after browser audio stops; it is the default
+  trigger when Music Behavior is enabled. The two browser toggles are
+  mutually exclusive: turning either one on automatically turns the other
+  off, while turning one off leaves the other unchanged.
   HotEdge remembers the exact app it paused and resumes only that app, never music
   you paused yourself; manually resuming music ends HotEdge's ownership. Music
   Sources can pause any detected media app (including Spotify and Music even when
