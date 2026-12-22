@@ -10,6 +10,9 @@ copyright: Copyright &copy; HotEdge contributors &middot; MIT License
 docs_dir: docs
 site_dir: site
 strict: true
+validation:
+  links:
+    anchors: warn
 
 theme:
   name: material

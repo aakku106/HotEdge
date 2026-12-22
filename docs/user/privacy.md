@@ -26,12 +26,15 @@ Accessibility**.
 
 ### Automation
 
-Music Behavior is the only feature that uses Apple Events. When you enable it and use its
-browser or media triggers, macOS asks for **Automation** permission. HotEdge uses it to:
+Music Behavior and play/pause gestures use Apple Events. When you enable Music Behavior
+and use its browser or media triggers, macOS asks for **Automation** permission. A
+play/pause gesture (the three-finger tap or a Media double-tap) also sends an AppleScript
+play/pause command when Music or Spotify is in front, even with Music Behavior off, so macOS
+may ask for **Automation** the first time. HotEdge uses Apple Events to:
 
 - Check supported browser tabs locally for YouTube playback. HotEdge only reads tab
   information for this check and does not pause or otherwise control browser playback.
-- Pause, resume or toggle playback in local media apps such as Music and Spotify.
+- Play, pause or toggle playback in local media apps such as Music and Spotify.
 
 Supported browsers are Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium;
 Firefox is skipped. You can revoke Automation access in **System Settings → Privacy &
@@ -60,12 +63,17 @@ scope when reporting a vulnerability.
 
 ## Removing your data
 
-To reset settings, use **Settings → General → Application → Restore Defaults…**, or quit
-HotEdge and run:
+To reset settings, use **Settings → General → Application → Restore Defaults…**.
+
+For a manual reset, quit HotEdge, then clear only its stored settings key and write an empty
+JSON object so legacy SwipePad or SlideSense preferences are not imported again:
 
 ```sh
-defaults delete io.github.aakku106.hotedge
+defaults delete io.github.aakku106.hotedge io.github.aakku106.hotedge.settings.v1
+defaults write io.github.aakku106.hotedge io.github.aakku106.hotedge.settings.v1 -data 7b7d
 ```
 
+These commands leave SwipePad and SlideSense preferences untouched.
+
 To uninstall, turn off **Open at Login**, quit HotEdge, delete `/Applications/HotEdge.app`,
-and optionally remove the preferences with the command above.
+and optionally remove HotEdge's preferences with `defaults delete io.github.aakku106.hotedge`.

@@ -92,8 +92,8 @@ make docs-build
 ```
 
 Builds the Material for MkDocs site in strict mode, failing on broken local links, missing
-navigation targets and similar warnings. The docs workflow also builds on documentation pull
-requests.
+anchors, missing navigation targets and similar warnings. The docs workflow also builds on
+documentation pull requests.
 
 ## Continuous integration
 

@@ -24,13 +24,14 @@ Check these in order:
 1. **Use two fingers.** Edge slides and swipes need one resting finger away from the edges
    and a second finger along the edge. One-finger touches are ignored unless they are a
    corner or edge-middle double-tap.
-2. **Check the edge is enabled.** Open **Settings → Exp** or **Settings → Edges** and make
-   sure the edge is switched on and has the action you expect.
+2. **Check the edge is enabled.** Open **Settings → Exp** and make sure the edge is switched
+   on and has the action you expect.
 3. **Check the gesture area.** If **Bottom Quarter Only** is on, side-edge gestures only
    respond in the lower quarter. Adjust **Edge Width** if you are not reaching the edge
    region, or **Sensitivity** if a slide feels too short or too long.
-4. **Check pause states.** Open the menu bar menu and choose **Resume** if a pause is active
-   or **Enabled** is off. Check **Settings → General → Paused Apps** for the app in front.
+4. **Check pause states.** Open the menu bar menu, select **Enabled** if it is off, and
+   select **Resume** if a pause is active. Check **Settings → General → Paused Apps** for the
+   app in front.
 5. **Check the middle app.** An enabled middle app owns double-taps in that edge's middle
    region, taking priority over Media double-tap play/pause. Turn that edge's middle app
    switch off to get play/pause back.
@@ -96,9 +97,19 @@ never registers at login by design.
 ## Reset settings or uninstall
 
 - **Reset settings:** **Settings → General → Application → Restore Defaults…**.
-- **Manual reset:** quit HotEdge and run `defaults delete io.github.aakku106.hotedge`.
 - **Uninstall:** turn off **Open at Login**, quit HotEdge, delete `/Applications/HotEdge.app`,
-  and optionally run the `defaults delete` command above.
+  and optionally remove HotEdge's preferences with `defaults delete io.github.aakku106.hotedge`.
+
+For a manual reset, quit HotEdge, then clear its stored settings key and write an empty JSON
+object so legacy SwipePad or SlideSense preferences are not imported again:
+
+```sh
+defaults delete io.github.aakku106.hotedge io.github.aakku106.hotedge.settings.v1
+defaults write io.github.aakku106.hotedge io.github.aakku106.hotedge.settings.v1 -data 7b7d
+```
+
+These commands touch only HotEdge's preferences and leave SwipePad and SlideSense data
+intact.
 
 ## Reporting a bug
 

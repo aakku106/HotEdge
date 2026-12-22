@@ -65,7 +65,8 @@ side-edge slides and swipes to the lower quarter.
 ![Settings — General tab](../screenshots/settings-general.png){ .screenshot width="340" }
 
 - **Permissions** — shows whether Accessibility is granted and opens System Settings when it
-  is not. Gestures still work without it; it enables the native macOS HUD and media keys.
+  is not. Volume, brightness and mute still work without it; it enables the native macOS HUD
+  and media keys.
 - **Music Behavior** — opens the **Automatic Music Pausing** subscreen. See
   [Music Behavior](music-behavior.md).
 - **Paused Apps** — add applications where HotEdge should turn all gestures off while they
@@ -81,10 +82,14 @@ side-edge slides and swipes to the lower quarter.
 ## Restoring or resetting settings
 
 Use **Settings → General → Application → Restore Defaults…** to reset every option at once.
-For a manual reset, quit HotEdge and remove its preferences:
+
+For a manual reset, quit HotEdge, delete its stored settings key, and write an empty JSON
+object so legacy SwipePad or SlideSense preferences are not imported again:
 
 ```sh
-defaults delete io.github.aakku106.hotedge
+defaults delete io.github.aakku106.hotedge io.github.aakku106.hotedge.settings.v1
+defaults write io.github.aakku106.hotedge io.github.aakku106.hotedge.settings.v1 -data 7b7d
 ```
 
-Then open HotEdge again. This resets settings only; it does not remove the app.
+Then open HotEdge again. These commands touch only HotEdge's settings and leave SwipePad and
+SlideSense preferences intact. This resets settings only; it does not remove the app.

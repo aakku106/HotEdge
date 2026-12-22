@@ -21,11 +21,11 @@ matching `## [x.y.z]` section to `CHANGELOG.md`.
 1. Run `make test`, `make snapshots`, `make app` and `make docs-build` locally as needed.
 2. Bump `VERSION` and `HotEdgeVersion.marketingFallback`, and update `CHANGELOG.md`.
 3. Commit and push `main`.
-4. Tag the release and push the tag:
+4. Tag the release and push the tag, replacing `X.Y.Z` with the new version from `VERSION`:
 
    ```sh
-   git tag -a v0.0.2 -m "HotEdge 0.0.2"
-   git push origin v0.0.2
+   git tag -a vX.Y.Z -m "HotEdge X.Y.Z"
+   git push origin vX.Y.Z
    ```
 
 5. Watch the **Release** workflow finish and check the GitHub release.
@@ -61,8 +61,14 @@ The prebuilt zip is arm64-only; Intel Macs build from source as described in
 ## Documentation deployment
 
 `.github/workflows/docs.yml` builds the Material for MkDocs site and deploys it to GitHub
-Pages when `main` changes, plus manually via **workflow_dispatch**. It also validates the
-build on documentation pull requests.
+Pages on pushes to `main` that change `docs/**`, `mkdocs.yml`, `requirements-docs.txt` or
+`.github/workflows/docs.yml` itself, plus manually via **workflow_dispatch** on `main`. A
+push to `main` that changes only other paths does not deploy the site. The workflow also
+validates the build on documentation pull requests.
+
+Before deploying, the workflow skips publication if `main` has moved on to a newer commit;
+the `pages` concurrency group also serializes deployments so an older run cannot replace
+newer content.
 
 One-time setup: in the repository's **Settings → Pages**, set **Build and deployment →
 Source** to **GitHub Actions**. The site is published at

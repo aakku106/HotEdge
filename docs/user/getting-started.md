@@ -53,8 +53,8 @@ Settings…**, then turn **HotEdge** on in **System Settings → Privacy & Secur
 Accessibility**.
 
 Without Accessibility, volume, brightness and mute fall back to HotEdge's own HUD and
-direct level control, so gestures still work. Grant Accessibility when you want the native
-macOS HUD and media-key shortcuts.
+direct level control, so those level gestures still work. Grant Accessibility when you want
+the native macOS HUD and media-key shortcuts.
 
 !!! tip "Menu bar icon hidden?"
 

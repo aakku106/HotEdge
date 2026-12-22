@@ -76,8 +76,9 @@ Update later with `brew upgrade --cask hotedge`.
    HotEdge, then open it again.
 3. HotEdge appears as a trackpad icon in the **menu bar**; there is no Dock icon.
 4. For the native macOS HUD and media keys, enable HotEdge in **System Settings → Privacy
-   & Security → Accessibility**. Without it, all gestures still work using HotEdge's own
-   HUD and direct level control.
+   & Security → Accessibility**. Without it, volume, brightness and mute still work using
+   HotEdge's own HUD and direct level control; Next and Previous on Media edges send media
+   keys and need Accessibility.
 
 Prebuilt releases require Apple silicon. On an Intel Mac, build from source below.
 
@@ -126,8 +127,9 @@ has no updater, analytics, telemetry or accounts.
   audio activity and Apple Events (Automation permission) to check supported browser tabs
   for YouTube playback and to control local music apps. Tab details are not saved or
   logged.
-- Accessibility is used only for media keys and the native HUD; both keep working without
-  it through the fallback path.
+- Accessibility is used for media keys and the native HUD. Without it, volume, brightness
+  and mute fall back to HotEdge's own HUD and direct control; Next and Previous send media
+  keys and require Accessibility.
 
 See [Privacy and permissions](https://aakku106.github.io/HotEdge/user/privacy/) for the
 full details.

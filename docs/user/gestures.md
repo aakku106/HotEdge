@@ -29,8 +29,9 @@ trackpad use is ignored, apart from corner and edge-middle double-taps.
 | Corners | Lock, mute, Low Power Mode, Show Desktop | One-finger double-tap |
 | Anywhere | Play / pause | One three-finger tap |
 
-Every edge can be assigned any action (Volume, Brightness, Seek or Media) and can be enabled
-or disabled independently in **Settings → Exp** or **Settings → Edges**.
+Every edge can be assigned any action (Volume, Brightness, Seek or Media) in
+**Settings → Edges** or **Settings → Exp**, and switched on or off independently in
+**Settings → Exp**.
 
 ## Edge actions
 
@@ -46,16 +47,18 @@ of the range; fine steps are 1/64.
 
 ### Seek
 
-Slide sideways along an edge assigned to Seek to move backward or forward through the
-current song or video. HotEdge shows the time on its HUD, such as `1:50 / 6:04`.
+Slide along an edge assigned to Seek — horizontally on the top or bottom edge, vertically
+on a side edge — to move backward or forward through the current song or video. HotEdge
+shows the time on its HUD, such as `1:50 / 6:04`.
 
 Seeking uses Apple's private Now Playing system so it can work with many local players. A
 future macOS update could change or block that system.
 
 ### Media
 
-On an edge assigned to Media, swipe left or right with two fingers to skip to the next or
-previous track. Turn on **Reverse Swipe** in **Settings → Media** to flip that direction.
+On an edge assigned to Media, swipe with two fingers along the edge — left or right on the
+top or bottom edge, up or down on a side edge — to skip to the next or previous track.
+Turn on **Reverse Swipe** in **Settings → Media** to flip that direction.
 
 Double-tap the edge to play or pause when **Tap to Play/Pause** is on. If an edge's middle
 app is enabled, it owns double-taps in that region instead and launches the app; turn the

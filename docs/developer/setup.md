@@ -7,7 +7,8 @@ Swift dependencies; the documentation site uses Python tooling only.
 
 - macOS 13 or later with a Swift 6 toolchain (Xcode 16+ or the Command Line Tools).
 - A Mac with a built-in Force Touch trackpad for testing real gestures.
-- Python 3 only if you want to preview the documentation site locally.
+- Python 3.11.5 or later for `make docs-serve` and `make docs-build`. The Makefile creates
+  `.venv-docs/` with `python3`, so `python3` must resolve to that version.
 
 ## Clone and build
 
@@ -83,7 +84,8 @@ from the Markdown files in `docs/`.
 - Author user guides in `docs/user/` and developer guides in `docs/developer/`.
 - Keep images in `docs/screenshots/` (app screenshots) or `docs/assets/` (site assets).
 - Update `mkdocs.yml` when adding or renaming pages so navigation stays in sync.
-- Run `make docs-build` before opening a pull request; it fails on broken links or warnings.
+- Run `make docs-build` before opening a pull request; it fails on broken links, missing
+  anchors or warnings.
 - `.github/workflows/docs.yml` builds the site on documentation pull requests and deploys
   to GitHub Pages from `main`.
 
