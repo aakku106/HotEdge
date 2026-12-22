@@ -9,7 +9,12 @@ INSTALL_DIR ?= /Applications
 SDK_VERSION := $(shell xcrun --sdk macosx --show-sdk-version 2>/dev/null || echo 26.0)
 LINKER_FLAGS := -Xlinker -platform_version -Xlinker macos -Xlinker 13.0 -Xlinker $(SDK_VERSION)
 
-.PHONY: all build app run dev test snapshots install uninstall clean dump-touches
+DOCS_VENV := .venv-docs
+DOCS_PYTHON := $(DOCS_VENV)/bin/python
+DOCS_MKDOCS := $(DOCS_VENV)/bin/mkdocs
+DOCS_STAMP := $(DOCS_VENV)/.installed
+
+.PHONY: all build app run dev test snapshots install uninstall clean dump-touches docs-serve docs-build
 
 all: app
 
@@ -47,3 +52,17 @@ clean:
 # Prints raw trackpad contacts — useful when tuning edge geometry.
 dump-touches:
 	swift run $(LINKER_FLAGS) HotEdge --dump-touches
+
+$(DOCS_STAMP): requirements-docs.txt
+	python3 -m venv $(DOCS_VENV)
+	$(DOCS_PYTHON) -m pip install --upgrade pip
+	$(DOCS_PYTHON) -m pip install -r requirements-docs.txt
+	@touch $(DOCS_STAMP)
+
+# Previews the documentation site at http://127.0.0.1:8000/.
+docs-serve: $(DOCS_STAMP)
+	$(DOCS_MKDOCS) serve
+
+# Builds the documentation site in strict mode, failing on warnings.
+docs-build: $(DOCS_STAMP)
+	$(DOCS_MKDOCS) build --strict

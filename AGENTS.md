@@ -40,6 +40,10 @@ no third-party dependencies.
 - Hardware diagnostics: `swift run HotEdge --dump-touches` (30 s of raw contacts),
   `--diagnose`, `--demo-hud`. The full app needs a real trackpad; `--dump-touches` prints
   normalized coords where y grows toward the screen.
+- Docs site: `make docs-serve` (preview at http://127.0.0.1:8000/) and
+  `make docs-build` (`mkdocs build --strict`). Both bootstrap the ignored `.venv-docs/`
+  from `requirements-docs.txt` on first use. Run `make docs-build` after changing docs,
+  screenshots or `mkdocs.yml`.
 - Dev test build: `make dev` or `./scripts/dev-app.sh [--debug]` builds
   `XHotEdge.app` with bundle id `io.github.aakku106.xhotedge` (local
   development/testing only — not for daily use; may have breaking changes or
@@ -150,7 +154,7 @@ no third-party dependencies.
   Double-Taps** section with an action picker and enable switch per corner, and a **Tap
   Gestures** section for the three-finger tap. The shared `AppIcon`/`MiddleAppPicker`
   helpers back the middle-app controls in the Media and Exp tabs.
-- `docs/pause-flow.md` has the frontmost-app/menu-bar pause sequence diagram.
+- `docs/developer/pause-flow.md` has the frontmost-app/menu-bar pause sequence.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
   `NSWorkspace.didActivateApplicationNotification` and sets `EngineConfiguration.paused`
@@ -187,14 +191,21 @@ no third-party dependencies.
   Music and Spotify use Apple Events (Automation), described by
   `NSAppleEventsUsageDescription` in `scripts/build-app.sh`. Don't trigger Accessibility
   or Automation permission prompts in tests.
-- `CONTRIBUTING.md` has the style/PR rules and current UI numbers; some links still point
-  at the upstream HotEdge project. `.github/workflows/ci.yml` runs build/tests/signature
-  checks on pull requests (and manual dispatch) only — not every push. `release.yml` runs
-  on `v*` tags (or manual dispatch), tests, publishes `HotEdge.app` as a GitHub release,
-  and updates `Casks/hotedge.rb` in `aakku106/homebrew-tap` with
-  `scripts/update-homebrew-cask.sh`. That step needs the `HOMEBREW_TAP_TOKEN` repository
-  secret with write access to the tap. The prebuilt release is arm64-only (`macos-26`
-  runner), which the cask declares via `depends_on arch: :arm64`.
+- Documentation lives in `docs/`: `docs/user/` for end-user guides, `docs/developer/` for
+  contributor guides, `docs/screenshots/` for app screenshots and `docs/assets/` for site
+  assets. The Material for MkDocs site is configured in `mkdocs.yml` (custom brand
+  palette, local system fonts, no external font/CDN requests) and built from `docs/`
+  with `make docs-build`. Keep new pages in the `mkdocs.yml` nav; strict builds must
+  stay warning-free. GitHub Pages is configured for **Source: GitHub Actions**;
+  `.github/workflows/docs.yml` builds on docs PRs and deploys from `main` (or manual
+  dispatch). `CONTRIBUTING.md` has the style/PR rules and current UI numbers.
+  `.github/workflows/ci.yml` runs build/tests/signature checks on pull requests (and
+  manual dispatch) only — not every push. `release.yml` runs on `v*` tags (or manual
+  dispatch), tests, publishes `HotEdge.app` as a GitHub release, and updates
+  `Casks/hotedge.rb` in `aakku106/homebrew-tap` with `scripts/update-homebrew-cask.sh`.
+  That step needs the `HOMEBREW_TAP_TOKEN` repository secret with write access to the
+  tap. The prebuilt release is arm64-only (`macos-26` runner), which the cask declares
+  via `depends_on arch: :arm64`.
 - The shipped app must stay fully local and private: no network calls, update checker,
   analytics or telemetry. This applies to the app/binary, not development or
   distribution — git, GitHub, tooling checks and Homebrew/release downloads can use

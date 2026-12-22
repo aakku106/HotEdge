@@ -7,6 +7,8 @@ XHotEdge.app/
 .DS_Store
 Snapshots/
 dist/
+site/
+.venv-docs/
 app.log
 *.log
 .check/

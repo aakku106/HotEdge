@@ -52,8 +52,15 @@ Sources/HotEdgeCore/
   UI/          Menu bar item, settings window, HUD
 Sources/HotEdge/     entry point, --dump-touches, --diagnose, --demo-hud
 Tests/HotEdgeCoreTests/
-docs/                screenshots and developer notes ([pause flow](docs/pause-flow.md))
+docs/
+  user/              end-user guides ([docs site](https://aakku106.github.io/HotEdge/))
+  developer/         contributor guides, including [pause flow](docs/developer/pause-flow.md)
+  screenshots/       app screenshots used in the docs
+  assets/            site icon and stylesheet
 ```
+
+For architecture, testing and release details, start with the
+[developer guide](docs/developer/setup.md).
 
 Two rules keep this maintainable:
 
@@ -134,6 +141,9 @@ your model and the raw contact output in the issue.
   the project rule above.
 - UI changes should keep the native macOS look: system fonts and colours, no
   custom chrome, no tick marks under sliders.
+- Update the docs in `docs/user/` or `docs/developer/` when behavior or UI changes, and
+  run `make docs-build` if you touch documentation or screenshots. Clear any strict-build
+  warnings before opening a PR.
 
 Commit messages: a short imperative subject (`Fix …`, `Add …`), then the reason
 in the body if it is not obvious.

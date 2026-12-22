@@ -1,0 +1,95 @@
+site_name: HotEdge
+site_description: Control volume, brightness, seeking and media from the edges of your MacBook trackpad.
+site_author: Adarasha Gaihre
+site_url: https://aakku106.github.io/HotEdge/
+repo_url: https://github.com/aakku106/HotEdge
+repo_name: aakku106/HotEdge
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; HotEdge contributors &middot; MIT License
+
+docs_dir: docs
+site_dir: site
+strict: true
+
+theme:
+  name: material
+  language: en
+  logo: assets/hotedge-icon.png
+  favicon: assets/hotedge-icon.png
+  # Use the system font stack instead of loading Google Fonts.
+  font: false
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - navigation.tracking
+    - search.highlight
+    - search.suggest
+    - content.action.edit
+    - content.code.copy
+    - toc.follow
+
+extra_css:
+  - assets/stylesheets/hotedge.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/aakku106/HotEdge
+      name: HotEdge on GitHub
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      toc_depth: 3
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - User guide:
+      - Getting started: user/getting-started.md
+      - Gestures: user/gestures.md
+      - Settings: user/settings.md
+      - Music Behavior: user/music-behavior.md
+      - Privacy and permissions: user/privacy.md
+      - Troubleshooting: user/troubleshooting.md
+  - Developer guide:
+      - Development setup: developer/setup.md
+      - Architecture: developer/architecture.md
+      - Pause flow: developer/pause-flow.md
+      - Testing: developer/testing.md
+      - Debugging: developer/debugging.md
+      - Releasing: developer/releasing.md
+  - Contributing: https://github.com/aakku106/HotEdge/blob/main/CONTRIBUTING.md
+  - Changelog: https://github.com/aakku106/HotEdge/blob/main/CHANGELOG.md
+  - Roadmap: https://github.com/aakku106/HotEdge/blob/main/ROADMAP.md
+  - Security: https://github.com/aakku106/HotEdge/blob/main/SECURITY.md
