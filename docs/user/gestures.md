@@ -30,8 +30,8 @@ trackpad use is ignored, apart from corner and edge-middle double-taps.
 | Anywhere | Play / pause | One three-finger tap |
 
 Every edge can be assigned any action (Volume, Brightness, Seek or Media) in
-**Settings → Edges** or **Settings → Exp**, and switched on or off independently in
-**Settings → Exp**.
+**Settings → Edges** or **Settings → Trackpad**, and switched on or off independently in
+**Settings → Trackpad**.
 
 ## Edge actions
 
@@ -42,7 +42,7 @@ Volume and brightness on the top or bottom edges increase left to right; on the 
 right edges they increase as you slide upward.
 
 Hold **⇧⌥** while sliding for finer steps when **Fine Control with ⇧⌥** is on. Turn on
-**Precise Sliding** in **Settings → Feel** to always use finer steps. Normal steps are 1/16
+**Precise Sliding** in **Settings → Behavior** to always use finer steps. Normal steps are 1/16
 of the range; fine steps are 1/64.
 
 ### Seek
@@ -84,7 +84,7 @@ Defaults:
 | Right middle | Safari |
 
 Choose an app and switch each edge's middle double-tap on or off in **Settings → Media →
-Edge Middle Double-Taps**, or select an edge in **Settings → Exp**.
+Edge Middle Double-Taps**, or select an edge in **Settings → Trackpad**.
 
 An enabled middle app takes priority over double-tap play/pause on a Media edge. Turn the
 middle app switch off for that edge if you want double-tap play/pause there.
@@ -92,8 +92,8 @@ middle app switch off for that edge if you want double-tap play/pause there.
 ## Corner double-taps
 
 Double-tap a corner with **one finger** to run its action. Corners are separate from the
-two-finger edge gestures and can be switched on or off individually in **Settings → Media →
-Corner Double-Taps**, or in **Settings → Exp**.
+two-finger edge gestures and can be switched on or off individually in **Settings →
+Corners → Corner Double-Taps**, or in **Settings → Trackpad**.
 
 | Corner | Default action |
 | --- | --- |
@@ -117,7 +117,7 @@ Tap once with three fingers anywhere on the trackpad to play or pause. Toggle th
 
 ## Fine control, cursor and haptics
 
-Use **Settings → Feel** to tune how gestures feel:
+Use **Settings → Behavior** to tune how gestures feel:
 
 - **Freeze Cursor** keeps the pointer still while you slide along an edge.
 - **Precise Sliding** uses fine 1/64 steps instead of the normal 1/16 steps.
@@ -133,7 +133,7 @@ cooldown (1 second / 1000 ms by default). Contacts held through typing are ineli
 taps until they lift.
 
 Two-finger edge slides still work during the cooldown. Adjust **Typing Tap Protection** from
-Off up to 1.5 seconds in **Settings → Feel**.
+Off up to 1.5 seconds in **Settings → Behavior**.
 
 ## Pausing gestures
 

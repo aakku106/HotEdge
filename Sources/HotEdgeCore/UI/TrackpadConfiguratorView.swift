@@ -168,50 +168,28 @@ struct TrackpadConfiguratorView: View {
 
             TrackpadRegionInspector(store: store, region: state.selectedRegion)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 16)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
         .padding(.bottom, 18)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 10) {
-                Text("Trackpad")
-                    .font(.system(size: 15, weight: .semibold))
-                Spacer(minLength: 8)
-                Text("EXPERIMENTAL")
-                    .font(.system(size: 9, weight: .bold))
-                    .tracking(0.6)
-                    .foregroundStyle(HotEdgeTheme.accent)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(HotEdgeTheme.accent.opacity(0.12)))
-                    .overlay(Capsule().stroke(HotEdgeTheme.accent.opacity(0.28), lineWidth: 0.5))
-            }
-
-            HStack(alignment: .center, spacing: 10) {
-                Text("Select a region to configure its gesture.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                HStack(spacing: 6) {
-                    Text("Sensitivity")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .fixedSize()
-                    Slider(value: globalSensitivityBinding, in: 0.5...2.5)
-                        .frame(width: 92)
-                    Text(String(format: "%.2f×", store.settings.sensitivity))
-                        .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(width: 38, alignment: .trailing)
-                }
-                .help("Global sensitivity — applies to every edge slide, seek and media swipe.")
-            }
+        HStack(spacing: 6) {
+            Text("Sensitivity")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
+            Slider(value: globalSensitivityBinding, in: 0.5...2.5)
+                .frame(width: 120)
+            Text(String(format: "%.2f×", store.settings.sensitivity))
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 38, alignment: .trailing)
+            Spacer(minLength: 0)
         }
+        .help("Global sensitivity — applies to every edge slide, seek and media swipe.")
     }
 
     private var globalSensitivityBinding: Binding<Double> {

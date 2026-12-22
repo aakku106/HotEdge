@@ -39,7 +39,7 @@ open Snapshots
 
 - Every HUD state: volume, muted, brightness, top-edge seek forward and backward, media
   glyphs, the "Nothing playing" message, and light and dark appearances.
-- Every settings tab and the Music Behavior subscreen in its default, selected-sources and
+- Every settings pane and the Music Behavior subscreen in its default, selected-sources and
   any-browser layouts, in both system appearances.
 
 Review the images before committing UI work. If a visual change is intentional, update the
@@ -50,9 +50,9 @@ docs screenshots in `docs/screenshots/` too, then run `make docs-build`.
 Layout expectations are asserted in tests, so code and expectations must change together:
 
 - HUD panel: 300 × 64 with 16 segments; bar at `(70, 30, 208 × 4)`.
-- Settings content: 540 pt wide with a 515 pt base height; measured height grows when a tab
-  needs more and is capped at 720 pt so long lists scroll. Every control shares the same
-  trailing edge.
+- Settings content: 760 pt wide (220 pt sidebar + 540 pt detail pane) with a 515 pt base
+  height; measured height grows when a pane needs more and is capped at 720 pt so long lists
+  scroll. Every control shares the same trailing edge.
 - Music Behavior and paused-app lists must fit or scroll within that cap.
 
 If you change a metric on purpose, update `HUDMetrics` / `Layout` and its test expectations

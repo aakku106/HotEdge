@@ -55,7 +55,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 343 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 346 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -141,19 +141,23 @@ no third-party dependencies.
   (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
   hides the item with `NSStatusItem.isVisible` while the app keeps running, and
   `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
-  SwiftUI settings window (base content 540×515; `measuredHeight()` measures every Exp
-  region across every edge action and every corner action, plus the General Music
-  Behavior subscreen in its default and selected-sources layouts, and may grow if a tab
-  needs more, capped at 720 pt so long General content and paused-app lists scroll instead
-  of stretching the window. General includes an **About HotEdge** section with version,
-  creator, license, repository and manual update links. The General tab has a **Music
-  Behavior** row that pushes the Music Behavior form inside the same window
-  (`showMusicBehavior()`), with a toolbar Back button when shown; switching tabs returns
-  to the tab root. The Media tab has an **Edge
-  Middle Double-Taps** grid with an app chooser and enable switch per edge, a **Corner
-  Double-Taps** section with an action picker and enable switch per corner, and a **Tap
-  Gestures** section for the three-finger tap. The shared `AppIcon`/`MiddleAppPicker`
-  helpers back the middle-app controls in the Media and Exp tabs.
+  SwiftUI settings window in a System Settings-style sidebar + detail layout (base content
+  760×515: a 220 pt sidebar grouped under Gestures and App with colored icon rows and a
+  pane search field, plus a 540 pt detail pane with a large title and subtitle;
+  `measuredHeight()` measures every Trackpad region across every edge action and every
+  corner action, plus the General Music Behavior subscreen in its default and
+  selected-sources layouts, and may grow if a pane needs more, capped at 720 pt so long
+  General content and paused-app lists scroll instead of stretching the window. The panes
+  are **Trackpad**, **Edges**, **Corners**, **Media**, **Behavior** and **General**.
+  General includes an **About HotEdge** section with version, creator, license, repository
+  and manual update links. The General pane has a **Music Behavior** row that pushes the
+  Music Behavior form inside the same window (`showMusicBehavior()`), with a compact back
+  chevron beside the title when shown; switching panes returns to the pane root. The Media
+  pane has an **Edge Middle Double-Taps** list with an app chooser and enable switch per
+  edge and a **Tap Gestures** section for the three-finger tap, while the Corners pane has
+  a **Corner Double-Taps** section with an action picker and enable switch per corner. The
+  shared `AppIcon`/`MiddleAppPicker` helpers back the middle-app controls in the Media and
+  Trackpad panes.
 - `docs/developer/pause-flow.md` has the frontmost-app/menu-bar pause sequence.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches

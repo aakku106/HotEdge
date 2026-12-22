@@ -68,8 +68,8 @@ volume, brightness, playback, media and your favorite apps.
 
     ---
 
-    Tour the Exp, Edges, Media, Feel and General tabs, including permissions, paused apps
-    and the menu bar.
+    Tour the Trackpad, Edges, Corners, Media, Behavior and General panes, including
+    permissions, paused apps and the menu bar.
 
     [:material-arrow-right: Settings](user/settings.md)
 

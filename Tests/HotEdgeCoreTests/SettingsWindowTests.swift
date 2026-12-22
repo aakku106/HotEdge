@@ -60,6 +60,62 @@ final class SettingsWindowTests: XCTestCase {
 
         XCTAssertFalse(window.isReleasedWhenClosed)
         XCTAssertEqual(window.tabbingMode, .disallowed)
+        XCTAssertTrue(window.styleMask.contains(.fullSizeContentView))
+        XCTAssertTrue(window.titlebarAppearsTransparent)
+        XCTAssertGreaterThan(
+            window.contentView?.bounds.height ?? 0,
+            window.contentLayoutRect.height,
+            "The full-size content view extends under the titlebar"
+        )
+    }
+
+    func testWindowMetricsMatchSidebarLayout() {
+        XCTAssertEqual(SettingsWindowController.Layout.sidebarWidth, 220)
+        XCTAssertEqual(SettingsWindowController.Layout.detailWidth, 540)
+        XCTAssertEqual(SettingsWindowController.Layout.width, 760)
+        XCTAssertEqual(
+            SettingsWindowController.contentSize,
+            NSSize(width: 760, height: 515)
+        )
+    }
+
+    // MARK: - Sidebar
+
+    func testSidebarSearchMatchesPaneTitlesAndKeywords() {
+        XCTAssertTrue(SettingsTab.allCases.allSatisfy { $0.matches(searchText: "") })
+        XCTAssertTrue(SettingsTab.allCases.allSatisfy { $0.matches(searchText: "   ") })
+
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "haptics") },
+            [.behavior]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "menu bar") },
+            [.general]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "volume") },
+            [.edges]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "low power") },
+            [.corners]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "middle") },
+            [.media]
+        )
+        XCTAssertTrue(SettingsTab.allCases.allSatisfy { !$0.matches(searchText: "zzzz") })
+    }
+
+    func testEveryPaneHasSidebarMetadata() {
+        let titles = SettingsTab.allCases.map(\.title)
+        XCTAssertEqual(Set(titles).count, titles.count)
+        for tab in SettingsTab.allCases {
+            XCTAssertFalse(tab.symbolName.isEmpty, "\(tab.rawValue) has no symbol")
+            XCTAssertFalse(tab.subtitle.isEmpty, "\(tab.rawValue) has no subtitle")
+            XCTAssertFalse(tab.searchKeywords.isEmpty, "\(tab.rawValue) has no search keywords")
+        }
     }
 
     // MARK: - Tab sizing
@@ -122,7 +178,7 @@ final class SettingsWindowTests: XCTestCase {
 
         for region in TrackpadRegion.allCases {
             let height = SettingsWindowController.regionFittingHeight(
-                of: .exp,
+                of: .trackpad,
                 region: region,
                 store: fixture.store,
                 permissionState: permissionState
@@ -172,7 +228,7 @@ final class SettingsWindowTests: XCTestCase {
             controller.selectTab(tab)
             XCTAssertEqual(controller.selectedTab, tab)
         }
-        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Exp", "Edges", "Media", "Feel", "General"])
+        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Trackpad", "Edges", "Corners", "Media", "Behavior", "General"])
     }
 
     func testLongPausedAppsListDoesNotGrowWindowPastCap() {
@@ -459,7 +515,7 @@ final class SettingsWindowTests: XCTestCase {
                 for action in EdgeAction.allCases {
                     fixture.store.settings.setAction(action, for: edge)
                     let height = SettingsWindowController.regionFittingHeight(
-                        of: .exp,
+                        of: .trackpad,
                         region: region,
                         store: fixture.store,
                         permissionState: permissionState
@@ -474,7 +530,7 @@ final class SettingsWindowTests: XCTestCase {
                 for action in CornerAction.allCases {
                     fixture.store.settings.setAction(action, for: corner)
                     let height = SettingsWindowController.regionFittingHeight(
-                        of: .exp,
+                        of: .trackpad,
                         region: region,
                         store: fixture.store,
                         permissionState: permissionState
@@ -487,7 +543,7 @@ final class SettingsWindowTests: XCTestCase {
                 }
             } else {
                 let height = SettingsWindowController.regionFittingHeight(
-                    of: .exp,
+                    of: .trackpad,
                     region: region,
                     store: fixture.store,
                     permissionState: permissionState
@@ -555,7 +611,7 @@ final class SettingsWindowTests: XCTestCase {
                     return XCTFail("Could not create bitmap for \(tab.rawValue)")
                 }
                 rep.size = size
-                hosting.cacheDisplay(in: hosting.bounds, to: rep)
+                hosting.cacheDisplay(in: hosting.convert(window.contentLayoutRect, from: nil), to: rep)
 
                 guard let png = rep.representation(using: .png, properties: [:]) else {
                     return XCTFail("Could not encode PNG for \(tab.rawValue)")
@@ -631,7 +687,7 @@ final class SettingsWindowTests: XCTestCase {
             return XCTFail("Could not create bitmap for \(name)")
         }
         rep.size = size
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        hosting.cacheDisplay(in: hosting.convert(window.contentLayoutRect, from: nil), to: rep)
 
         guard let png = rep.representation(using: .png, properties: [:]) else {
             return XCTFail("Could not encode PNG for \(name)")
@@ -688,7 +744,7 @@ final class SettingsWindowTests: XCTestCase {
             return XCTFail("Could not create bitmap")
         }
         rep.size = size
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        hosting.cacheDisplay(in: hosting.convert(window.contentLayoutRect, from: nil), to: rep)
 
         guard let png = rep.representation(using: .png, properties: [:]) else {
             return XCTFail("Could not encode PNG")

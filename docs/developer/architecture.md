@@ -93,12 +93,17 @@ unlock because the framework device handle does not survive sleep.
 - **Status item**: `StatusItemController` uses the `StatusItemDataSource` protocol for live
   volume/brightness readouts and pause/enable/Settings/Quit menu items. Hiding the menu bar
   icon keeps the app running; reopening the app shows Settings.
-- **Settings window**: a SwiftUI form hosted in `SettingsWindowController` with tabs
-  **Exp**, **Edges**, **Media**, **Feel** and **General**, plus the pushed **Music
-  Behavior** subscreen. Base content size is 540×515 pt; measured height grows if needed
-  and is capped at 720 pt so long lists scroll. Shared `AppIcon` / `MiddleAppPicker`
-  helpers back the middle-app controls in the Media and Exp tabs, and the Exp tab hosts the
-  interactive `TrackpadConfiguratorView`.
+- **Settings window**: a SwiftUI sidebar + detail window hosted in
+  `SettingsWindowController`, styled after macOS System Settings. The sidebar groups
+  **Trackpad**, **Edges**, **Corners** and **Media** under Gestures and **Behavior** and
+  **General** under App, with a search field that filters panes, and the detail pane shows
+  a large title and subtitle above a grouped form. General pushes the **Music Behavior**
+  subscreen in the same window with a back chevron beside the title. Base content size is
+  760×515 pt (220 pt sidebar + 540 pt detail pane); measured height grows if needed and is
+  capped at 720 pt so long lists scroll. The sidebar material extends under the titlebar via
+  a full-size content view. Shared `AppIcon` / `MiddleAppPicker` helpers back the middle-app
+  controls in the Media and Trackpad panes, and the Trackpad pane hosts the interactive
+  `TrackpadConfiguratorView`.
 
 ## Coordination and testability
 

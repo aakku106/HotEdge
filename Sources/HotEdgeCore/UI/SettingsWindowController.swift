@@ -20,8 +20,8 @@ final class SettingsWindowModel: ObservableObject {
 }
 
 /// Root of the hosted tree. It observes the window model so that
-/// `selectTab(_:)` from outside SwiftUI re-renders the tab view, while
-/// `SettingsView` itself keeps the plain `@Binding` API.
+/// `selectTab(_:)` from outside SwiftUI re-renders the sidebar and detail,
+/// while `SettingsView` itself keeps the plain `@Binding` API.
 private struct SettingsRootView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
@@ -36,39 +36,30 @@ private struct SettingsRootView: View {
             musicBehaviorShown: $model.musicBehaviorShown,
             onQuit: onQuit
         )
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                if model.musicBehaviorShown {
-                    Button {
-                        model.musicBehaviorShown = false
-                    } label: {
-                        Label("General", systemImage: "chevron.left")
-                    }
-                    .help("Back to General")
-                    .accessibilityLabel("Back to General")
-                }
-            }
-            ToolbarItem(placement: .principal) {
-                SettingsTabBar(model: model)
-            }
-        }
     }
 }
 
 /// Hosts the SwiftUI settings window.
 public final class SettingsWindowController {
     enum Layout {
-        static let width: CGFloat = 540
+        /// Fixed sidebar width, matching the System Settings source list.
+        static let sidebarWidth: CGFloat = 220
 
-        /// The base content height, and the fixed height shared by every tab
-        /// once `measuredHeight()` fits the tallest tab at `width`. A window
-        /// that changes size when the user switches tabs is the Apple
+        /// Width of the detail pane; forms are measured at this width.
+        static let detailWidth: CGFloat = 540
+
+        /// Total content width: sidebar plus detail pane.
+        static let width: CGFloat = sidebarWidth + detailWidth
+
+        /// The base content height, and the fixed height shared by every pane
+        /// once `measuredHeight()` fits the tallest pane at `detailWidth`. A
+        /// window that changes size when the user switches panes is the Apple
         /// anti-pattern; this one never moves.
         ///
-        /// These are content heights only: the tab strip lives in the window's
-        /// titlebar (52 pt), not in the content view. Measured at 540 pt wide
-        /// with the footnotes wrapped; 515 is the floor, and taller tabs grow
-        /// the fixed window at creation.
+        /// These are content layout heights (excluding the titlebar, which the
+        /// full-size sidebar extends under). Measured at 540 pt wide with the
+        /// footnotes wrapped; 515 is the floor, and taller panes grow the fixed
+        /// window at creation.
         static let height: CGFloat = 515
 
         /// Dynamic lists (the Paused Apps section) scroll inside the form
@@ -161,26 +152,37 @@ public final class SettingsWindowController {
         hosting.sizingOptions = []
         hostingController = hosting
 
-        let size = NSSize(width: Layout.width, height: measuredHeight())
+        let contentHeight = measuredHeight()
+        let size = NSSize(width: Layout.width, height: contentHeight)
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable],
+            styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.title = "HotEdge Settings"
-        // The custom tab strip is the titlebar's principal toolbar item; hide
-        // the title so it stays centered without a duplicate window title.
         window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.contentViewController = hosting
         window.setContentSize(size)
+
+        // The full-size content view lets the sidebar material extend under
+        // the titlebar, but `setContentSize` then sets the full content view
+        // (including the titlebar). Grow it by the titlebar height so the
+        // usable content layout rect still matches `size`.
+        let chromeHeight = max(contentHeight - window.contentLayoutRect.height, 0)
+        window.setContentSize(NSSize(width: Layout.width, height: contentHeight + chromeHeight))
         window.tabbingMode = .disallowed
 
         // Restore the last position, otherwise centre on the first show.
         let restored = window.setFrameUsingName(Layout.autosaveName)
         _ = window.setFrameAutosaveName(Layout.autosaveName)
-        if !restored {
+        if restored {
+            // Older releases saved a narrower, non-full-size frame; keep the
+            // restored position but enforce the current layout size.
+            window.setContentSize(NSSize(width: Layout.width, height: contentHeight + chromeHeight))
+        } else {
             window.center()
         }
 
@@ -283,7 +285,7 @@ public final class SettingsWindowController {
         store: SettingsStore,
         permissionState: PermissionState
     ) -> CGFloat {
-        guard tab == .exp else {
+        guard tab == .trackpad else {
             return regionFittingHeight(
                 of: tab,
                 region: .leftEdge,
@@ -365,20 +367,23 @@ public final class SettingsWindowController {
         musicBehaviorShown: Bool = false
     ) -> CGFloat {
         // Pinning the width is what makes this useful: without it SwiftUI
-        // reports the form's natural width (wider than the window) and the
+        // reports the form's natural width (wider than the pane) and the
         // footnotes would not be wrapped, so the height would come out short.
         //
-        // Only the tab content is measured: the custom tab strip is hoisted
-        // into the window's titlebar, so it never consumes content height.
-        let view = SettingsTabContent(
+        // Only the detail pane is measured: the sidebar shares the window's
+        // height instead of adding to it, and the titlebar overlays the
+        // content layout rect rather than consuming content height.
+        let view = SettingsDetailView(
             tab: tab,
             store: store,
             permissionState: permissionState,
-            onQuit: {},
+            musicBehaviorShown: musicBehaviorShown,
             initialRegion: region,
-            musicBehaviorShown: musicBehaviorShown
+            onQuit: {},
+            onShowMusicBehavior: {},
+            onBackToGeneral: {}
         )
-        .frame(width: Layout.width)
+        .frame(width: Layout.detailWidth)
         let hosting = NSHostingView(rootView: view)
         hosting.layoutSubtreeIfNeeded()
         return hosting.fittingSize.height
