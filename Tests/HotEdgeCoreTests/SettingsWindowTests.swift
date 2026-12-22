@@ -105,6 +105,14 @@ final class SettingsWindowTests: XCTestCase {
             SettingsTab.allCases.filter { $0.matches(searchText: "middle") },
             [.media]
         )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "play/pause") },
+            [.media]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "three-finger") },
+            [.media]
+        )
         XCTAssertTrue(SettingsTab.allCases.allSatisfy { !$0.matches(searchText: "zzzz") })
     }
 

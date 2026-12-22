@@ -159,6 +159,7 @@ no third-party dependencies.
   shared `AppIcon`/`MiddleAppPicker` helpers back the middle-app controls in the Media and
   Trackpad panes.
 - `docs/developer/pause-flow.md` has the frontmost-app/menu-bar pause sequence.
+- `docs/developer/settings-flow.md` has the sidebar search and pane-selection sequence.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
   `NSWorkspace.didActivateApplicationNotification` and sets `EngineConfiguration.paused`

@@ -102,7 +102,8 @@ unlock because the framework device handle does not survive sleep.
   capped at 720 pt so long lists scroll. The sidebar material extends under the titlebar via
   a full-size content view. Shared `AppIcon` / `MiddleAppPicker` helpers back the middle-app
   controls in the Media and Trackpad panes, and the Trackpad pane hosts the interactive
-  `TrackpadConfiguratorView`.
+  `TrackpadConfiguratorView`. See [Settings flow](settings-flow.md) for the sidebar search
+  and pane-selection sequence.
 
 ## Coordination and testability
 

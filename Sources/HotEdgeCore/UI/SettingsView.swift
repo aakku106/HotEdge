@@ -108,14 +108,24 @@ public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
     }
 
     /// Whether the pane matches a sidebar search query. Empty queries match
-    /// every pane; every word in a longer query must appear.
+    /// every pane; every word in a longer query must appear. Punctuation such
+    /// as `/` and `-` is treated as a word separator so queries like
+    /// `play/pause` and `three-finger` match the displayed labels.
     func matches(searchText: String) -> Bool {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return true }
-        let haystack = ([title, subtitle] + searchKeywords)
-            .joined(separator: " ")
-            .lowercased()
-        return query.split(separator: " ").allSatisfy { haystack.contains($0) }
+        let tokens = Self.searchTokens(query)
+        guard !tokens.isEmpty else { return false }
+        let haystack = Self.searchTokens(([title, subtitle] + searchKeywords).joined(separator: " "))
+        return tokens.allSatisfy { token in
+            haystack.contains { $0.contains(token) }
+        }
+    }
+
+    private static func searchTokens(_ text: String) -> [String] {
+        text.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
     }
 }
 
