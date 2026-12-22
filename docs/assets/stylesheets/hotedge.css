@@ -1,0 +1,30 @@
+/* HotEdge brand colors for Material for MkDocs. */
+
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #20242a;
+  --md-primary-fg-color--light: #39414b;
+  --md-primary-fg-color--dark: #121519;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: rgba(255, 255, 255, 0.72);
+}
+
+[data-md-color-accent="custom"] {
+  --md-accent-fg-color: #f26a2e;
+  --md-accent-fg-color--transparent: rgba(242, 106, 46, 0.12);
+  --md-accent-bg-color: #ffffff;
+}
+
+/* Use a darker orange for links on a light background so body copy stays readable. */
+[data-md-color-scheme="default"] {
+  --md-typeset-a-color: #b44716;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-typeset-a-color: #ff9a6b;
+}
+
+.md-typeset img.screenshot {
+  border-radius: 0.25rem;
+  box-shadow: 0 0.15rem 0.5rem rgba(0, 0, 0, 0.18);
+}
+
