@@ -32,10 +32,7 @@ Check these in order:
 4. **Check pause states.** Open the menu bar menu, select **Enabled** if it is off, and
    select **Resume** if a pause is active. Check **Settings → General → Paused Apps** for the
    app in front.
-5. **Check the middle app.** An enabled middle app owns double-taps in that edge's middle
-   region, taking priority over Media double-tap play/pause. Turn that edge's middle app
-   switch off to get play/pause back.
-6. **Check tap protection.** After typing, taps are ignored for the configured cooldown by
+5. **Check tap protection.** After typing, taps are ignored for the configured cooldown by
    default 1 second. Contacts held through typing stay ineligible until they lift. Adjust or
    turn off **Typing Tap Protection** in **Settings → Behavior**.
 

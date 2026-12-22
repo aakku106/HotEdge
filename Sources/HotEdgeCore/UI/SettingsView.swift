@@ -310,7 +310,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Edge Actions")
             } footer: {
-                Text("Each edge can use any action. Volume and Brightness change by sliding; Seek moves through playback; Media swipes to skip tracks and double-taps to play or pause.")
+                Text("Each edge can use any action. Volume and Brightness change by sliding; Seek moves through playback; Media swipes to skip tracks.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -378,7 +378,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Tap Protection")
             } footer: {
-                Text("Ignore accidental corner, edge-middle, Media double-tap and three-finger taps for this duration after a key press. Set to Off to disable.")
+                Text("Ignore accidental corner double-taps, edge-middle double-taps and three-finger taps for this duration after a key press. Set to Off to disable.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -416,12 +416,10 @@ struct SettingsTabContent: View {
             Section {
                 Toggle("Reverse Swipe", isOn: $store.settings.mediaStripReverse)
                     .toggleStyle(.switch)
-                Toggle("Tap to Play/Pause", isOn: $store.settings.tapToPlayEnabled)
-                    .toggleStyle(.switch)
             } header: {
                 Text("Media Edges")
             } footer: {
-                Text("On Media edges, swipe with two fingers to skip tracks and double-tap to play or pause. An enabled middle app owns double-taps in that region.")
+                Text("On Media edges, swipe with two fingers to skip tracks. Turn on Reverse Swipe to flip the skip direction.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

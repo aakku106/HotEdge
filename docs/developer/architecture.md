@@ -37,8 +37,7 @@ Pure, testable logic with no AppKit or I/O.
   swipe uses the unified two-finger model: one finger on an enabled edge and one still
   hold finger away from the edges. Shift + Option is the only keyboard modifier, used for
   fine control. Middle-edge and corner double-taps and the three-finger tap are handled
-  alongside edge gestures, with middle apps taking precedence over Media double-tap
-  play/pause and with typing tap protection suppressing taps.
+  alongside edge gestures, with typing tap protection suppressing taps.
 - **`SystemHUDStepper`** turns a level slide into net volume/brightness key presses so
   macOS draws its native HUD. Normal steps are 1/16 of the range; fine steps are 1/64.
 - **`EdgeGeometry`** maps normalized trackpad contacts to edge, middle and corner regions.

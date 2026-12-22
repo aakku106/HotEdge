@@ -28,9 +28,9 @@ Accessibility**.
 
 Music Behavior and play/pause gestures use Apple Events. When you enable Music Behavior
 and use its browser or media triggers, macOS asks for **Automation** permission. A
-play/pause gesture (the three-finger tap or a Media double-tap) also sends an AppleScript
-play/pause command when Music or Spotify is in front, even with Music Behavior off, so macOS
-may ask for **Automation** the first time. HotEdge uses Apple Events to:
+three-finger play/pause tap also sends an AppleScript play/pause command when Music or
+Spotify is in front, even with Music Behavior off, so macOS may ask for **Automation** the
+first time. HotEdge uses Apple Events to:
 
 - Check supported browser tabs locally for YouTube playback. HotEdge only reads tab
   information for this check and does not pause or otherwise control browser playback.

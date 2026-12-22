@@ -60,9 +60,8 @@ On an edge assigned to Media, swipe with two fingers along the edge — left or 
 top or bottom edge, up or down on a side edge — to skip to the next or previous track.
 Turn on **Reverse Swipe** in **Settings → Media** to flip that direction.
 
-Double-tap the edge to play or pause when **Tap to Play/Pause** is on. If an edge's middle
-app is enabled, it owns double-taps in that region instead and launches the app; turn the
-middle app switch off to get play/pause back.
+Edge double-taps are reserved for opening apps (see Edge middle double-taps below); use
+the three-finger tap to play or pause.
 
 Next and previous send the same media keys as a keyboard, so they work with players that
 respond to those keys, including Music, Spotify and browser players.
@@ -85,9 +84,6 @@ Defaults:
 
 Choose an app and switch each edge's middle double-tap on or off in **Settings → Media →
 Edge Middle Double-Taps**, or select an edge in **Settings → Trackpad**.
-
-An enabled middle app takes priority over double-tap play/pause on a Media edge. Turn the
-middle app switch off for that edge if you want double-tap play/pause there.
 
 ## Corner double-taps
 
@@ -128,9 +124,8 @@ Use **Settings → Behavior** to tune how gestures feel:
 ## Tap protection after typing
 
 After a key press, HotEdge ignores accidental **corner double-taps**, **edge-middle
-double-taps**, **Media double-tap play/pause** and **three-finger taps** for the configured
-cooldown (1 second / 1000 ms by default). Contacts held through typing are ineligible for
-taps until they lift.
+double-taps** and **three-finger taps** for the configured cooldown (1 second / 1000 ms by
+default). Contacts held through typing are ineligible for taps until they lift.
 
 Two-finger edge slides still work during the cooldown. Adjust **Typing Tap Protection** from
 Off up to 1.5 seconds in **Settings → Behavior**.

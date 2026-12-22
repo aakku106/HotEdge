@@ -77,18 +77,18 @@ no third-party dependencies.
   independent `EdgeMiddleApp` and enabled flag for each edge's middle double-tap
   (defaults: Top Middle = Finder, Bottom Middle = Music, Left Middle = Alacritty, Right
   Middle = Safari). One-finger corner double-taps and edge-middle app double-taps are
-  separate from two-finger edge gestures; middle double-taps work with one or two fingers,
-  exclude corners, ignore `bottomQuarterOnly`, and an enabled middle app takes precedence
-  over Media edge double-tap play/pause. All tap gestures (corner and edge-middle
-  double-taps, Media double-tap play/pause, three-finger tap) are suppressed for a
-  configurable cooldown (1 second / 1000 ms by default) after a key press using
+  separate from two-finger edge gestures; middle double-taps work with one or two fingers
+  and exclude corners and ignore `bottomQuarterOnly`. All tap gestures (corner and
+  edge-middle double-taps and the three-finger tap) are suppressed for a configurable
+  cooldown (1 second / 1000 ms by default) after a key press using
   `KeyboardActivity` (CoreGraphics
   `secondsSinceLastEventType`, no event tap or permission); two-finger edge slides still
   work, and contacts held through typing are ineligible for taps until they lift. Legacy
   `topScrubEnabled`/`mediaStripEnabled` map
   onto the top/bottom enabled flags, legacy `quickMuteEnabled` maps onto
   `topRightCornerEnabled` (new key wins), and the removed `flipVerticalEdges`,
-  `requireModifier`, `mediaStripOneFinger` and `appearance` keys are ignored. Music Behavior
+  `requireModifier`, `mediaStripOneFinger`, `tapToPlayEnabled` and `appearance` keys are
+  ignored. Music Behavior
   settings use forgiving decoding too: `musicBehaviorEnabled` defaults false
   (opt-in, so a fresh install never triggers the Automation permission
   prompt), `musicTriggerAppsEnabled` defaults true,

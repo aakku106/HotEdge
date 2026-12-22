@@ -58,7 +58,7 @@ enum TrackpadRegion: String, CaseIterable, Identifiable {
         }
         let vertical = edge == .left || edge == .right
         if settings.action(for: edge) == .media {
-            return vertical ? "Vertical swipe & double-tap" : "Sideways swipe & double-tap"
+            return vertical ? "Vertical swipe" : "Sideways swipe"
         }
         return vertical ? "Vertical slide" : "Sideways slide"
     }
@@ -120,9 +120,9 @@ enum TrackpadRegion: String, CaseIterable, Identifiable {
                 return "Slide sideways along \(location) to move through the current song or video."
             case .media:
                 if vertical {
-                    return "Swipe up or down along \(location) to skip tracks, or double-tap it to play or pause."
+                    return "Swipe up or down along \(location) to skip tracks."
                 }
-                return "Swipe sideways along \(location) to skip tracks, or double-tap it to play or pause."
+                return "Swipe sideways along \(location) to skip tracks."
             }
         }
         if let corner {
@@ -700,35 +700,11 @@ private struct TrackpadRegionInspector: View {
 
     @ViewBuilder
     private func mediaSettings() -> some View {
-        togglePair(
-            ("Reverse Swipe", $store.settings.mediaStripReverse),
-            ("Tap to Play/Pause", $store.settings.tapToPlayEnabled)
-        )
-    }
-
-    private func togglePair(
-        _ first: (title: String, binding: Binding<Bool>),
-        _ second: (title: String, binding: Binding<Bool>)
-    ) -> some View {
-        HStack(spacing: 12) {
-            toggleCell(first.title, isOn: first.binding)
-            toggleCell(second.title, isOn: second.binding)
-        }
-        .frame(minHeight: 22)
-    }
-
-    private func toggleCell(_ title: String, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: 6) {
-            Text(title)
-                .font(.system(size: 12.5))
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-            Spacer(minLength: 4)
-            Toggle(title, isOn: isOn)
+        settingRow("Reverse Swipe") {
+            Toggle("Reverse Swipe", isOn: $store.settings.mediaStripReverse)
                 .labelsHidden()
                 .toggleStyle(.switch)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func pill(title: String, icon: String) -> some View {

@@ -50,8 +50,7 @@ restricts side-edge slides and swipes to the lower quarter.
 ![Settings — Media pane](../screenshots/settings-media.png){ .screenshot width="420" }
 
 - **Media Edges** — turn **Reverse Swipe** on to flip the skip direction on edges assigned
-  to Media. Turn **Tap to Play/Pause** on to play or pause by double-tapping a Media edge
-  (when no middle app owns that region).
+  to Media.
 - **Edge Middle Double-Taps** — choose an app and enable switch for the middle of each edge.
   Defaults are Top Middle → Finder, Bottom Middle → Music, Left Middle → Alacritty and Right
   Middle → Safari.
@@ -64,9 +63,9 @@ restricts side-edge slides and swipes to the lower quarter.
 - **While Sliding** — **Freeze Cursor** stops the pointer moving during a slide (on by
   default). **Precise Sliding** uses fine 1/64 steps (off by default). **Fine Control with
   ⇧⌥** uses fine steps while Shift and Option are held (on by default).
-- **Tap Protection** — **Typing Tap Protection** sets how long corner, edge-middle, Media
-  double-tap and three-finger taps are ignored after a key press. The default is 1000 ms;
-  set it to **Off** to disable it.
+- **Tap Protection** — **Typing Tap Protection** sets how long corner double-taps,
+  edge-middle double-taps and three-finger taps are ignored after a key press. The default
+  is 1000 ms; set it to **Off** to disable it.
 - **Haptics** — a soft tick for every step of a level, on by default, with **Light**,
   **Medium** or **Strong** strength.
 
