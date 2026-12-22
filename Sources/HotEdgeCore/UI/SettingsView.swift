@@ -701,7 +701,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Music Behavior")
             } footer: {
-                Text("Pauses background music while a trigger is active and resumes only what HotEdge paused. Music you paused yourself is left alone.")
+                Text("Pauses background music while a trigger is active; resumes only what HotEdge paused.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -748,7 +748,7 @@ struct SettingsTabContent: View {
                     chooseMusicApps(for: .triggers)
                 }
             } footer: {
-                Text("Pauses music when one of these apps opens or activates. Resumes when another app activates or it quits.")
+                Text("Pauses music while one of these apps is open or in front.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -823,9 +823,9 @@ struct SettingsTabContent: View {
 
     private var browserPlaybackFootnote: String {
         if store.settings.musicAnyBrowserAudioEnabled {
-            return "Pauses music while Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium plays audio, and resumes when it stops. Pause for YouTube Playback turns off automatically. Firefox is ignored."
+            return "Pauses music while a supported browser plays audio. Firefox is ignored."
         }
-        return "Local, separate from app triggers. Watches Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium for playing YouTube; Firefox and unavailable sessions are skipped. Turn on Pause for Any Browser Audio to pause for all browser audio instead."
+        return "Checks supported browsers for YouTube playback. Firefox is ignored."
     }
 
     private var musicBehaviorSummary: String {
