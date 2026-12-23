@@ -55,13 +55,16 @@ final class SettingsWindowTests: XCTestCase {
     private func makeController(
         store: SettingsStore,
         permissionState: PermissionState? = nil,
-        screenFrame: NSRect? = nil
+        screenFrame: NSRect? = nil,
+        screenFrameProvider: ((NSRect?) -> NSRect?)? = nil,
+        restoreWindowFrame: ((NSWindow, String) -> Bool)? = nil
     ) -> SettingsWindowController {
         let frame = screenFrame ?? referenceScreenFrame
         return SettingsWindowController(
             store: store,
             permissionState: permissionState ?? PermissionState(),
-            screenFrameProvider: { frame }
+            screenFrameProvider: screenFrameProvider ?? { _ in frame },
+            restoreWindowFrame: restoreWindowFrame ?? { $0.setFrameUsingName($1) }
         )
     }
 
@@ -146,6 +149,43 @@ final class SettingsWindowTests: XCTestCase {
             SettingsWindowController.Layout.width,
             accuracy: 1
         )
+    }
+
+    func testRestoredWindowStaysOnSavedDisplay() {
+        let fixture = makeFixture()
+        let mainScreen = NSRect(x: 0, y: 0, width: 1470, height: 923)
+        let secondaryScreen = NSRect(x: 1600, y: 0, width: 1470, height: 695)
+        let savedFrame = NSRect(x: 1700, y: 40, width: 600, height: 600)
+        var restoredFrameSeenByProvider: NSRect?
+        let controller = makeController(
+            store: fixture.store,
+            screenFrameProvider: { preferredFrame in
+                guard let preferredFrame else { return mainScreen }
+                restoredFrameSeenByProvider = preferredFrame
+                return secondaryScreen
+            },
+            restoreWindowFrame: { window, _ in
+                window.setFrame(savedFrame, display: false)
+                return true
+            }
+        )
+        let window = controller.prepareWindow()
+
+        XCTAssertNotNil(restoredFrameSeenByProvider)
+        XCTAssertEqual(
+            window.frame.height,
+            secondaryScreen.height - SettingsWindowController.Layout.screenInset,
+            accuracy: 3,
+            "The restored window should size to its own display, not the main screen"
+        )
+        XCTAssertGreaterThanOrEqual(
+            window.frame.minX,
+            secondaryScreen.minX,
+            "Clamping should keep the restored window on its saved display"
+        )
+        XCTAssertLessThanOrEqual(window.frame.maxX, secondaryScreen.maxX)
+        XCTAssertGreaterThanOrEqual(window.frame.minY, secondaryScreen.minY)
+        XCTAssertLessThanOrEqual(window.frame.maxY, secondaryScreen.maxY)
     }
 
     // MARK: - Sidebar

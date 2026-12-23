@@ -73,7 +73,14 @@ public final class SettingsWindowController {
     private let store: SettingsStore
     private let permissionState: PermissionState
     private let onQuit: () -> Void
-    private let screenFrameProvider: () -> NSRect?
+    /// Returns the visible frame for the display containing `preferredFrame`
+    /// (a restored window frame), or the current screen when no frame was
+    /// restored or its display is unavailable. `nil` means no display could
+    /// be queried.
+    private let screenFrameProvider: (NSRect?) -> NSRect?
+    /// Restores a saved window frame. Injectable so tests can simulate a
+    /// window saved on another display.
+    private let restoreWindowFrame: (NSWindow, String) -> Bool
     private let model = SettingsWindowModel()
     private var window: NSWindow?
     private var hostingController: NSHostingController<SettingsRootView>?
@@ -88,9 +95,8 @@ public final class SettingsWindowController {
             store: store,
             permissionState: PermissionState(),
             onQuit: onQuit,
-            screenFrameProvider: {
-                NSScreen.main?.visibleFrame ?? NSScreen.screens.first?.visibleFrame
-            }
+            screenFrameProvider: Self.visibleScreenFrame,
+            restoreWindowFrame: { $0.setFrameUsingName($1) }
         )
     }
 
@@ -100,14 +106,36 @@ public final class SettingsWindowController {
         store: SettingsStore,
         permissionState: PermissionState,
         onQuit: @escaping () -> Void = { NSApp.terminate(nil) },
-        screenFrameProvider: @escaping () -> NSRect? = {
-            NSScreen.main?.visibleFrame ?? NSScreen.screens.first?.visibleFrame
-        }
+        screenFrameProvider: @escaping (NSRect?) -> NSRect? = SettingsWindowController.visibleScreenFrame,
+        restoreWindowFrame: @escaping (NSWindow, String) -> Bool = { $0.setFrameUsingName($1) }
     ) {
         self.store = store
         self.permissionState = permissionState
         self.onQuit = onQuit
         self.screenFrameProvider = screenFrameProvider
+        self.restoreWindowFrame = restoreWindowFrame
+    }
+
+    /// The visible frame of the display containing a restored window frame,
+    /// falling back to the current screen when none does.
+    static func visibleScreenFrame(for preferredFrame: NSRect?) -> NSRect? {
+        let screens = NSScreen.screens
+        if let preferredFrame {
+            let matching = screens
+                .map { ($0, Self.intersectionArea($0.frame, preferredFrame)) }
+                .filter { $0.1 > 0 }
+                .max { $0.1 < $1.1 }
+            if let matching {
+                return matching.0.visibleFrame
+            }
+        }
+        return NSScreen.main?.visibleFrame ?? screens.first?.visibleFrame
+    }
+
+    private static func intersectionArea(_ lhs: NSRect, _ rhs: NSRect) -> CGFloat {
+        let intersection = lhs.intersection(rhs)
+        guard !intersection.isNull else { return 0 }
+        return max(intersection.width, 0) * max(intersection.height, 0)
     }
 
     // MARK: - Presentation
@@ -178,57 +206,60 @@ public final class SettingsWindowController {
         // (including the titlebar). Account for that chrome so the usable
         // content layout height fills the screen like System Settings.
         let chromeHeight = max(Layout.fallbackHeight - window.contentLayoutRect.height, 0)
-        let contentHeight = targetContentHeight(chromeHeight: chromeHeight)
-        let size = NSSize(width: Layout.width, height: contentHeight + chromeHeight)
-        window.setContentSize(size)
         window.tabbingMode = .disallowed
 
-        // Restore the last position, otherwise centre on the first show.
-        let restored = window.setFrameUsingName(Layout.autosaveName)
+        // Restore the last frame, otherwise centre on the current screen.
+        let restored = restoreWindowFrame(window, Layout.autosaveName)
         _ = window.setFrameAutosaveName(Layout.autosaveName)
-        if restored {
+        let restoredFrame = restored ? window.frame : nil
+        let visibleFrame = screenFrameProvider(restoredFrame)
+        let contentHeight = targetContentHeight(chromeHeight: chromeHeight, visibleFrame: visibleFrame)
+        let size = NSSize(width: Layout.width, height: contentHeight + chromeHeight)
+
+        if restoredFrame != nil {
             // Older releases saved a smaller frame; keep the restored position
-            // but enforce the current System Settings-like size and keep it on screen.
+            // on its display but enforce the current System Settings-like size.
             window.setContentSize(size)
-            clampToVisibleScreen(window)
+            clampToVisibleScreen(window, visibleFrame: visibleFrame)
         } else {
-            centerOnVisibleScreen(window)
+            window.setContentSize(size)
+            centerOnVisibleScreen(window, visibleFrame: visibleFrame)
         }
 
         return window
     }
 
-    private func targetContentHeight(chromeHeight: CGFloat) -> CGFloat {
-        guard let visible = screenFrameProvider(), visible.height > 0 else {
+    private func targetContentHeight(chromeHeight: CGFloat, visibleFrame: NSRect?) -> CGFloat {
+        guard let visibleFrame, visibleFrame.height > 0 else {
             return Layout.fallbackHeight
         }
-        let frameHeight = max(Layout.minimumHeight, visible.height - Layout.screenInset)
+        let frameHeight = max(Layout.minimumHeight, visibleFrame.height - Layout.screenInset)
         return max(Layout.minimumHeight, frameHeight - chromeHeight)
     }
 
-    private func centerOnVisibleScreen(_ window: NSWindow) {
-        guard let visible = screenFrameProvider() else {
+    private func centerOnVisibleScreen(_ window: NSWindow, visibleFrame: NSRect?) {
+        guard let visibleFrame else {
             window.center()
             return
         }
         let frame = window.frame
         let origin = NSPoint(
-            x: (visible.midX - frame.width / 2).rounded(),
-            y: (visible.midY - frame.height / 2).rounded()
+            x: (visibleFrame.midX - frame.width / 2).rounded(),
+            y: (visibleFrame.midY - frame.height / 2).rounded()
         )
         window.setFrameOrigin(origin)
     }
 
-    private func clampToVisibleScreen(_ window: NSWindow) {
-        guard let visible = screenFrameProvider() else { return }
+    private func clampToVisibleScreen(_ window: NSWindow, visibleFrame: NSRect?) {
+        guard let visibleFrame else { return }
         var frame = window.frame
         frame.origin.x = min(
-            max(frame.origin.x, visible.minX),
-            max(visible.maxX - frame.width, visible.minX)
+            max(frame.origin.x, visibleFrame.minX),
+            max(visibleFrame.maxX - frame.width, visibleFrame.minX)
         )
         frame.origin.y = min(
-            max(frame.origin.y, visible.minY),
-            max(visible.maxY - frame.height, visible.minY)
+            max(frame.origin.y, visibleFrame.minY),
+            max(visibleFrame.maxY - frame.height, visibleFrame.minY)
         )
         window.setFrameOrigin(frame.origin)
     }

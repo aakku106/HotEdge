@@ -53,8 +53,8 @@ Layout expectations are asserted in tests, so code and expectations must change 
 - Settings window: 740 pt wide (232 pt sidebar + 508 pt detail pane), matching System
   Settings, and fills the available screen height minus a 1 pt inset; every control shares
   the same trailing edge. Settings tests inject a reference screen frame and allow a small
-  tolerance for OS/font metric differences; long General content and paused-app lists scroll
-  instead of resizing the window.
+  tolerance for OS/font metric differences; long General content, paused-app lists and
+  short-screen Trackpad content scroll instead of resizing the window.
 - Music Behavior and Trackpad panes must fit within the tall window, within that tolerance.
 
 If you change a metric on purpose, update `HUDMetrics` / `Layout` and its test expectations

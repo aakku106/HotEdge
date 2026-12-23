@@ -99,8 +99,9 @@ unlock because the framework device handle does not survive sleep.
   a large title and subtitle above a grouped form. General pushes the **Music Behavior**
   subscreen in the same window with a back chevron beside the title. The window is 740 pt
   wide (232 pt sidebar + 508 pt detail pane), matching System Settings, and fills the
-  available screen height minus a 1 pt inset like System Settings; long General content and
-  paused-app lists scroll inside the fixed detail pane. The sidebar material extends under
+  available screen height minus a 1 pt inset like System Settings; long General content,
+  paused-app lists and short-screen Trackpad content scroll inside the fixed detail pane.
+  The sidebar material extends under
   the titlebar via a full-size content view. Shared `AppIcon` / `MiddleAppPicker` helpers back the middle-app
   controls in the Media and Trackpad panes, and the Trackpad pane hosts the interactive
   `TrackpadConfiguratorView`. See [Settings flow](settings-flow.md) for the sidebar search

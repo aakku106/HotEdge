@@ -297,7 +297,9 @@ struct SettingsTabContent: View {
     // MARK: - Trackpad
 
     private var trackpadForm: some View {
-        TrackpadConfiguratorView(store: store, initialRegion: initialRegion)
+        ScrollView(.vertical) {
+            TrackpadConfiguratorView(store: store, initialRegion: initialRegion)
+        }
     }
 
     // MARK: - Edges

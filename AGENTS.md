@@ -55,7 +55,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 346 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 347 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -145,7 +145,8 @@ no third-party dependencies.
   a 232 pt sidebar grouped under Gestures and App with colored icon rows and a pane search
   field, plus a 508 pt detail pane with a large title and subtitle; the window fills the
   available screen height minus a 1 pt inset like System Settings, with long General
-  content and paused-app lists scrolling inside the fixed detail pane. The panes
+  content, paused-app lists and short-screen Trackpad content scrolling inside the fixed
+  detail pane. The panes
   are **Trackpad**, **Edges**, **Corners**, **Media**, **Behavior** and **General**.
   General includes an **About HotEdge** section with version, creator, license, repository
   and manual update links. The General pane has a **Music Behavior** row that pushes the
