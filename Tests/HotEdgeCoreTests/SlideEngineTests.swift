@@ -504,7 +504,6 @@ final class SlideEngineTests: XCTestCase {
                     $0.rightEdge = action
                     $0.topEdge = action
                     $0.bottomEdge = action
-                    $0.tapToPlayEnabled = true
                 }
                 engine.process(singleFinger(at: 0.0, x: edge.start.0, y: edge.start.1))
                 engine.process(singleFinger(at: 0.02, x: edge.end.0, y: edge.end.1))
@@ -523,7 +522,6 @@ final class SlideEngineTests: XCTestCase {
     func testOneFingerCornerDoubleTapTriggersActionWhileMiddleEdgeLaunchesApp() {
         let (engine, recorder) = makeEngine {
             $0.leftEdge = .media
-            $0.tapToPlayEnabled = true
         }
 
         // One-finger double-tap in the top-right corner runs its action.
@@ -1020,19 +1018,14 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertTrue(mediaRecorder.cornerActions.isEmpty)
     }
 
-    func testDoubleTapMediaOnNonBottomEdgePlaysOrPauses() {
+    func testDoubleTapMediaEdgeDoesNotPlayOrPause() {
         let (engine, recorder) = makeEngine {
             $0.leftEdge = .media
-            $0.tapToPlayEnabled = true
             $0.leftMiddleEnabled = false
         }
 
-        for index in 0..<2 {
-            let base = Double(index) * 0.2
-            engine.process(frame(at: base + 0.00, x: 0.05, y: 0.5))
-            engine.process(frame(at: base + 0.05, x: 0.05, y: 0.5, touching: false))
-        }
-        XCTAssertEqual(recorder.commands, [.playPause])
+        doubleTapMediaEdge(engine, at: 0.0)
+        XCTAssertTrue(recorder.commands.isEmpty)
         XCTAssertTrue(recorder.middleApps.isEmpty)
     }
 
@@ -1206,10 +1199,9 @@ final class SlideEngineTests: XCTestCase {
         XCTAssertTrue(recorder.middleApps.isEmpty)
     }
 
-    func testMiddleAppTakesPrecedenceOverMediaDoubleTap() {
+    func testMiddleAppDoubleTapOnMediaEdgeOpensAppWithoutPlayPause() {
         let (engine, recorder) = makeEngine {
             $0.leftEdge = .media
-            $0.tapToPlayEnabled = true
         }
 
         for index in 0..<2 {
@@ -1283,22 +1275,6 @@ final class SlideEngineTests: XCTestCase {
         typing = false
         doubleTapMiddle(engine, at: 1.0, edge: .right)
         XCTAssertEqual(recorder.middleApps, [.safari])
-    }
-
-    func testTypingCooldownSuppressesMediaDoubleTapPlayPause() {
-        var typing = true
-        let (engine, recorder) = makeEngine({
-            $0.leftEdge = .media
-            $0.leftMiddleEnabled = false
-            $0.tapToPlayEnabled = true
-        }, isTyping: { typing })
-
-        doubleTapMediaEdge(engine, at: 0.0)
-        XCTAssertTrue(recorder.commands.isEmpty)
-
-        typing = false
-        doubleTapMediaEdge(engine, at: 1.0)
-        XCTAssertEqual(recorder.commands, [.playPause])
     }
 
     func testTypingCooldownSuppressesThreeFingerTap() {

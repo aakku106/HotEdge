@@ -33,7 +33,6 @@ public struct EngineConfiguration: Equatable, Sendable {
     public var rightMiddleEnabled: Bool = true
     public var topMiddleEnabled: Bool = true
     public var bottomMiddleEnabled: Bool = true
-    public var tapToPlayEnabled: Bool = false
     public var fineControlWithModifiers: Bool = true
     public var preciseSliding: Bool = false
     public var tripleTapEnabled: Bool = true
@@ -207,7 +206,6 @@ public final class SlideEngine {
         var emittedLevel: Double
         var lastStep: Int
         var consumed: Bool
-        var tapBlocked: Bool
         var lostFrames: Int
     }
 
@@ -216,7 +214,6 @@ public final class SlideEngine {
     private var slidingID: Int32?
     /// Where the holding finger started.
     private var holdStart: CGPoint?
-    private var lastMediaTap: TimeInterval = -10
 
     // One-finger corner double-tap
     private var cornerTap: CornerTapCandidate?
@@ -282,9 +279,9 @@ public final class SlideEngine {
             processMiddleTap(frame, config: config)
         }
 
-        // Every edge slide/swipe gesture uses two fingers, even during typing
-        // cooldown; only the tap-based play/pause on a Media edge is blocked.
-        processEdgeGesture(frame, config: config, tapSuppressed: tapSuppressed)
+        // Every edge slide/swipe gesture uses two fingers and still works
+        // during typing cooldown.
+        processEdgeGesture(frame, config: config)
     }
 
     /// Drops any in-flight gesture (e.g. the app was disabled or paused).
@@ -309,7 +306,6 @@ public final class SlideEngine {
         tapStartPoints.removeAll()
         tapSpoiled = false
         tapMaxMove = 0
-        lastMediaTap = -10
         lastTapTime = -10
     }
 
@@ -320,14 +316,12 @@ public final class SlideEngine {
     /// enabled edge.
     private func processEdgeGesture(
         _ frame: TouchFrame,
-        config: EngineConfiguration,
-        tapSuppressed: Bool
+        config: EngineConfiguration
     ) {
         let active = frame.activeContacts
 
         // A slide is already going: keep following the same finger.
         if var current = gesture, let id = slidingID {
-            if tapSuppressed { current.tapBlocked = true }
             if active.count > 2 {
                 // Three or more fingers is a system gesture, so stop.
                 cancel(current)
@@ -340,7 +334,7 @@ public final class SlideEngine {
                 // The sliding finger lifted, or the trackpad dropped a frame.
                 current.lostFrames += 1
                 if !current.moved || current.lostFrames > 5 || frame.timestamp - current.lastSeen > 0.12 {
-                    finish(current, at: frame.timestamp, config: config)
+                    finish(current, config: config)
                     gesture = nil
                     slidingID = nil
                 } else {
@@ -400,8 +394,7 @@ public final class SlideEngine {
         begin(
             point: CGPoint(x: edgeFinger.x, y: edgeFinger.y),
             now: frame.timestamp,
-            config: config,
-            tapSuppressed: tapSuppressed
+            config: config
         )
     }
 
@@ -410,8 +403,7 @@ public final class SlideEngine {
     private func begin(
         point: CGPoint,
         now: TimeInterval,
-        config: EngineConfiguration,
-        tapSuppressed: Bool
+        config: EngineConfiguration
     ) {
         let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
         let fine = isFine(config: config)
@@ -423,8 +415,7 @@ public final class SlideEngine {
                 now: now,
                 level: 0,
                 fine: fine,
-                config: config,
-                tapBlocked: tapSuppressed
+                config: config
             )
             return
         }
@@ -436,8 +427,7 @@ public final class SlideEngine {
                 now: now,
                 level: 0,
                 fine: fine,
-                config: config,
-                tapBlocked: tapSuppressed
+                config: config
             )
             return
         }
@@ -452,8 +442,7 @@ public final class SlideEngine {
                 now: now,
                 level: level,
                 fine: fine,
-                config: config,
-                tapBlocked: tapSuppressed
+                config: config
             )
         case .seek:
             gesture = makeGesture(
@@ -462,8 +451,7 @@ public final class SlideEngine {
                 now: now,
                 level: 0,
                 fine: fine,
-                config: config,
-                tapBlocked: tapSuppressed
+                config: config
             )
         case .media:
             log?(String(format: "%@ media touch at (%.2f,%.2f)", edge.rawValue, point.x, point.y))
@@ -473,8 +461,7 @@ public final class SlideEngine {
                 now: now,
                 level: 0,
                 fine: fine,
-                config: config,
-                tapBlocked: tapSuppressed
+                config: config
             )
         }
     }
@@ -568,30 +555,15 @@ public final class SlideEngine {
         }
     }
 
-    private func finish(_ gesture: Gesture, at now: TimeInterval, config: EngineConfiguration) {
-        let duration = now - gesture.startTime
-        let travel = hypot(gesture.lastX - gesture.startX, gesture.lastY - gesture.startY)
-        let isTap = !gesture.moved && duration < 0.4 && travel < 0.03
-
+    private func finish(_ gesture: Gesture, config: EngineConfiguration) {
         switch gesture.kind {
         case let .level(target, _, _):
             if gesture.moved {
                 delegate?.slideEngine(self, didEndSlide: target, level: gesture.emittedLevel)
             }
 
-        case let .media(edge):
-            // An enabled middle-edge app owns double-taps in its middle region;
-            // Media play/pause remains when that app switch is off.
-            let start = CGPoint(x: gesture.startX, y: gesture.startY)
-            let middleAppOwnsTap = middleAppTakesPrecedence(at: start, on: edge, config: config)
-            if isTap, config.tapToPlayEnabled, !middleAppOwnsTap, !gesture.tapBlocked {
-                if now - lastMediaTap < 0.45 {
-                    lastMediaTap = -10
-                    delegate?.slideEngine(self, didRecognize: .playPause)
-                } else {
-                    lastMediaTap = now
-                }
-            }
+        case .media:
+            break
 
         case let .scrub(edge):
             if gesture.moved {
@@ -778,18 +750,6 @@ public final class SlideEngine {
         }
     }
 
-    /// True when the point sits in an edge's middle region whose app launch is
-    /// enabled, so the legacy Media double-tap must not also fire.
-    private func middleAppTakesPrecedence(
-        at point: CGPoint,
-        on edge: Edge,
-        config: EngineConfiguration
-    ) -> Bool {
-        guard config.enabledMiddleApp(for: edge) != nil else { return false }
-        let geometry = EdgeGeometry(edgeWidth: config.edgeWidth, bottomQuarterOnly: config.bottomQuarterOnly)
-        return geometry.middleEdge(at: point) == edge
-    }
-
     // MARK: - Three-finger tap
 
     /// One quick tap with three fingers at once, anywhere on the trackpad,
@@ -857,8 +817,7 @@ public final class SlideEngine {
         now: TimeInterval,
         level: Double,
         fine: Bool,
-        config: EngineConfiguration,
-        tapBlocked: Bool
+        config: EngineConfiguration
     ) -> Gesture {
         let steps = fine ? 64.0 : 16.0
         return Gesture(
@@ -873,7 +832,6 @@ public final class SlideEngine {
             emittedLevel: (level * steps).rounded() / steps,
             lastStep: Int((level * steps).rounded()),
             consumed: false,
-            tapBlocked: tapBlocked,
             lostFrames: 0
         )
     }

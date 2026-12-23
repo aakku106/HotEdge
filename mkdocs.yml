@@ -89,6 +89,7 @@ nav:
       - Development setup: developer/setup.md
       - Architecture: developer/architecture.md
       - Pause flow: developer/pause-flow.md
+      - Settings flow: developer/settings-flow.md
       - Testing: developer/testing.md
       - Debugging: developer/debugging.md
       - Releasing: developer/releasing.md

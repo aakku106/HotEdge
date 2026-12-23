@@ -30,8 +30,8 @@ trackpad use is ignored, apart from corner and edge-middle double-taps.
 | Anywhere | Play / pause | One three-finger tap |
 
 Every edge can be assigned any action (Volume, Brightness, Seek or Media) in
-**Settings → Edges** or **Settings → Exp**, and switched on or off independently in
-**Settings → Exp**.
+**Settings → Edges** or **Settings → Trackpad**, and switched on or off independently in
+**Settings → Trackpad**.
 
 ## Edge actions
 
@@ -42,7 +42,7 @@ Volume and brightness on the top or bottom edges increase left to right; on the 
 right edges they increase as you slide upward.
 
 Hold **⇧⌥** while sliding for finer steps when **Fine Control with ⇧⌥** is on. Turn on
-**Precise Sliding** in **Settings → Feel** to always use finer steps. Normal steps are 1/16
+**Precise Sliding** in **Settings → Behavior** to always use finer steps. Normal steps are 1/16
 of the range; fine steps are 1/64.
 
 ### Seek
@@ -60,9 +60,8 @@ On an edge assigned to Media, swipe with two fingers along the edge — left or 
 top or bottom edge, up or down on a side edge — to skip to the next or previous track.
 Turn on **Reverse Swipe** in **Settings → Media** to flip that direction.
 
-Double-tap the edge to play or pause when **Tap to Play/Pause** is on. If an edge's middle
-app is enabled, it owns double-taps in that region instead and launches the app; turn the
-middle app switch off to get play/pause back.
+Edge double-taps are reserved for opening apps (see Edge middle double-taps below); use
+the three-finger tap to play or pause.
 
 Next and previous send the same media keys as a keyboard, so they work with players that
 respond to those keys, including Music, Spotify and browser players.
@@ -84,16 +83,13 @@ Defaults:
 | Right middle | Safari |
 
 Choose an app and switch each edge's middle double-tap on or off in **Settings → Media →
-Edge Middle Double-Taps**, or select an edge in **Settings → Exp**.
-
-An enabled middle app takes priority over double-tap play/pause on a Media edge. Turn the
-middle app switch off for that edge if you want double-tap play/pause there.
+Edge Middle Double-Taps**, or select an edge in **Settings → Trackpad**.
 
 ## Corner double-taps
 
 Double-tap a corner with **one finger** to run its action. Corners are separate from the
-two-finger edge gestures and can be switched on or off individually in **Settings → Media →
-Corner Double-Taps**, or in **Settings → Exp**.
+two-finger edge gestures and can be switched on or off individually in **Settings →
+Corners → Corner Double-Taps**, or in **Settings → Trackpad**.
 
 | Corner | Default action |
 | --- | --- |
@@ -117,7 +113,7 @@ Tap once with three fingers anywhere on the trackpad to play or pause. Toggle th
 
 ## Fine control, cursor and haptics
 
-Use **Settings → Feel** to tune how gestures feel:
+Use **Settings → Behavior** to tune how gestures feel:
 
 - **Freeze Cursor** keeps the pointer still while you slide along an edge.
 - **Precise Sliding** uses fine 1/64 steps instead of the normal 1/16 steps.
@@ -128,12 +124,11 @@ Use **Settings → Feel** to tune how gestures feel:
 ## Tap protection after typing
 
 After a key press, HotEdge ignores accidental **corner double-taps**, **edge-middle
-double-taps**, **Media double-tap play/pause** and **three-finger taps** for the configured
-cooldown (1 second / 1000 ms by default). Contacts held through typing are ineligible for
-taps until they lift.
+double-taps** and **three-finger taps** for the configured cooldown (1 second / 1000 ms by
+default). Contacts held through typing are ineligible for taps until they lift.
 
 Two-finger edge slides still work during the cooldown. Adjust **Typing Tap Protection** from
-Off up to 1.5 seconds in **Settings → Feel**.
+Off up to 1.5 seconds in **Settings → Behavior**.
 
 ## Pausing gestures
 

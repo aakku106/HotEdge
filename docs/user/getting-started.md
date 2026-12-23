@@ -87,6 +87,6 @@ from the XHotEdge developer build.
 
 - [Learn the gestures](gestures.md) — the two-finger model, edge actions, double-taps and
   tap protection.
-- [Configure Settings](settings.md) — every tab and option.
+- [Configure Settings](settings.md) — every pane and option.
 - [Privacy and permissions](privacy.md) — what HotEdge reads and what stays on your Mac.
 - [Troubleshooting](troubleshooting.md) — fixes for common questions.

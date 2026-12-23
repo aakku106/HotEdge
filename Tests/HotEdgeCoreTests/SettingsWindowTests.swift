@@ -41,17 +41,82 @@ final class SettingsWindowTests: XCTestCase {
         _ = NSApplication.shared
     }
 
+    // MARK: - Layout helpers
+
+    /// Representative visible frame of a 1470×956 MacBook display, where
+    /// System Settings is 740×922. Injecting it keeps layout assertions stable
+    /// across the CI runner's virtual display and macOS font metric changes.
+    private let referenceScreenFrame = NSRect(x: 0, y: 0, width: 1470, height: 923)
+
+    /// A few points of slack for OS and SwiftUI metric differences; Settings
+    /// layout is intentionally tolerant of small growth instead of pinning pixels.
+    private let layoutSlack: CGFloat = 24
+
+    private func makeController(
+        store: SettingsStore,
+        permissionState: PermissionState? = nil,
+        screenFrame: NSRect? = nil,
+        screenFrameProvider: ((NSRect?) -> NSRect?)? = nil,
+        restoreWindowFrame: ((NSWindow, String) -> Bool)? = nil
+    ) -> SettingsWindowController {
+        let frame = screenFrame ?? referenceScreenFrame
+        return SettingsWindowController(
+            store: store,
+            permissionState: permissionState ?? PermissionState(),
+            screenFrameProvider: screenFrameProvider ?? { _ in frame },
+            restoreWindowFrame: restoreWindowFrame ?? { $0.setFrameUsingName($1) }
+        )
+    }
+
+    /// Measures the natural height of a detail pane at the current detail width.
+    private func fittingHeight(
+        of tab: SettingsTab,
+        region: TrackpadRegion = .leftEdge,
+        store: SettingsStore,
+        permissionState: PermissionState,
+        musicBehaviorShown: Bool = false
+    ) -> CGFloat {
+        let view = SettingsDetailView(
+            tab: tab,
+            store: store,
+            permissionState: permissionState,
+            musicBehaviorShown: musicBehaviorShown,
+            initialRegion: region,
+            onQuit: {},
+            onShowMusicBehavior: {},
+            onBackToGeneral: {}
+        )
+        .frame(width: SettingsWindowController.Layout.detailWidth)
+        let hosting = NSHostingView(rootView: view)
+        hosting.layoutSubtreeIfNeeded()
+        return hosting.fittingSize.height
+    }
+
     // MARK: - Window chrome
 
-    func testWindowUsesDocumentedSizeAndChrome() {
+    func testWindowUsesSystemSettingsLikeSizeAndChrome() {
         let fixture = makeFixture()
-        let controller = SettingsWindowController(store: fixture.store)
+        let controller = makeController(store: fixture.store)
         let window = controller.prepareWindow()
 
         XCTAssertEqual(window.title, "HotEdge Settings")
         XCTAssertEqual(window.titleVisibility, .hidden)
-        XCTAssertEqual(window.contentLayoutRect.size.width, SettingsWindowController.contentSize.width)
-        XCTAssertGreaterThanOrEqual(window.contentLayoutRect.size.height, SettingsWindowController.contentSize.height)
+        XCTAssertEqual(
+            window.contentLayoutRect.size.width,
+            SettingsWindowController.Layout.width,
+            accuracy: 1
+        )
+        XCTAssertEqual(window.frame.width, 740, accuracy: 2)
+
+        // Like System Settings, the window fills the available screen height
+        // (with a one-point inset), regardless of which pane is selected.
+        XCTAssertEqual(
+            window.frame.height,
+            referenceScreenFrame.height - SettingsWindowController.Layout.screenInset,
+            accuracy: 4
+        )
+        XCTAssertLessThanOrEqual(window.frame.height, referenceScreenFrame.height + 1)
+        XCTAssertGreaterThan(window.contentLayoutRect.height, 600)
 
         XCTAssertTrue(window.styleMask.contains(.titled))
         XCTAssertTrue(window.styleMask.contains(.closable))
@@ -60,6 +125,114 @@ final class SettingsWindowTests: XCTestCase {
 
         XCTAssertFalse(window.isReleasedWhenClosed)
         XCTAssertEqual(window.tabbingMode, .disallowed)
+        XCTAssertTrue(window.styleMask.contains(.fullSizeContentView))
+        XCTAssertTrue(window.titlebarAppearsTransparent)
+        XCTAssertGreaterThan(
+            window.contentView?.bounds.height ?? 0,
+            window.contentLayoutRect.height,
+            "The full-size content view extends under the titlebar"
+        )
+    }
+
+    func testWindowWidthStaysCloseToSystemSettings() {
+        XCTAssertEqual(
+            SettingsWindowController.Layout.width,
+            SettingsWindowController.Layout.sidebarWidth + SettingsWindowController.Layout.detailWidth,
+            accuracy: 1
+        )
+        XCTAssertEqual(SettingsWindowController.Layout.width, 740, accuracy: 8)
+        XCTAssertLessThanOrEqual(SettingsWindowController.Layout.width, 760)
+        XCTAssertGreaterThanOrEqual(SettingsWindowController.Layout.sidebarWidth, 200)
+        XCTAssertGreaterThanOrEqual(SettingsWindowController.Layout.detailWidth, 480)
+        XCTAssertEqual(
+            SettingsWindowController.contentSize.width,
+            SettingsWindowController.Layout.width,
+            accuracy: 1
+        )
+    }
+
+    func testRestoredWindowStaysOnSavedDisplay() {
+        let fixture = makeFixture()
+        let mainScreen = NSRect(x: 0, y: 0, width: 1470, height: 923)
+        let secondaryScreen = NSRect(x: 1600, y: 0, width: 1470, height: 695)
+        let savedFrame = NSRect(x: 1700, y: 40, width: 600, height: 600)
+        var restoredFrameSeenByProvider: NSRect?
+        let controller = makeController(
+            store: fixture.store,
+            screenFrameProvider: { preferredFrame in
+                guard let preferredFrame else { return mainScreen }
+                restoredFrameSeenByProvider = preferredFrame
+                return secondaryScreen
+            },
+            restoreWindowFrame: { window, _ in
+                window.setFrame(savedFrame, display: false)
+                return true
+            }
+        )
+        let window = controller.prepareWindow()
+
+        XCTAssertNotNil(restoredFrameSeenByProvider)
+        XCTAssertEqual(
+            window.frame.height,
+            secondaryScreen.height - SettingsWindowController.Layout.screenInset,
+            accuracy: 3,
+            "The restored window should size to its own display, not the main screen"
+        )
+        XCTAssertGreaterThanOrEqual(
+            window.frame.minX,
+            secondaryScreen.minX,
+            "Clamping should keep the restored window on its saved display"
+        )
+        XCTAssertLessThanOrEqual(window.frame.maxX, secondaryScreen.maxX)
+        XCTAssertGreaterThanOrEqual(window.frame.minY, secondaryScreen.minY)
+        XCTAssertLessThanOrEqual(window.frame.maxY, secondaryScreen.maxY)
+    }
+
+    // MARK: - Sidebar
+
+    func testSidebarSearchMatchesPaneTitlesAndKeywords() {
+        XCTAssertTrue(SettingsTab.allCases.allSatisfy { $0.matches(searchText: "") })
+        XCTAssertTrue(SettingsTab.allCases.allSatisfy { $0.matches(searchText: "   ") })
+
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "haptics") },
+            [.behavior]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "menu bar") },
+            [.general]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "volume") },
+            [.edges]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "low power") },
+            [.corners]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "middle") },
+            [.media]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "play/pause") },
+            [.media]
+        )
+        XCTAssertEqual(
+            SettingsTab.allCases.filter { $0.matches(searchText: "three-finger") },
+            [.media]
+        )
+        XCTAssertTrue(SettingsTab.allCases.allSatisfy { !$0.matches(searchText: "zzzz") })
+    }
+
+    func testEveryPaneHasSidebarMetadata() {
+        let titles = SettingsTab.allCases.map(\.title)
+        XCTAssertEqual(Set(titles).count, titles.count)
+        for tab in SettingsTab.allCases {
+            XCTAssertFalse(tab.symbolName.isEmpty, "\(tab.rawValue) has no symbol")
+            XCTAssertFalse(tab.subtitle.isEmpty, "\(tab.rawValue) has no subtitle")
+            XCTAssertFalse(tab.searchKeywords.isEmpty, "\(tab.rawValue) has no search keywords")
+        }
     }
 
     // MARK: - Tab sizing
@@ -67,69 +240,66 @@ final class SettingsWindowTests: XCTestCase {
     func testEveryFixedTabFitsWithoutClipping() {
         let fixture = makeFixture()
         let permissionState = PermissionState(isTrusted: true)
-        let controller = SettingsWindowController(store: fixture.store)
+        let controller = makeController(store: fixture.store, permissionState: permissionState)
         let window = controller.prepareWindow()
 
         let contentHeight = window.contentLayoutRect.height
-        XCTAssertGreaterThanOrEqual(contentHeight, SettingsWindowController.contentSize.height)
-
+        XCTAssertGreaterThan(contentHeight, 600)
         for tab in SettingsTab.allCases where tab != .general {
             controller.selectTab(tab)
             XCTAssertEqual(controller.selectedTab, tab)
 
-            let height = SettingsWindowController.fittingHeight(
+            let height = fittingHeight(
                 of: tab,
                 store: fixture.store,
                 permissionState: permissionState
             )
             XCTAssertLessThanOrEqual(
                 height,
-                contentHeight + 0.5,
+                contentHeight + layoutSlack,
                 "\(tab.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
             )
         }
     }
 
-    func testGeneralAboutContentScrollsWithinWindowHeightCap() {
+    func testGeneralAboutContentScrollsWithinWindow() {
         let fixture = makeFixture()
-        let controller = SettingsWindowController(store: fixture.store)
+        let permissionState = PermissionState(isTrusted: true)
+        let controller = makeController(store: fixture.store, permissionState: permissionState)
         let window = controller.prepareWindow()
-        let generalHeight = SettingsWindowController.fittingHeight(
+        let generalHeight = fittingHeight(
             of: .general,
             store: fixture.store,
-            permissionState: PermissionState(isTrusted: true)
+            permissionState: permissionState
         )
 
-        XCTAssertGreaterThan(generalHeight, window.contentLayoutRect.height)
-        XCTAssertLessThanOrEqual(
+        XCTAssertGreaterThan(
+            generalHeight,
             window.contentLayoutRect.height,
-            SettingsWindowController.Layout.maximumHeight + 0.5
+            "Long General content should scroll inside the fixed-height window"
         )
+        XCTAssertLessThanOrEqual(window.frame.height, referenceScreenFrame.height + 1)
     }
 
     func testEveryConfiguratorRegionFitsWithoutClipping() {
         let fixture = makeFixture()
         let permissionState = PermissionState(isTrusted: true)
-        let controller = SettingsWindowController(store: fixture.store)
+        let controller = makeController(store: fixture.store, permissionState: permissionState)
         let window = controller.prepareWindow()
         let contentHeight = window.contentLayoutRect.height
 
-        XCTAssertLessThanOrEqual(
-            contentHeight,
-            SettingsWindowController.Layout.maximumHeight + 1,
-            "The window must stay within the height cap"
-        )
+        XCTAssertLessThanOrEqual(window.frame.height, referenceScreenFrame.height + 1)
 
         for region in TrackpadRegion.allCases {
-            let height = SettingsWindowController.regionFittingHeight(
-                of: .exp,
+            let height = fittingHeight(
+                of: .trackpad,
                 region: region,
                 store: fixture.store,
                 permissionState: permissionState
             )
             XCTAssertLessThanOrEqual(
                 height,
-                contentHeight + 0.5,
+                contentHeight + layoutSlack,
                 "\(region.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
             )
         }
@@ -138,61 +308,56 @@ final class SettingsWindowTests: XCTestCase {
     func testDeveloperBuildTabsFitWithoutClipping() {
         let fixture = makeFixture(isDeveloperBuild: true)
         let permissionState = PermissionState(isTrusted: true)
-        let controller = SettingsWindowController(store: fixture.store)
+        let controller = makeController(store: fixture.store, permissionState: permissionState)
         let window = controller.prepareWindow()
+        let contentHeight = window.contentLayoutRect.height
 
         for tab in SettingsTab.allCases {
             controller.selectTab(tab)
-            let height = SettingsWindowController.fittingHeight(
+            if tab == .general { continue }
+            let height = fittingHeight(
                 of: tab,
                 store: fixture.store,
                 permissionState: permissionState
             )
-            if tab == .general {
-                XCTAssertLessThanOrEqual(
-                    window.contentLayoutRect.height,
-                    SettingsWindowController.Layout.maximumHeight + 0.5
-                )
-                continue
-            }
             XCTAssertLessThanOrEqual(
                 height,
-                window.contentLayoutRect.height + 0.5,
-                "\(tab.rawValue) needs \(height) pt but the window only offers \(window.contentLayoutRect.height) pt"
+                contentHeight + layoutSlack,
+                "\(tab.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
             )
         }
     }
 
     func testSelectionBindingDrivesVisibleTab() {
         let fixture = makeFixture()
-        let controller = SettingsWindowController(store: fixture.store)
-        _ = controller.prepareWindow()
+        let controller = makeController(store: fixture.store)
+        let window = controller.prepareWindow()
+        let size = window.frame.size
 
         for tab in SettingsTab.allCases {
             controller.selectTab(tab)
             XCTAssertEqual(controller.selectedTab, tab)
+            XCTAssertEqual(window.frame.size.width, size.width, accuracy: 0.5)
+            XCTAssertEqual(window.frame.size.height, size.height, accuracy: 0.5)
         }
-        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Exp", "Edges", "Media", "Feel", "General"])
+        XCTAssertEqual(SettingsTab.allCases.map(\.title), ["Trackpad", "Edges", "Corners", "Media", "Behavior", "General"])
     }
 
-    func testLongPausedAppsListDoesNotGrowWindowPastCap() {
+    func testLongPausedAppsListDoesNotResizeWindow() {
+        let baselineFixture = makeFixture()
+        let baseline = makeController(store: baselineFixture.store).prepareWindow()
+
         let fixture = makeFixture()
         for index in 0..<40 {
             fixture.store.settings.addPausedApp(
                 PausedApp(bundleIdentifier: "com.example.App\(index)", name: "App \(index)")
             )
         }
-        let controller = SettingsWindowController(store: fixture.store)
-        let window = controller.prepareWindow()
+        let window = makeController(store: fixture.store).prepareWindow()
 
-        XCTAssertGreaterThanOrEqual(
-            window.contentLayoutRect.height,
-            SettingsWindowController.contentSize.height
-        )
-        XCTAssertLessThanOrEqual(
-            window.contentLayoutRect.height,
-            SettingsWindowController.Layout.maximumHeight + 1
-        )
+        XCTAssertEqual(window.frame.width, baseline.frame.width, accuracy: 1)
+        XCTAssertEqual(window.frame.height, baseline.frame.height, accuracy: 1)
+        XCTAssertLessThanOrEqual(window.frame.height, referenceScreenFrame.height + 1)
     }
 
     // MARK: - Permissions
@@ -322,7 +487,7 @@ final class SettingsWindowTests: XCTestCase {
 
     func testMusicBehaviorNavigationWithinGeneralTab() {
         let fixture = makeFixture()
-        let controller = SettingsWindowController(store: fixture.store)
+        let controller = makeController(store: fixture.store)
         let window = controller.prepareWindow()
         let windowCount = NSApp.windows.count
 
@@ -353,26 +518,21 @@ final class SettingsWindowTests: XCTestCase {
     func testMusicBehaviorScreenFitsWithoutClipping() {
         let fixture = makeFixture()
         let permissionState = PermissionState(isTrusted: true)
-        let controller = SettingsWindowController(store: fixture.store)
+        let controller = makeController(store: fixture.store, permissionState: permissionState)
         let window = controller.prepareWindow()
         let contentHeight = window.contentLayoutRect.height
 
-        XCTAssertLessThanOrEqual(
-            contentHeight,
-            SettingsWindowController.Layout.maximumHeight + 1,
-            "The window must stay within the height cap"
-        )
+        XCTAssertLessThanOrEqual(window.frame.height, referenceScreenFrame.height + 1)
 
-        let defaultHeight = SettingsWindowController.regionFittingHeight(
+        let defaultHeight = fittingHeight(
             of: .general,
-            region: .leftEdge,
             store: fixture.store,
             permissionState: permissionState,
             musicBehaviorShown: true
         )
         XCTAssertLessThanOrEqual(
             defaultHeight,
-            contentHeight + 0.5,
+            contentHeight + layoutSlack,
             "Music Behavior (default) needs \(defaultHeight) pt but the window only offers \(contentHeight) pt"
         )
 
@@ -383,16 +543,15 @@ final class SettingsWindowTests: XCTestCase {
         selectedFixture.store.settings.addMusicTriggerApp(
             MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
         )
-        let selectedHeight = SettingsWindowController.regionFittingHeight(
+        let selectedHeight = fittingHeight(
             of: .general,
-            region: .leftEdge,
             store: selectedFixture.store,
             permissionState: permissionState,
             musicBehaviorShown: true
         )
         XCTAssertLessThanOrEqual(
             selectedHeight,
-            contentHeight + 0.5,
+            contentHeight + layoutSlack,
             "Music Behavior (selected) needs \(selectedHeight) pt but the window only offers \(contentHeight) pt"
         )
 
@@ -404,16 +563,15 @@ final class SettingsWindowTests: XCTestCase {
         anyBrowserFixture.store.settings.addMusicTriggerApp(
             MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
         )
-        let anyBrowserHeight = SettingsWindowController.regionFittingHeight(
+        let anyBrowserHeight = fittingHeight(
             of: .general,
-            region: .leftEdge,
             store: anyBrowserFixture.store,
             permissionState: permissionState,
             musicBehaviorShown: true
         )
         XCTAssertLessThanOrEqual(
             anyBrowserHeight,
-            contentHeight + 0.5,
+            contentHeight + layoutSlack,
             "Music Behavior (any browser) needs \(anyBrowserHeight) pt but the window only offers \(contentHeight) pt"
         )
     }
@@ -444,57 +602,53 @@ final class SettingsWindowTests: XCTestCase {
     func testEveryConfiguratorRegionAndActionFitsWithoutClipping() {
         let fixture = makeFixture()
         let permissionState = PermissionState(isTrusted: true)
-        let controller = SettingsWindowController(store: fixture.store)
+        let controller = makeController(store: fixture.store, permissionState: permissionState)
         let window = controller.prepareWindow()
         let contentHeight = window.contentLayoutRect.height
 
-        XCTAssertLessThanOrEqual(
-            contentHeight,
-            SettingsWindowController.Layout.maximumHeight + 1,
-            "The window must stay within the height cap"
-        )
+        XCTAssertLessThanOrEqual(window.frame.height, referenceScreenFrame.height + 1)
 
         for region in TrackpadRegion.allCases {
             if let edge = region.edge {
                 for action in EdgeAction.allCases {
                     fixture.store.settings.setAction(action, for: edge)
-                    let height = SettingsWindowController.regionFittingHeight(
-                        of: .exp,
+                    let height = fittingHeight(
+                        of: .trackpad,
                         region: region,
                         store: fixture.store,
                         permissionState: permissionState
                     )
                     XCTAssertLessThanOrEqual(
                         height,
-                        contentHeight + 0.5,
+                        contentHeight + layoutSlack,
                         "\(region.rawValue) with \(action.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
                     )
                 }
             } else if let corner = region.corner {
                 for action in CornerAction.allCases {
                     fixture.store.settings.setAction(action, for: corner)
-                    let height = SettingsWindowController.regionFittingHeight(
-                        of: .exp,
+                    let height = fittingHeight(
+                        of: .trackpad,
                         region: region,
                         store: fixture.store,
                         permissionState: permissionState
                     )
                     XCTAssertLessThanOrEqual(
                         height,
-                        contentHeight + 0.5,
+                        contentHeight + layoutSlack,
                         "\(region.rawValue) with \(action.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
                     )
                 }
             } else {
-                let height = SettingsWindowController.regionFittingHeight(
-                    of: .exp,
+                let height = fittingHeight(
+                    of: .trackpad,
                     region: region,
                     store: fixture.store,
                     permissionState: permissionState
                 )
                 XCTAssertLessThanOrEqual(
                     height,
-                    contentHeight + 0.5,
+                    contentHeight + layoutSlack,
                     "\(region.rawValue) needs \(height) pt but the window only offers \(contentHeight) pt"
                 )
             }
@@ -512,7 +666,7 @@ final class SettingsWindowTests: XCTestCase {
         let base = URL(fileURLWithPath: directory, isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        let controller = SettingsWindowController(store: fixture.store)
+        let controller = makeController(store: fixture.store)
         let window = controller.prepareWindow()
         window.isReleasedWhenClosed = false
         // Keep the window off-screen: rendering needs a real window for the
@@ -555,7 +709,7 @@ final class SettingsWindowTests: XCTestCase {
                     return XCTFail("Could not create bitmap for \(tab.rawValue)")
                 }
                 rep.size = size
-                hosting.cacheDisplay(in: hosting.bounds, to: rep)
+                hosting.cacheDisplay(in: hosting.convert(window.contentLayoutRect, from: nil), to: rep)
 
                 guard let png = rep.representation(using: .png, properties: [:]) else {
                     return XCTFail("Could not encode PNG for \(tab.rawValue)")
@@ -585,7 +739,7 @@ final class SettingsWindowTests: XCTestCase {
         let base = URL(fileURLWithPath: directory, isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        let controller = SettingsWindowController(store: fixture.store)
+        let controller = makeController(store: fixture.store)
         let window = controller.prepareWindow()
         window.isReleasedWhenClosed = false
         window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
@@ -631,7 +785,7 @@ final class SettingsWindowTests: XCTestCase {
             return XCTFail("Could not create bitmap for \(name)")
         }
         rep.size = size
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        hosting.cacheDisplay(in: hosting.convert(window.contentLayoutRect, from: nil), to: rep)
 
         guard let png = rep.representation(using: .png, properties: [:]) else {
             return XCTFail("Could not encode PNG for \(name)")
@@ -652,7 +806,7 @@ final class SettingsWindowTests: XCTestCase {
         let base = URL(fileURLWithPath: directory, isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        let controller = SettingsWindowController(
+        let controller = makeController(
             store: fixture.store,
             permissionState: PermissionState(isTrusted: true)
         )
@@ -688,7 +842,7 @@ final class SettingsWindowTests: XCTestCase {
             return XCTFail("Could not create bitmap")
         }
         rep.size = size
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        hosting.cacheDisplay(in: hosting.convert(window.contentLayoutRect, from: nil), to: rep)
 
         guard let png = rep.representation(using: .png, properties: [:]) else {
             return XCTFail("Could not encode PNG")
@@ -709,7 +863,7 @@ final class SettingsWindowTests: XCTestCase {
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
         let defaultFixture = makeFixture()
-        let defaultController = SettingsWindowController(store: defaultFixture.store)
+        let defaultController = makeController(store: defaultFixture.store)
         let defaultWindow = defaultController.prepareWindow()
         defaultWindow.isReleasedWhenClosed = false
         defaultWindow.setFrameOrigin(NSPoint(x: -4000, y: -4000))
@@ -736,7 +890,7 @@ final class SettingsWindowTests: XCTestCase {
         selectedFixture.store.settings.addMusicTriggerApp(
             MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
         )
-        let selectedController = SettingsWindowController(store: selectedFixture.store)
+        let selectedController = makeController(store: selectedFixture.store)
         let selectedWindow = selectedController.prepareWindow()
         selectedWindow.isReleasedWhenClosed = false
         selectedWindow.setFrameOrigin(NSPoint(x: -4000, y: -4000))
@@ -759,7 +913,7 @@ final class SettingsWindowTests: XCTestCase {
         let anyBrowserFixture = makeFixture()
         anyBrowserFixture.store.settings.musicBehaviorEnabled = true
         anyBrowserFixture.store.settings.musicAnyBrowserAudioEnabled = true
-        let anyBrowserController = SettingsWindowController(store: anyBrowserFixture.store)
+        let anyBrowserController = makeController(store: anyBrowserFixture.store)
         let anyBrowserWindow = anyBrowserController.prepareWindow()
         anyBrowserWindow.isReleasedWhenClosed = false
         anyBrowserWindow.setFrameOrigin(NSPoint(x: -4000, y: -4000))

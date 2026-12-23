@@ -57,7 +57,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(settings.fineControlWithModifiers)
         XCTAssertFalse(settings.preciseSliding)
         XCTAssertEqual(settings.hapticStrength, .light)
-        XCTAssertTrue(settings.tapToPlayEnabled)
         XCTAssertTrue(settings.openAtLogin)
         XCTAssertEqual(settings.typingTapCooldown, 1.0)
         XCTAssertTrue(settings.enabled)
@@ -703,6 +702,19 @@ final class SettingsTests: XCTestCase {
         let text = String(decoding: encoded, as: UTF8.self)
         XCTAssertFalse(text.contains("requireModifier"))
         XCTAssertFalse(text.contains("mediaStripOneFinger"))
+    }
+
+    func testRemovedTapToPlaySettingIsIgnoredAndNotEncoded() throws {
+        let json = #"{"tapToPlayEnabled": true, "sensitivity": 1.4}"#
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data(json.utf8))
+
+        var expected = Settings()
+        expected.sensitivity = 1.4
+        XCTAssertEqual(decoded, expected)
+
+        let encoded = try JSONEncoder().encode(decoded)
+        let text = String(decoding: encoded, as: UTF8.self)
+        XCTAssertFalse(text.contains("tapToPlayEnabled"))
     }
 
     func testRemovedAppearanceSettingIsIgnoredAndNotEncoded() throws {

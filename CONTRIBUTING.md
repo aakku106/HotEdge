@@ -84,15 +84,16 @@ open Snapshots
 
 That renders, at 2×, every HUD state (levels, muted, brightness, top-edge seek
 forward/backward, media glyphs and the "Nothing playing" message, light and
-dark) plus every settings tab and the Music Behavior subscreen (default,
+dark) plus every settings pane and the Music Behavior subscreen (default,
 selected-sources and any-browser layouts) in both system appearances. Review the images, then
 commit only what changed.
 
-There are exact layout assertions too — panel 300 × 64, bar at (70, 30, 208 × 4),
-settings content 540 wide with a 515 pt base height (measured height grows when a
-tab needs more, capped at 720 pt), every control on the same trailing
-edge. If you change a metric on purpose, update `HUDMetrics`/`Layout` and the
-expectation together.
+There are layout assertions too — HUD panel 300 × 64 with the bar at (70, 30, 208 × 4);
+settings window 740 pt wide (232 pt sidebar + 508 pt detail pane), filling the available
+screen height like System Settings with long content scrolling, every control on the same
+trailing edge. HUD checks are exact; settings checks inject a reference screen frame and
+allow a small tolerance for OS/font metric differences. If you change a metric on purpose,
+update `HUDMetrics`/`Layout` and the expectations together.
 
 ## Testing the XHotEdge developer build
 
