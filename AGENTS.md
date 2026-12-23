@@ -141,13 +141,11 @@ no third-party dependencies.
   (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
   hides the item with `NSStatusItem.isVisible` while the app keeps running, and
   `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
-  SwiftUI settings window in a System Settings-style sidebar + detail layout (base content
-  760×515: a 220 pt sidebar grouped under Gestures and App with colored icon rows and a
-  pane search field, plus a 540 pt detail pane with a large title and subtitle;
-  `measuredHeight()` measures every Trackpad region across every edge action and every
-  corner action, plus the General Music Behavior subscreen in its default and
-  selected-sources layouts, and may grow if a pane needs more, capped at 720 pt so long
-  General content and paused-app lists scroll instead of stretching the window. The panes
+  SwiftUI settings window in a System Settings-style sidebar + detail layout (740 pt wide:
+  a 232 pt sidebar grouped under Gestures and App with colored icon rows and a pane search
+  field, plus a 508 pt detail pane with a large title and subtitle; the window fills the
+  available screen height minus a 1 pt inset like System Settings, with long General
+  content and paused-app lists scrolling inside the fixed detail pane. The panes
   are **Trackpad**, **Edges**, **Corners**, **Media**, **Behavior** and **General**.
   General includes an **About HotEdge** section with version, creator, license, repository
   and manual update links. The General pane has a **Music Behavior** row that pushes the
@@ -187,7 +185,9 @@ no third-party dependencies.
 - Style: 4-space indent, `// MARK:` sections, doc comments on types, no force-unwraps on
   user-facing data, no third-party packages. Match native macOS look (system fonts/colors,
   no custom chrome).
-- UI metrics are asserted by tests — change code and expectations together.
+- HUD metrics are asserted exactly; Settings layout tests inject a reference screen frame
+  and allow a small tolerance for OS/font metric differences. Change code and expectations
+  together.
 - `VERSION` drives the bundle version; keep `HotEdgeVersion.marketingFallback` in
   `Version.swift` in sync when bumping it.
 - Accessibility is needed for media keys and for the native HUD replayed by volume,

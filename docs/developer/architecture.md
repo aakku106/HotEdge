@@ -97,10 +97,11 @@ unlock because the framework device handle does not survive sleep.
   **Trackpad**, **Edges**, **Corners** and **Media** under Gestures and **Behavior** and
   **General** under App, with a search field that filters panes, and the detail pane shows
   a large title and subtitle above a grouped form. General pushes the **Music Behavior**
-  subscreen in the same window with a back chevron beside the title. Base content size is
-  760×515 pt (220 pt sidebar + 540 pt detail pane); measured height grows if needed and is
-  capped at 720 pt so long lists scroll. The sidebar material extends under the titlebar via
-  a full-size content view. Shared `AppIcon` / `MiddleAppPicker` helpers back the middle-app
+  subscreen in the same window with a back chevron beside the title. The window is 740 pt
+  wide (232 pt sidebar + 508 pt detail pane), matching System Settings, and fills the
+  available screen height minus a 1 pt inset like System Settings; long General content and
+  paused-app lists scroll inside the fixed detail pane. The sidebar material extends under
+  the titlebar via a full-size content view. Shared `AppIcon` / `MiddleAppPicker` helpers back the middle-app
   controls in the Media and Trackpad panes, and the Trackpad pane hosts the interactive
   `TrackpadConfiguratorView`. See [Settings flow](settings-flow.md) for the sidebar search
   and pane-selection sequence.

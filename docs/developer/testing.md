@@ -45,15 +45,17 @@ open Snapshots
 Review the images before committing UI work. If a visual change is intentional, update the
 docs screenshots in `docs/screenshots/` too, then run `make docs-build`.
 
-## Exact layout assertions
+## Layout assertions
 
 Layout expectations are asserted in tests, so code and expectations must change together:
 
-- HUD panel: 300 × 64 with 16 segments; bar at `(70, 30, 208 × 4)`.
-- Settings content: 760 pt wide (220 pt sidebar + 540 pt detail pane) with a 515 pt base
-  height; measured height grows when a pane needs more and is capped at 720 pt so long lists
-  scroll. Every control shares the same trailing edge.
-- Music Behavior and paused-app lists must fit or scroll within that cap.
+- HUD panel: 300 × 64 with 16 segments; bar at `(70, 30, 208 × 4)` — exact checks.
+- Settings window: 740 pt wide (232 pt sidebar + 508 pt detail pane), matching System
+  Settings, and fills the available screen height minus a 1 pt inset; every control shares
+  the same trailing edge. Settings tests inject a reference screen frame and allow a small
+  tolerance for OS/font metric differences; long General content and paused-app lists scroll
+  instead of resizing the window.
+- Music Behavior and Trackpad panes must fit within the tall window, within that tolerance.
 
 If you change a metric on purpose, update `HUDMetrics` / `Layout` and its test expectations
 in the same change.

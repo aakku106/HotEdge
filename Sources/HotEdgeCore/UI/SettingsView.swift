@@ -210,8 +210,8 @@ struct SettingsPaneHeader: View {
         VStack(alignment: .leading, spacing: 3) {
             if musicBehaviorShown {
                 // Compact pushed-screen header: back chevron beside the title,
-                // no subtitle, so the longer Music Behavior layouts still fit
-                // inside the window height cap.
+                // no subtitle, so the longer Music Behavior layouts fit inside
+                // the fixed window height.
                 HStack(spacing: 4) {
                     Button(action: onBackToGeneral) {
                         Image(systemName: "chevron.left")
@@ -701,7 +701,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Music Behavior")
             } footer: {
-                Text("Pauses background music while a trigger is active; resumes only what HotEdge paused.")
+                Text("Pauses background music while a trigger is active and resumes only what HotEdge paused. Music you paused yourself is left alone.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -748,7 +748,7 @@ struct SettingsTabContent: View {
                     chooseMusicApps(for: .triggers)
                 }
             } footer: {
-                Text("Pauses music while one of these apps is open or in front.")
+                Text("Pauses music when one of these apps opens or activates. Resumes when another app activates or it quits.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -823,9 +823,9 @@ struct SettingsTabContent: View {
 
     private var browserPlaybackFootnote: String {
         if store.settings.musicAnyBrowserAudioEnabled {
-            return "Pauses music while a supported browser plays audio. Firefox is ignored."
+            return "Pauses music while Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium plays audio, and resumes when it stops. Pause for YouTube Playback turns off automatically. Firefox is ignored."
         }
-        return "Checks supported browsers for YouTube playback. Firefox is ignored."
+        return "Local, separate from app triggers. Watches Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium for playing YouTube; Firefox and unavailable sessions are skipped. Turn on Pause for Any Browser Audio to pause for all browser audio instead."
     }
 
     private var musicBehaviorSummary: String {
