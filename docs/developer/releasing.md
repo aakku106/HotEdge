@@ -64,10 +64,10 @@ The prebuilt zip is arm64-only; Intel Macs build from source as described in
 ## Documentation deployment
 
 `.github/workflows/docs.yml` builds the Material for MkDocs site and deploys it to GitHub
-Pages on pushes to `main` that change `docs/**`, `mkdocs.yml`, `requirements-docs.txt` or
-`.github/workflows/docs.yml` itself, plus manually via **workflow_dispatch** on `main`. A
-push to `main` that changes only other paths does not deploy the site. The workflow also
-validates the build on documentation pull requests.
+Pages on pushes to `main` that change `docs/**`, `hooks/**`, `overrides/**`, `mkdocs.yml`,
+`requirements-docs.txt` or `.github/workflows/docs.yml` itself, plus manually via
+**workflow_dispatch** on `main`. A push to `main` that changes only other paths does not
+deploy the site. The workflow also validates the build on documentation pull requests.
 
 Before deploying, the workflow skips publication if `main` has moved on to a newer commit;
 the `pages` concurrency group also serializes deployments so an older run cannot replace

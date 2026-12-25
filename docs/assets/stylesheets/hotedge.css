@@ -23,6 +23,27 @@
   --md-typeset-a-color: #ff9a6b;
 }
 
+/* Underline links in prose so they are distinguishable without relying on color. */
+.md-typeset p a,
+.md-typeset li a,
+.md-typeset td a,
+.md-typeset th a,
+.md-typeset dd a,
+.md-typeset blockquote a {
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.15em;
+}
+
+.md-typeset p a:hover,
+.md-typeset li a:hover,
+.md-typeset td a:hover,
+.md-typeset th a:hover,
+.md-typeset dd a:hover,
+.md-typeset blockquote a:hover {
+  text-decoration-thickness: 0.12em;
+}
+
 .md-typeset img.screenshot {
   border-radius: 0.25rem;
   box-shadow: 0 0.15rem 0.5rem rgba(0, 0, 0, 0.18);

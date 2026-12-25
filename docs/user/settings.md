@@ -13,7 +13,7 @@ its grouped form.
 
 ## Trackpad (experimental trackpad configurator)
 
-![Settings — Trackpad pane](../screenshots/settings-trackpad.png){ .screenshot width="420" }
+![Settings — Trackpad pane](../screenshots/settings-trackpad.png){ .screenshot width="420" height="505" }
 
 The **Trackpad** pane is an interactive map of the trackpad:
 
@@ -30,7 +30,7 @@ restricts side-edge slides and swipes to the lower quarter.
 
 ## Edges
 
-![Settings — Edges pane](../screenshots/settings-edges.png){ .screenshot width="420" }
+![Settings — Edges pane](../screenshots/settings-edges.png){ .screenshot width="420" height="505" }
 
 - **Edge Actions** — assign **Volume**, **Brightness**, **Seek** or **Media** to each of the
   left, right, top and bottom edges. Use **Trackpad** to switch individual edges on or off.
@@ -42,7 +42,7 @@ restricts side-edge slides and swipes to the lower quarter.
 
 ## Corners
 
-![Settings — Corners pane](../screenshots/settings-corners.png){ .screenshot width="420" }
+![Settings — Corners pane](../screenshots/settings-corners.png){ .screenshot width="420" height="505" }
 
 - **Corner Double-Taps** — choose an action and enable switch for each corner. Actions are
   **Mute / Unmute**, **Lock Screen**, **Enable Low Power Mode** and **Show Desktop**.
@@ -51,7 +51,7 @@ restricts side-edge slides and swipes to the lower quarter.
 
 ## Media
 
-![Settings — Media pane](../screenshots/settings-media.png){ .screenshot width="420" }
+![Settings — Media pane](../screenshots/settings-media.png){ .screenshot width="420" height="505" }
 
 - **Media Edges** — turn **Reverse Swipe** on to flip the skip direction on edges assigned
   to Media.
@@ -62,7 +62,7 @@ restricts side-edge slides and swipes to the lower quarter.
 
 ## Behavior
 
-![Settings — Behavior pane](../screenshots/settings-behavior.png){ .screenshot width="420" }
+![Settings — Behavior pane](../screenshots/settings-behavior.png){ .screenshot width="420" height="505" }
 
 - **While Sliding** — **Freeze Cursor** stops the pointer moving during a slide (on by
   default). **Precise Sliding** uses fine 1/64 steps (off by default). **Fine Control with
@@ -75,7 +75,7 @@ restricts side-edge slides and swipes to the lower quarter.
 
 ## General
 
-![Settings — General pane](../screenshots/settings-general.png){ .screenshot width="420" }
+![Settings — General pane](../screenshots/settings-general.png){ .screenshot width="420" height="505" }
 
 - **Permissions** — shows whether Accessibility is granted and opens System Settings when it
   is not. Volume, brightness and mute still work without it; it enables the native macOS HUD

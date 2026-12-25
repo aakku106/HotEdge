@@ -10,7 +10,10 @@ trackpad. Rest one finger on the trackpad, slide along an edge with the other, a
 volume, brightness, playback, media and your favorite apps.
 
 <p align="center">
-  <img src="social-preview.png" alt="HotEdge — Volume, brightness and media on the edges of your trackpad" width="680" height="357">
+  <picture>
+    <source type="image/webp" srcset="social-preview-680.webp 680w, social-preview.webp 1200w" sizes="(max-width: 760px) calc(100vw - 2rem), 680px">
+    <img src="social-preview.png" alt="HotEdge — Volume, brightness and media on the edges of your trackpad" width="680" height="357" fetchpriority="high">
+  </picture>
 </p>
 
 ## What it does
@@ -93,6 +96,39 @@ volume, brightness, playback, media and your favorite apps.
     analytics or accounts, and sends nothing anywhere. See
     [Privacy and permissions](user/privacy.md) for the permissions it may request and how
     your data stays on-device.
+
+## FAQ
+
+### Is HotEdge free?
+
+Yes. HotEdge is free and open source under the MIT License, with no account,
+subscription or paid license.
+
+### Does HotEdge collect data or use the network?
+
+No. The app makes no network connections and has no analytics, telemetry, accounts or
+update checks. Settings stay in local macOS preferences.
+
+### Which Macs does HotEdge support?
+
+MacBooks with a built-in Force Touch trackpad running macOS 13 Ventura or later.
+Prebuilt releases are Apple silicon (arm64); Intel Macs can
+[build from source](developer/setup.md).
+
+### Does HotEdge need Accessibility permission?
+
+Accessibility is optional. With it, volume, brightness and mute use the native macOS HUD
+and media keys work; without it, volume and brightness fall back to HotEdge's own HUD and
+direct control. See [Privacy and permissions](user/privacy.md).
+
+### How do I install or uninstall HotEdge?
+
+Install with Homebrew using `brew tap aakku106/tap` then `brew install --cask hotedge`, or
+download the [latest release](https://github.com/aakku106/HotEdge/releases/latest). To
+uninstall, turn off **Open at Login**, quit HotEdge, delete `/Applications/HotEdge.app`,
+and optionally run `defaults delete io.github.aakku106.hotedge`. See
+[Getting started](user/getting-started.md) and
+[Privacy and permissions](user/privacy.md).
 
 ## Project links
 

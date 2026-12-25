@@ -7,7 +7,7 @@ Music Behavior automatically pauses background music while a trigger is active, 
 resumes only the music HotEdge paused. It is **off by default**, so a fresh install never
 asks for extra permissions.
 
-![Settings — Music Behavior screen](../screenshots/settings-music-behavior.png){ .screenshot width="340" }
+![Settings — Music Behavior screen](../screenshots/settings-music-behavior.png){ .screenshot width="340" height="409" }
 
 Open it from **Settings → General → Music Behavior** (the row shows **Automatic Music
 Pausing**) and turn on **Enable Music Behavior**. The back chevron beside the Music

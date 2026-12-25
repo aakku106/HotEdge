@@ -57,9 +57,13 @@ docs/
   developer/         contributor guides, including [pause flow](docs/developer/pause-flow.md)
   screenshots/       app screenshots used in the docs
   assets/            site icon and stylesheet
+  llms.txt           LLM/agent summary and documentation index
   robots.txt         crawler rules and sitemap URL
+hooks/
+  llms.py            builds per-page Markdown copies and llms-full.txt
 overrides/
   main.html          SEO meta tags, Open Graph, Twitter cards and JSON-LD
+  partials/          accessible logo, search and page action overrides
 ```
 
 For architecture, testing and release details, start with the

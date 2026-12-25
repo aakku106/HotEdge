@@ -10,6 +10,8 @@ copyright: Copyright &copy; HotEdge contributors &middot; MIT License
 docs_dir: docs
 site_dir: site
 strict: true
+hooks:
+  - hooks/llms.py
 validation:
   links:
     anchors: warn
