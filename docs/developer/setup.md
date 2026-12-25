@@ -73,6 +73,13 @@ docs/
   developer/            contributor guides (published docs site)
   screenshots/          app screenshots used in documentation
   assets/               site icon and stylesheet
+  llms.txt              LLM/agent summary and documentation index
+  robots.txt            crawler rules and sitemap URL
+hooks/
+  llms.py               generates per-page Markdown copies and llms-full.txt
+overrides/
+  main.html             SEO metadata, structured data and social tags
+  partials/             accessible logo, search and page action overrides
 scripts/                app bundles, install, dev build, Homebrew cask helper
 .github/workflows/      CI, release and documentation deployment
 mkdocs.yml              documentation site configuration
@@ -87,6 +94,8 @@ from the Markdown files in `docs/`.
 - Author user guides in `docs/user/` and developer guides in `docs/developer/`.
 - Keep images in `docs/screenshots/` (app screenshots) or `docs/assets/` (site assets).
 - Update `mkdocs.yml` when adding or renaming pages so navigation stays in sync.
+- Keep `docs/llms.txt` in sync with the navigation; `hooks/llms.py` generates a raw
+  Markdown copy of each page and `llms-full.txt` during the build.
 - Run `make docs-build` before opening a pull request; it fails on broken links, missing
   anchors or warnings.
 - `.github/workflows/docs.yml` builds the site on documentation pull requests and deploys

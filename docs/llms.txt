@@ -1,0 +1,56 @@
+# HotEdge
+
+> HotEdge is a free, open-source, local-only macOS menu bar app for MacBooks with a built-in Force Touch trackpad. Two-finger trackpad edge slides control volume, brightness, seeking and media; edge-middle double-taps open apps; corner double-taps lock the screen, mute, enable Low Power Mode or show the desktop; and a three-finger tap toggles play/pause.
+
+Base URL: https://www.adarashagaihre.com.np/HotEdge/
+
+HotEdge requires macOS 13 Ventura or later and a MacBook with a built-in Force Touch
+trackpad. Prebuilt releases are Apple silicon (arm64) only and are ad-hoc signed, so macOS
+asks for approval on first launch; Intel Macs can build from source. Install with
+`brew tap aakku106/tap` and `brew install --cask hotedge`, or download the latest release
+from GitHub.
+
+The app makes no network connections and has no analytics, telemetry, accounts, updater
+or paid license. Accessibility permission is optional and enables the native macOS HUD
+and media keys; Music Behavior is opt-in and uses local audio activity and Automation
+permission. Source code, issues and releases: https://github.com/aakku106/HotEdge (MIT
+License).
+
+Every documentation page is available as raw Markdown at its `.md` source path; the links
+below point directly to those files. Each HTML page also links to its Markdown source with
+`rel="alternate" type="text/markdown"` and to this index with
+`<link rel="describedby" type="text/markdown">`.
+
+## Overview
+
+- [HotEdge overview and FAQ](index.md): Features, default gesture layout, quick links and frequently asked questions.
+
+## User guide
+
+- [Getting started](user/getting-started.md): Requirements, Homebrew and manual installation, first-launch permissions, menu bar controls and upgrading from SwipePad or SlideSense.
+- [Gestures](user/gestures.md): Two-finger edge model, default layout, edge actions, middle and corner double-taps, three-finger tap, fine control, tap protection and pausing.
+- [Settings](user/settings.md): Trackpad, Edges, Corners, Media, Behavior and General panes, paused apps, startup options and resetting settings.
+- [Music Behavior](user/music-behavior.md): Opt-in browser and app triggers, music sources, grace period and manual override behavior.
+- [Privacy and permissions](user/privacy.md): Local-only storage, Accessibility, Automation, administrator approval, private macOS APIs and removing data.
+- [Troubleshooting](user/troubleshooting.md): Fixes for Gatekeeper, Accessibility, gestures, HUD and media keys, Music Behavior, Low Power Mode, menu bar icon, login item and uninstall.
+
+## Developer guide
+
+- [Development setup](developer/setup.md): Requirements, clone and build commands, code signing, repository layout and documentation workflow.
+- [Architecture](developer/architecture.md): Runtime flow, source layout, coordination, persisted identifiers and testability.
+- [Pause flow](developer/pause-flow.md): Frontmost-app, timed and menu-bar pause sequence.
+- [Settings flow](developer/settings-flow.md): Settings sidebar search, pane selection and Music Behavior subscreen.
+- [Testing](developer/testing.md): Unit tests, visual snapshots, layout assertions, XHotEdge developer build and documentation checks.
+- [Debugging](developer/debugging.md): `--dump-touches`, `--diagnose`, `--demo-hud` and hardware checks.
+- [Releasing](developer/releasing.md): Version sources, release checklist, GitHub Actions workflows, Homebrew cask updates and documentation deployment.
+
+## Optional
+
+- [Full documentation](llms-full.txt): Complete Markdown documentation for every page in one file.
+- [Sitemap](sitemap.xml): Canonical URLs for all pages.
+- [Source code](https://github.com/aakku106/HotEdge): Swift source, tests and issue tracker.
+- [Releases](https://github.com/aakku106/HotEdge/releases): Latest HotEdge.app downloads.
+- [Changelog](https://github.com/aakku106/HotEdge/blob/main/CHANGELOG.md)
+- [Roadmap](https://github.com/aakku106/HotEdge/blob/main/ROADMAP.md)
+- [Contributing](https://github.com/aakku106/HotEdge/blob/main/CONTRIBUTING.md)
+- [Security policy](https://github.com/aakku106/HotEdge/blob/main/SECURITY.md)

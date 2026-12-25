@@ -21,9 +21,13 @@
     {% set social_title = page.title | striptags ~ " | HotEdge — MacBook Trackpad Gestures" %}
   {% endif %}
   {% set social_image = config.site_url ~ config.extra.social_image %}
-  <meta name="robots" content="index, follow, max-image-preview:large">
+  {% if page.is_homepage %}
+  <link rel="preload" as="image" type="image/webp" href="{{ 'social-preview.webp' | url }}" imagesrcset="{{ 'social-preview-680.webp' | url }} 680w, {{ 'social-preview.webp' | url }} 1200w" imagesizes="(max-width: 760px) calc(100vw - 2rem), 680px" fetchpriority="high">
+  {% endif %}
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="application-name" content="{{ config.site_name }}">
   <meta name="theme-color" content="#20242a">
+  <link rel="describedby" type="text/markdown" title="HotEdge llms.txt" href="{{ 'llms.txt' | url }}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{ config.site_name }}">
   <meta property="og:locale" content="en_US">
@@ -78,6 +82,54 @@
     "url": "{{ config.site_url }}",
     "description": "{{ config.site_description }}",
     "inLanguage": "en"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is HotEdge free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. HotEdge is free and open source under the MIT License, with no account, subscription or paid license."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does HotEdge collect data or use the network?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. The app makes no network connections and has no analytics, telemetry, accounts or update checks. Settings stay in local macOS preferences."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which Macs does HotEdge support?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "MacBooks with a built-in Force Touch trackpad running macOS 13 Ventura or later. Prebuilt releases are Apple silicon (arm64); Intel Macs can build from source."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does HotEdge need Accessibility permission?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Accessibility is optional. With it, volume, brightness and mute use the native macOS HUD and media keys work; without it, volume and brightness fall back to HotEdge's own HUD and direct control. See Privacy and permissions."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I install or uninstall HotEdge?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Install with Homebrew using brew tap aakku106/tap then brew install --cask hotedge, or download the latest release from GitHub. To uninstall, turn off Open at Login, quit HotEdge, delete /Applications/HotEdge.app, and optionally run defaults delete io.github.aakku106.hotedge. See Getting started and Privacy and permissions."
+        }
+      }
+    ]
   }
   </script>
   {% endif %}

@@ -9,6 +9,8 @@ Snapshots/
 dist/
 site/
 .venv-docs/
+__pycache__/
+*.pyc
 app.log
 *.log
 .check/

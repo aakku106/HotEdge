@@ -1,0 +1,10 @@
+{#-
+  Override of material/partials/logo.html: add intrinsic dimensions for layout
+  stability and keep the logo decorative because its link already has a label.
+-#}
+{% if config.theme.logo %}
+  <img src="{{ config.theme.logo | url }}" alt="" width="128" height="128">
+{% else %}
+  {% set icon = config.theme.icon.logo or "material/library" %}
+  {% include ".icons/" ~ icon ~ ".svg" %}
+{% endif %}
