@@ -123,6 +123,11 @@ with strict checks on documentation pull requests and deploys it to GitHub Pages
 `main` (one-time setup: **Settings → Pages → Build and deployment → Source → GitHub
 Actions**). The published site is <https://www.adarashagaihre.com.np/HotEdge/>.
 
+For AI agents and LLM crawlers, the documentation publishes an
+[llms.txt](https://www.adarashagaihre.com.np/HotEdge/llms.txt) index and a single-file
+[llms-full.txt](https://www.adarashagaihre.com.np/HotEdge/llms-full.txt); every page is
+also available as Markdown at its `.md` path.
+
 ## Privacy
 
 HotEdge works entirely on your Mac. The shipped app makes **no network connections** and
