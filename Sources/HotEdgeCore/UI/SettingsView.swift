@@ -89,21 +89,71 @@ public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
         }
     }
 
-    /// Extra search terms so the sidebar search finds a pane by what it holds.
+    /// Extra search terms so the sidebar search finds a pane by what it holds,
+    /// including its visible setting and section labels.
     var searchKeywords: [String] {
         switch self {
         case .trackpad:
-            return ["trackpad", "map", "region", "gesture", "experimental", "sensitivity"]
+            return [
+                "trackpad", "map", "region", "gesture", "experimental",
+                "sensitivity", "enabled", "assigned action", "gesture type",
+                "left edge", "right edge", "top edge", "bottom edge",
+                "top left corner", "top right corner", "bottom left corner", "bottom right corner",
+                "one-finger double-tap", "three-finger tap", "play / pause",
+                "bottom quarter only", "middle double-tap", "reverse swipe",
+                "left middle app", "right middle app", "top middle app", "bottom middle app"
+            ]
         case .edges:
-            return ["edge", "volume", "brightness", "seek", "media", "slide", "width", "quarter", "sensitivity"]
+            return [
+                "edge", "edge actions", "left edge", "right edge", "top edge", "bottom edge",
+                "volume", "brightness", "seek", "media", "slide",
+                "gesture area", "edge width", "bottom quarter only",
+                "width", "quarter", "sensitivity"
+            ]
         case .corners:
-            return ["corner", "mute", "lock screen", "low power", "desktop", "double tap"]
+            return [
+                "corner", "corners", "corner double-taps", "double tap",
+                "top left", "top right", "bottom left", "bottom right",
+                "top left corner", "top right corner", "bottom left corner", "bottom right corner",
+                "top left double-tap", "top right double-tap", "bottom left double-tap", "bottom right double-tap",
+                "mute", "mute / unmute", "unmute",
+                "lock screen", "low power", "low power mode", "enable low power mode",
+                "desktop", "show desktop"
+            ]
         case .media:
-            return ["media", "play", "pause", "skip", "track", "middle", "app", "three finger", "tap", "reverse"]
+            return [
+                "media", "media edges", "play", "pause", "skip", "track",
+                "middle", "app", "edge middle double-taps", "middle double-tap",
+                "left middle", "right middle", "top middle", "bottom middle",
+                "left middle app", "right middle app", "top middle app", "bottom middle app",
+                "three finger", "three-finger tap", "three-finger tap to play/pause",
+                "tap", "tap gestures", "reverse", "reverse swipe"
+            ]
         case .behavior:
-            return ["behavior", "feel", "cursor", "precise", "fine", "modifier", "haptics", "typing", "protection", "tap"]
+            return [
+                "behavior", "feel", "while sliding",
+                "cursor", "freeze cursor", "precise sliding",
+                "fine", "fine control", "fine control with", "modifier",
+                "tap protection", "typing tap protection", "typing", "protection", "tap",
+                "haptics", "haptic", "strength", "haptic strength",
+                "light", "medium", "strong"
+            ]
         case .general:
-            return ["general", "accessibility", "permission", "music", "paused", "login", "startup", "menu bar", "about", "version", "update", "quit", "restore", "defaults"]
+            return [
+                "general", "permissions", "permission", "accessibility",
+                "granted", "open system settings",
+                "music", "music behavior", "automatic music pausing",
+                "enable music behavior", "pause for youtube playback",
+                "pause for any browser audio", "pause for selected applications",
+                "pause music from", "selected applications", "music sources",
+                "paused", "paused apps", "add app",
+                "login", "open at login", "startup", "menu bar", "startup menu bar",
+                "show menu bar icon",
+                "application", "quit", "quit hotedge", "restore", "defaults",
+                "restore defaults", "about", "about hotedge", "version",
+                "creator", "license", "repository", "updates", "update",
+                "github releases", "homebrew", "download"
+            ]
         }
     }
 

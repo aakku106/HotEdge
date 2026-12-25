@@ -54,9 +54,6 @@ public final class SettingsWindowController {
         /// Fallback content height used when no screen can be queried.
         static let fallbackHeight: CGFloat = 720
 
-        /// Minimum content height on an unusually small screen.
-        static let minimumHeight: CGFloat = 480
-
         /// Keeps the window one point inside the visible screen area, matching
         /// how System Settings fills the display vertically.
         static let screenInset: CGFloat = 1
@@ -214,7 +211,11 @@ public final class SettingsWindowController {
         let restoredFrame = restored ? window.frame : nil
         let visibleFrame = screenFrameProvider(restoredFrame)
         let contentHeight = targetContentHeight(chromeHeight: chromeHeight, visibleFrame: visibleFrame)
-        let size = NSSize(width: Layout.width, height: contentHeight + chromeHeight)
+        let requestedFrameHeight = contentHeight + chromeHeight
+        let frameHeight = maximumFrameHeight(for: visibleFrame).map {
+            min(requestedFrameHeight, $0)
+        } ?? requestedFrameHeight
+        let size = NSSize(width: Layout.width, height: frameHeight)
 
         if restoredFrame != nil {
             // Older releases saved a smaller frame; keep the restored position
@@ -229,12 +230,21 @@ public final class SettingsWindowController {
         return window
     }
 
+    /// The tallest window frame that fits on the visible screen, leaving a
+    /// one-point inset, or `nil` when no display could be queried.
+    private func maximumFrameHeight(for visibleFrame: NSRect?) -> CGFloat? {
+        guard let visibleFrame, visibleFrame.height > 0 else { return nil }
+        return max(0, visibleFrame.height - Layout.screenInset)
+    }
+
     private func targetContentHeight(chromeHeight: CGFloat, visibleFrame: NSRect?) -> CGFloat {
-        guard let visibleFrame, visibleFrame.height > 0 else {
+        guard let maximumFrameHeight = maximumFrameHeight(for: visibleFrame) else {
             return Layout.fallbackHeight
         }
-        let frameHeight = max(Layout.minimumHeight, visibleFrame.height - Layout.screenInset)
-        return max(Layout.minimumHeight, frameHeight - chromeHeight)
+        // Leave room for the titlebar chrome while keeping the final frame
+        // within the display; on short screens the detail panes scroll inside
+        // the smaller viewport instead of overflowing the visible area.
+        return max(0, maximumFrameHeight - chromeHeight)
     }
 
     private func centerOnVisibleScreen(_ window: NSWindow, visibleFrame: NSRect?) {

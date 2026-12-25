@@ -16,3 +16,21 @@ The flow, originally described in [CodeRabbit](https://coderabbit.ai)'s review o
 2. **SettingsSidebarView → SettingsTab** — match the query to pane metadata.
 3. **User → SettingsSidebarView** — select a pane.
 4. **SettingsView → SettingsDetailView** — show the selected pane.
+
+The sequence diagram is copied from [CodeRabbit](https://coderabbit.ai)'s review
+of [PR #10](https://github.com/aakku106/HotEdge/pull/10):
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant SettingsView
+  participant SettingsSidebarView
+  participant SettingsDetailView
+  User->>SettingsView: Enter search query
+  SettingsView->>SettingsSidebarView: Provide search text
+  SettingsSidebarView-->>SettingsView: Filter matching panes
+  User->>SettingsSidebarView: Select pane
+  SettingsSidebarView->>SettingsView: Update selection
+  SettingsView->>SettingsDetailView: Provide selected pane and state
+  SettingsDetailView-->>User: Display pane content
+```

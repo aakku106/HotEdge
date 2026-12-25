@@ -134,6 +134,22 @@ final class SettingsWindowTests: XCTestCase {
         )
     }
 
+    func testShortDisplayWindowNeverExceedsVisibleHeight() {
+        let fixture = makeFixture()
+        let shortScreen = NSRect(x: 0, y: 0, width: 1280, height: 480)
+        let controller = makeController(store: fixture.store, screenFrame: shortScreen)
+        let window = controller.prepareWindow()
+
+        XCTAssertEqual(
+            window.frame.height,
+            shortScreen.height - SettingsWindowController.Layout.screenInset,
+            accuracy: 2,
+            "The window frame should stay within a short visible display"
+        )
+        XCTAssertLessThanOrEqual(window.frame.height, shortScreen.height)
+        XCTAssertGreaterThan(window.contentLayoutRect.height, 0)
+    }
+
     func testWindowWidthStaysCloseToSystemSettings() {
         XCTAssertEqual(
             SettingsWindowController.Layout.width,
@@ -212,17 +228,46 @@ final class SettingsWindowTests: XCTestCase {
         )
         XCTAssertEqual(
             SettingsTab.allCases.filter { $0.matches(searchText: "middle") },
-            [.media]
+            [.trackpad, .media]
         )
         XCTAssertEqual(
             SettingsTab.allCases.filter { $0.matches(searchText: "play/pause") },
-            [.media]
+            [.trackpad, .media, .general]
         )
         XCTAssertEqual(
             SettingsTab.allCases.filter { $0.matches(searchText: "three-finger") },
-            [.media]
+            [.trackpad, .media]
         )
         XCTAssertTrue(SettingsTab.allCases.allSatisfy { !$0.matches(searchText: "zzzz") })
+    }
+
+    func testSidebarSearchMatchesVisibleSettingLabels() {
+        let cases: [(query: String, expected: [SettingsTab])] = [
+            ("Open at Login", [.general]),
+            ("Show Menu Bar Icon", [.general]),
+            ("Quit HotEdge", [.general]),
+            ("Automatic Music Pausing", [.general]),
+            ("Pause for YouTube Playback", [.general]),
+            ("Freeze Cursor", [.behavior]),
+            ("Typing Tap Protection", [.behavior]),
+            ("Assigned Action", [.trackpad]),
+            ("Edge Width", [.edges]),
+            ("Bottom Quarter Only", [.trackpad, .edges]),
+            ("Reverse Swipe", [.trackpad, .media]),
+            ("Three-Finger Tap to Play/Pause", [.trackpad, .media]),
+            ("Sensitivity", [.trackpad, .edges]),
+            ("Mute / Unmute", [.corners]),
+            ("Enable Low Power Mode", [.corners]),
+            ("Show Desktop", [.corners])
+        ]
+
+        for (query, expected) in cases {
+            XCTAssertEqual(
+                SettingsTab.allCases.filter { $0.matches(searchText: query) },
+                expected,
+                "Query \(query) should match \(expected)"
+            )
+        }
     }
 
     func testEveryPaneHasSidebarMetadata() {

@@ -7,8 +7,9 @@ Open HotEdge's Settings window from the menu bar (**Settings…**, ⌘,) or by r
 HotEdge when its menu bar icon is hidden. The window follows the macOS System Settings
 layout: a sidebar groups the panes under **Gestures** (**Trackpad**, **Edges**, **Corners**
 and **Media**) and **App** (**Behavior** and **General**), with a search field at the top
-that filters the panes by name or by the settings they contain. Selecting a pane shows a
-large title and description above its grouped form.
+that filters the panes by name, description or the setting labels they contain;
+every word you type must match. Selecting a pane shows a large title and description above
+its grouped form.
 
 ## Trackpad (experimental trackpad configurator)
 
