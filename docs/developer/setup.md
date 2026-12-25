@@ -1,3 +1,6 @@
+---
+description: "Build HotEdge from source on macOS 13+: SwiftPM requirements, commands, running tests and previewing the MkDocs documentation site."
+---
 # Development setup
 
 HotEdge is a SwiftPM package targeting macOS 13 and later. The app has no third-party
@@ -91,7 +94,7 @@ from the Markdown files in `docs/`.
 
 One-time repository setup: after merging the docs workflow, open **Settings → Pages** and
 set **Build and deployment → Source** to **GitHub Actions**. The site is then published at
-<https://aakku106.github.io/HotEdge/>.
+<https://www.adarashagaihre.com.np/HotEdge/>.
 
 ## Next steps
 

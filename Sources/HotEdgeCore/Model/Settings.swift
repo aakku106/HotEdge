@@ -297,8 +297,6 @@ public struct Settings: Codable, Equatable, Sendable {
     // Extras
     /// Flip the default skip direction on edges assigned Media.
     public var mediaStripReverse: Bool = false
-    /// Double-tapping an edge assigned Media plays or pauses.
-    public var tapToPlayEnabled: Bool = true
     /// Tap once with three fingers anywhere to play or pause.
     /// (The name is kept so saved settings still load.)
     public var tripleTapPlayPause: Bool = true
@@ -352,7 +350,7 @@ public struct Settings: Codable, Equatable, Sendable {
     /// Pre-unification keys. The old top-edge seek and bottom media-strip
     /// switches map onto their edge enabled flags, and Quick Mute maps onto
     /// the top-right corner switch; flipVerticalEdges and the removed
-    /// requireModifier and mediaStripOneFinger keys are ignored.
+    /// requireModifier, mediaStripOneFinger and tapToPlayEnabled keys are ignored.
     private enum LegacyCodingKeys: String, CodingKey {
         case topScrubEnabled
         case mediaStripEnabled
@@ -408,7 +406,6 @@ public struct Settings: Codable, Equatable, Sendable {
         topMiddleEnabled = try c.decodeIfPresent(Bool.self, forKey: .topMiddleEnabled) ?? d.topMiddleEnabled
         bottomMiddleEnabled = try c.decodeIfPresent(Bool.self, forKey: .bottomMiddleEnabled) ?? d.bottomMiddleEnabled
         mediaStripReverse = try c.decodeIfPresent(Bool.self, forKey: .mediaStripReverse) ?? d.mediaStripReverse
-        tapToPlayEnabled = try c.decodeIfPresent(Bool.self, forKey: .tapToPlayEnabled) ?? d.tapToPlayEnabled
         tripleTapPlayPause = try c.decodeIfPresent(Bool.self, forKey: .tripleTapPlayPause) ?? d.tripleTapPlayPause
         let decodedTypingTapCooldown = try c.decodeIfPresent(Double.self, forKey: .typingTapCooldown) ?? d.typingTapCooldown
         typingTapCooldown = decodedTypingTapCooldown.isFinite

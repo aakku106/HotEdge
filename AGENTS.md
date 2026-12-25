@@ -55,7 +55,7 @@ no third-party dependencies.
 
 ## Test status
 
-`swift test` passes: 343 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
+`swift test` passes: 349 tests, 5 skipped. The 5 skipped are opt-in snapshot tests gated on
 `HOTEDGE_SNAPSHOT_DIR`; `make snapshots` runs them and writes the PNGs to `Snapshots/`.
 
 ## Architecture
@@ -77,18 +77,18 @@ no third-party dependencies.
   independent `EdgeMiddleApp` and enabled flag for each edge's middle double-tap
   (defaults: Top Middle = Finder, Bottom Middle = Music, Left Middle = Alacritty, Right
   Middle = Safari). One-finger corner double-taps and edge-middle app double-taps are
-  separate from two-finger edge gestures; middle double-taps work with one or two fingers,
-  exclude corners, ignore `bottomQuarterOnly`, and an enabled middle app takes precedence
-  over Media edge double-tap play/pause. All tap gestures (corner and edge-middle
-  double-taps, Media double-tap play/pause, three-finger tap) are suppressed for a
-  configurable cooldown (1 second / 1000 ms by default) after a key press using
+  separate from two-finger edge gestures; middle double-taps work with one or two fingers
+  and exclude corners and ignore `bottomQuarterOnly`. All tap gestures (corner and
+  edge-middle double-taps and the three-finger tap) are suppressed for a configurable
+  cooldown (1 second / 1000 ms by default) after a key press using
   `KeyboardActivity` (CoreGraphics
   `secondsSinceLastEventType`, no event tap or permission); two-finger edge slides still
   work, and contacts held through typing are ineligible for taps until they lift. Legacy
   `topScrubEnabled`/`mediaStripEnabled` map
   onto the top/bottom enabled flags, legacy `quickMuteEnabled` maps onto
   `topRightCornerEnabled` (new key wins), and the removed `flipVerticalEdges`,
-  `requireModifier`, `mediaStripOneFinger` and `appearance` keys are ignored. Music Behavior
+  `requireModifier`, `mediaStripOneFinger`, `tapToPlayEnabled` and `appearance` keys are
+  ignored. Music Behavior
   settings use forgiving decoding too: `musicBehaviorEnabled` defaults false
   (opt-in, so a fresh install never triggers the Automation permission
   prompt), `musicTriggerAppsEnabled` defaults true,
@@ -141,20 +141,24 @@ no third-party dependencies.
   (`StatusItemDataSource` protocol; `Settings.showMenuBarIcon`
   hides the item with `NSStatusItem.isVisible` while the app keeps running, and
   `AppDelegate.applicationShouldHandleReopen` routes reopening the app to Settings),
-  SwiftUI settings window (base content 540×515; `measuredHeight()` measures every Exp
-  region across every edge action and every corner action, plus the General Music
-  Behavior subscreen in its default and selected-sources layouts, and may grow if a tab
-  needs more, capped at 720 pt so long General content and paused-app lists scroll instead
-  of stretching the window. General includes an **About HotEdge** section with version,
-  creator, license, repository and manual update links. The General tab has a **Music
-  Behavior** row that pushes the Music Behavior form inside the same window
-  (`showMusicBehavior()`), with a toolbar Back button when shown; switching tabs returns
-  to the tab root. The Media tab has an **Edge
-  Middle Double-Taps** grid with an app chooser and enable switch per edge, a **Corner
-  Double-Taps** section with an action picker and enable switch per corner, and a **Tap
-  Gestures** section for the three-finger tap. The shared `AppIcon`/`MiddleAppPicker`
-  helpers back the middle-app controls in the Media and Exp tabs.
+  SwiftUI settings window in a System Settings-style sidebar + detail layout (740 pt wide:
+  a 232 pt sidebar grouped under Gestures and App with colored icon rows and a pane search
+  field, plus a 508 pt detail pane with a large title and subtitle; the window fills the
+  available screen height minus a 1 pt inset like System Settings, with long General
+  content, paused-app lists and short-screen Trackpad content scrolling inside the fixed
+  detail pane. The panes
+  are **Trackpad**, **Edges**, **Corners**, **Media**, **Behavior** and **General**.
+  General includes an **About HotEdge** section with version, creator, license, repository
+  and manual update links. The General pane has a **Music Behavior** row that pushes the
+  Music Behavior form inside the same window (`showMusicBehavior()`), with a compact back
+  chevron beside the title when shown; switching panes returns to the pane root. The Media
+  pane has an **Edge Middle Double-Taps** list with an app chooser and enable switch per
+  edge and a **Tap Gestures** section for the three-finger tap, while the Corners pane has
+  a **Corner Double-Taps** section with an action picker and enable switch per corner. The
+  shared `AppIcon`/`MiddleAppPicker` helpers back the middle-app controls in the Media and
+  Trackpad panes.
 - `docs/developer/pause-flow.md` has the frontmost-app/menu-bar pause sequence.
+- `docs/developer/settings-flow.md` has the sidebar search and pane-selection sequence.
 - `AppCoordinator` wires touch pipeline → engine → system controllers/UI. Touch callbacks
   arrive on the framework's touch thread; UI/audio work is hopped to main. It also watches
   `NSWorkspace.didActivateApplicationNotification` and sets `EngineConfiguration.paused`
@@ -182,7 +186,9 @@ no third-party dependencies.
 - Style: 4-space indent, `// MARK:` sections, doc comments on types, no force-unwraps on
   user-facing data, no third-party packages. Match native macOS look (system fonts/colors,
   no custom chrome).
-- UI metrics are asserted by tests — change code and expectations together.
+- HUD metrics are asserted exactly; Settings layout tests inject a reference screen frame
+  and allow a small tolerance for OS/font metric differences. Change code and expectations
+  together.
 - `VERSION` drives the bundle version; keep `HotEdgeVersion.marketingFallback` in
   `Version.swift` in sync when bumping it.
 - Accessibility is needed for media keys and for the native HUD replayed by volume,

@@ -1,3 +1,6 @@
+---
+description: "How HotEdge pauses gestures for chosen apps, timed pauses and menu bar pause, and resumes on app changes or wake."
+---
 # Pause flow
 
 HotEdge pauses gestures while the frontmost app is in **Settings → General →

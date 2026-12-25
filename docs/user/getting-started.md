@@ -1,3 +1,6 @@
+---
+description: "Install HotEdge on your MacBook with Homebrew or the latest release, grant Accessibility and learn the menu bar controls for trackpad gestures."
+---
 # Getting started
 
 HotEdge is a menu bar app for MacBooks with a built-in Force Touch trackpad. This guide
@@ -73,7 +76,8 @@ Click the HotEdge icon in the menu bar to see:
 **Pause for 1 Hour** ends automatically after an hour. Pause states are separate from
 settings, so resuming restores your normal behavior immediately.
 
-Use **Settings → General → Startup & Menu Bar** to control **Open at Login** and **Show Menu
+HotEdge turns on **Open at Login** by default, so it starts automatically when you log in.
+Use **Settings → General → Startup & Menu Bar** to change **Open at Login** or **Show Menu
 Bar Icon**. Opening at login needs the app to run from an app bundle.
 
 ## Upgrading from SwipePad or SlideSense
@@ -87,6 +91,6 @@ from the XHotEdge developer build.
 
 - [Learn the gestures](gestures.md) — the two-finger model, edge actions, double-taps and
   tap protection.
-- [Configure Settings](settings.md) — every tab and option.
+- [Configure Settings](settings.md) — every pane and option.
 - [Privacy and permissions](privacy.md) — what HotEdge reads and what stays on your Mac.
 - [Troubleshooting](troubleshooting.md) — fixes for common questions.

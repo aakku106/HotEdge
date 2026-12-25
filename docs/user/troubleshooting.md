@@ -1,3 +1,6 @@
+---
+description: "Fix common HotEdge problems on MacBook: Gatekeeper warnings, missing Accessibility permission, trackpad gestures not working and Homebrew install issues."
+---
 # Troubleshooting
 
 ## macOS will not open HotEdge
@@ -24,7 +27,7 @@ Check these in order:
 1. **Use two fingers.** Edge slides and swipes need one resting finger away from the edges
    and a second finger along the edge. One-finger touches are ignored unless they are a
    corner or edge-middle double-tap.
-2. **Check the edge is enabled.** Open **Settings → Exp** and make sure the edge is switched
+2. **Check the edge is enabled.** Open **Settings → Trackpad** and make sure the edge is switched
    on and has the action you expect.
 3. **Check the gesture area.** If **Bottom Quarter Only** is on, side-edge gestures only
    respond in the lower quarter. Adjust **Edge Width** if you are not reaching the edge
@@ -32,12 +35,9 @@ Check these in order:
 4. **Check pause states.** Open the menu bar menu, select **Enabled** if it is off, and
    select **Resume** if a pause is active. Check **Settings → General → Paused Apps** for the
    app in front.
-5. **Check the middle app.** An enabled middle app owns double-taps in that edge's middle
-   region, taking priority over Media double-tap play/pause. Turn that edge's middle app
-   switch off to get play/pause back.
-6. **Check tap protection.** After typing, taps are ignored for the configured cooldown by
+5. **Check tap protection.** After typing, taps are ignored for the configured cooldown by
    default 1 second. Contacts held through typing stay ineligible until they lift. Adjust or
-   turn off **Typing Tap Protection** in **Settings → Feel**.
+   turn off **Typing Tap Protection** in **Settings → Behavior**.
 
 ## Volume, brightness or media shortcuts do not work
 

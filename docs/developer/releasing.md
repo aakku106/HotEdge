@@ -1,3 +1,6 @@
+---
+description: "Release process for HotEdge: version sources, tags, GitHub Actions workflows and Homebrew cask updates."
+---
 # Releasing
 
 Releases are tag-driven. Pushing an annotated `v*` tag that matches the root `VERSION` file
@@ -72,7 +75,7 @@ newer content.
 
 One-time setup: in the repository's **Settings → Pages**, set **Build and deployment →
 Source** to **GitHub Actions**. The site is published at
-<https://aakku106.github.io/HotEdge/>.
+<https://www.adarashagaihre.com.np/HotEdge/>.
 
 ## Pull-request CI
 

@@ -20,8 +20,8 @@ final class SettingsWindowModel: ObservableObject {
 }
 
 /// Root of the hosted tree. It observes the window model so that
-/// `selectTab(_:)` from outside SwiftUI re-renders the tab view, while
-/// `SettingsView` itself keeps the plain `@Binding` API.
+/// `selectTab(_:)` from outside SwiftUI re-renders the sidebar and detail,
+/// while `SettingsView` itself keeps the plain `@Binding` API.
 private struct SettingsRootView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
@@ -36,80 +36,103 @@ private struct SettingsRootView: View {
             musicBehaviorShown: $model.musicBehaviorShown,
             onQuit: onQuit
         )
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                if model.musicBehaviorShown {
-                    Button {
-                        model.musicBehaviorShown = false
-                    } label: {
-                        Label("General", systemImage: "chevron.left")
-                    }
-                    .help("Back to General")
-                    .accessibilityLabel("Back to General")
-                }
-            }
-            ToolbarItem(placement: .principal) {
-                SettingsTabBar(model: model)
-            }
-        }
     }
 }
 
 /// Hosts the SwiftUI settings window.
 public final class SettingsWindowController {
     enum Layout {
-        static let width: CGFloat = 540
+        /// System Settings-style sidebar width.
+        static let sidebarWidth: CGFloat = 232
 
-        /// The base content height, and the fixed height shared by every tab
-        /// once `measuredHeight()` fits the tallest tab at `width`. A window
-        /// that changes size when the user switches tabs is the Apple
-        /// anti-pattern; this one never moves.
-        ///
-        /// These are content heights only: the tab strip lives in the window's
-        /// titlebar (52 pt), not in the content view. Measured at 540 pt wide
-        /// with the footnotes wrapped; 515 is the floor, and taller tabs grow
-        /// the fixed window at creation.
-        static let height: CGFloat = 515
+        /// Width of the detail pane; forms are measured at this width.
+        static let detailWidth: CGFloat = 508
 
-        /// Dynamic lists (the Paused Apps section) scroll inside the form
-        /// instead of stretching the fixed window past the screen.
-        static let maximumHeight: CGFloat = 720
+        /// Total window width, matching System Settings's 740 pt width.
+        static let width: CGFloat = sidebarWidth + detailWidth
+
+        /// Fallback content height used when no screen can be queried.
+        static let fallbackHeight: CGFloat = 720
+
+        /// Keeps the window one point inside the visible screen area, matching
+        /// how System Settings fills the display vertically.
+        static let screenInset: CGFloat = 1
 
         static let autosaveName = "HotEdgeSettingsWindow"
     }
 
-    /// The documented, fixed content size of the settings window.
+    /// Nominal content size: the System Settings width and fallback height.
+    /// The actual window fills the available screen height like System Settings.
     public static var contentSize: NSSize {
-        NSSize(width: Layout.width, height: Layout.height)
+        NSSize(width: Layout.width, height: Layout.fallbackHeight)
     }
 
     private let store: SettingsStore
     private let permissionState: PermissionState
     private let onQuit: () -> Void
+    /// Returns the visible frame for the display containing `preferredFrame`
+    /// (a restored window frame), or the current screen when no frame was
+    /// restored or its display is unavailable. `nil` means no display could
+    /// be queried.
+    private let screenFrameProvider: (NSRect?) -> NSRect?
+    /// Restores a saved window frame. Injectable so tests can simulate a
+    /// window saved on another display.
+    private let restoreWindowFrame: (NSWindow, String) -> Bool
     private let model = SettingsWindowModel()
     private var window: NSWindow?
     private var hostingController: NSHostingController<SettingsRootView>?
 
     // MARK: - Lifecycle
 
-    public init(
+    public convenience init(
         store: SettingsStore,
         onQuit: @escaping () -> Void = { NSApp.terminate(nil) }
     ) {
-        self.store = store
-        self.permissionState = PermissionState()
-        self.onQuit = onQuit
+        self.init(
+            store: store,
+            permissionState: PermissionState(),
+            onQuit: onQuit,
+            screenFrameProvider: Self.visibleScreenFrame,
+            restoreWindowFrame: { $0.setFrameUsingName($1) }
+        )
     }
 
-    /// Injection point for tests and snapshots (e.g. to render the granted state).
+    /// Injection points for tests and snapshots (e.g. to render the granted
+    /// state or a fixed screen size).
     init(
         store: SettingsStore,
         permissionState: PermissionState,
-        onQuit: @escaping () -> Void = { NSApp.terminate(nil) }
+        onQuit: @escaping () -> Void = { NSApp.terminate(nil) },
+        screenFrameProvider: @escaping (NSRect?) -> NSRect? = SettingsWindowController.visibleScreenFrame,
+        restoreWindowFrame: @escaping (NSWindow, String) -> Bool = { $0.setFrameUsingName($1) }
     ) {
         self.store = store
         self.permissionState = permissionState
         self.onQuit = onQuit
+        self.screenFrameProvider = screenFrameProvider
+        self.restoreWindowFrame = restoreWindowFrame
+    }
+
+    /// The visible frame of the display containing a restored window frame,
+    /// falling back to the current screen when none does.
+    static func visibleScreenFrame(for preferredFrame: NSRect?) -> NSRect? {
+        let screens = NSScreen.screens
+        if let preferredFrame {
+            let matching = screens
+                .map { ($0, Self.intersectionArea($0.frame, preferredFrame)) }
+                .filter { $0.1 > 0 }
+                .max { $0.1 < $1.1 }
+            if let matching {
+                return matching.0.visibleFrame
+            }
+        }
+        return NSScreen.main?.visibleFrame ?? screens.first?.visibleFrame
+    }
+
+    private static func intersectionArea(_ lhs: NSRect, _ rhs: NSRect) -> CGFloat {
+        let intersection = lhs.intersection(rhs)
+        guard !intersection.isNull else { return 0 }
+        return max(intersection.width, 0) * max(intersection.height, 0)
     }
 
     // MARK: - Presentation
@@ -161,237 +184,94 @@ public final class SettingsWindowController {
         hosting.sizingOptions = []
         hostingController = hosting
 
-        let size = NSSize(width: Layout.width, height: measuredHeight())
+        let fallbackSize = NSSize(width: Layout.width, height: Layout.fallbackHeight)
         let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable],
+            contentRect: NSRect(origin: .zero, size: fallbackSize),
+            styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.title = "HotEdge Settings"
-        // The custom tab strip is the titlebar's principal toolbar item; hide
-        // the title so it stays centered without a duplicate window title.
         window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.contentViewController = hosting
-        window.setContentSize(size)
+        window.setContentSize(fallbackSize)
+
+        // The full-size content view lets the sidebar material extend under
+        // the titlebar, but `setContentSize` then sets the full content view
+        // (including the titlebar). Account for that chrome so the usable
+        // content layout height fills the screen like System Settings.
+        let chromeHeight = max(Layout.fallbackHeight - window.contentLayoutRect.height, 0)
         window.tabbingMode = .disallowed
 
-        // Restore the last position, otherwise centre on the first show.
-        let restored = window.setFrameUsingName(Layout.autosaveName)
+        // Restore the last frame, otherwise centre on the current screen.
+        let restored = restoreWindowFrame(window, Layout.autosaveName)
         _ = window.setFrameAutosaveName(Layout.autosaveName)
-        if !restored {
-            window.center()
+        let restoredFrame = restored ? window.frame : nil
+        let visibleFrame = screenFrameProvider(restoredFrame)
+        let contentHeight = targetContentHeight(chromeHeight: chromeHeight, visibleFrame: visibleFrame)
+        let requestedFrameHeight = contentHeight + chromeHeight
+        let frameHeight = maximumFrameHeight(for: visibleFrame).map {
+            min(requestedFrameHeight, $0)
+        } ?? requestedFrameHeight
+        let size = NSSize(width: Layout.width, height: frameHeight)
+
+        if restoredFrame != nil {
+            // Older releases saved a smaller frame; keep the restored position
+            // on its display but enforce the current System Settings-like size.
+            window.setContentSize(size)
+            clampToVisibleScreen(window, visibleFrame: visibleFrame)
+        } else {
+            window.setContentSize(size)
+            centerOnVisibleScreen(window, visibleFrame: visibleFrame)
         }
 
         return window
     }
 
-    // MARK: - Measurement
-
-    /// Fitting height of every tab at the shared window width. Exposed so the
-    /// tests can verify that no tab is clipped by the fixed window height.
-    static func measuredHeights(
-        store: SettingsStore,
-        permissionState: PermissionState
-    ) -> [(tab: SettingsTab, height: CGFloat)] {
-        SettingsTab.allCases.map { tab in
-            (tab, fittingHeight(of: tab, store: store, permissionState: permissionState))
-        }
+    /// The tallest window frame that fits on the visible screen, leaving a
+    /// one-point inset, or `nil` when no display could be queried.
+    private func maximumFrameHeight(for visibleFrame: NSRect?) -> CGFloat? {
+        guard let visibleFrame, visibleFrame.height > 0 else { return nil }
+        return max(0, visibleFrame.height - Layout.screenInset)
     }
 
-    static func fittingHeight(
-        of tab: SettingsTab,
-        store: SettingsStore,
-        permissionState: PermissionState
-    ) -> CGFloat {
-        guard tab == .general else {
-            return fittingHeightWithoutMusicBehavior(
-                of: tab,
-                store: store,
-                permissionState: permissionState
-            )
+    private func targetContentHeight(chromeHeight: CGFloat, visibleFrame: NSRect?) -> CGFloat {
+        guard let maximumFrameHeight = maximumFrameHeight(for: visibleFrame) else {
+            return Layout.fallbackHeight
         }
+        // Leave room for the titlebar chrome while keeping the final frame
+        // within the display; on short screens the detail panes scroll inside
+        // the smaller viewport instead of overflowing the visible area.
+        return max(0, maximumFrameHeight - chromeHeight)
+    }
 
-        let rootHeight = fittingHeightWithoutMusicBehavior(
-            of: tab,
-            store: store,
-            permissionState: permissionState
+    private func centerOnVisibleScreen(_ window: NSWindow, visibleFrame: NSRect?) {
+        guard let visibleFrame else {
+            window.center()
+            return
+        }
+        let frame = window.frame
+        let origin = NSPoint(
+            x: (visibleFrame.midX - frame.width / 2).rounded(),
+            y: (visibleFrame.midY - frame.height / 2).rounded()
         )
-        return max(rootHeight, musicBehaviorFittingHeight(store: store, permissionState: permissionState))
+        window.setFrameOrigin(origin)
     }
 
-    /// Measures the pushed Music Behavior screen, including the taller
-    /// selected-sources layout and a representative trigger list.
-    static func musicBehaviorFittingHeight(
-        store: SettingsStore,
-        permissionState: PermissionState
-    ) -> CGFloat {
-        var heights: [CGFloat] = [
-            regionFittingHeight(
-                of: .general,
-                region: .leftEdge,
-                store: store,
-                permissionState: permissionState,
-                musicBehaviorShown: true
-            )
-        ]
-        let selected = variantStore(from: store) { settings in
-            settings.musicBehaviorEnabled = true
-            settings.musicSourceMode = .selected
-            if settings.musicSourceApps.isEmpty {
-                settings.musicSourceApps = [.spotify, .music]
-            }
-            if settings.musicTriggerApps.isEmpty {
-                settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
-            }
-        }
-        heights.append(
-            regionFittingHeight(
-                of: .general,
-                region: .leftEdge,
-                store: selected,
-                permissionState: permissionState,
-                musicBehaviorShown: true
-            )
+    private func clampToVisibleScreen(_ window: NSWindow, visibleFrame: NSRect?) {
+        guard let visibleFrame else { return }
+        var frame = window.frame
+        frame.origin.x = min(
+            max(frame.origin.x, visibleFrame.minX),
+            max(visibleFrame.maxX - frame.width, visibleFrame.minX)
         )
-        let anyBrowser = variantStore(from: store) { settings in
-            settings.musicBehaviorEnabled = true
-            settings.musicAnyBrowserAudioEnabled = true
-            settings.musicSourceMode = .selected
-            if settings.musicSourceApps.isEmpty {
-                settings.musicSourceApps = [.spotify, .music]
-            }
-            if settings.musicTriggerApps.isEmpty {
-                settings.addMusicTriggerApp(MusicBehaviorApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
-            }
-        }
-        heights.append(
-            regionFittingHeight(
-                of: .general,
-                region: .leftEdge,
-                store: anyBrowser,
-                permissionState: permissionState,
-                musicBehaviorShown: true
-            )
+        frame.origin.y = min(
+            max(frame.origin.y, visibleFrame.minY),
+            max(visibleFrame.maxY - frame.height, visibleFrame.minY)
         )
-        return heights.max() ?? 0
-    }
-
-    private static func fittingHeightWithoutMusicBehavior(
-        of tab: SettingsTab,
-        store: SettingsStore,
-        permissionState: PermissionState
-    ) -> CGFloat {
-        guard tab == .exp else {
-            return regionFittingHeight(
-                of: tab,
-                region: .leftEdge,
-                store: store,
-                permissionState: permissionState
-            )
-        }
-
-        // The custom configurator shows extra controls for some selected
-        // regions and some assignments (Media edges add related toggles and
-        // long corner summaries wrap differently), so measure every region
-        // and every action assignment and fit the tallest one.
-        var heights: [CGFloat] = []
-        for region in TrackpadRegion.allCases {
-            if let edge = region.edge {
-                for action in EdgeAction.allCases {
-                    let variant = variantStore(from: store) { $0.setAction(action, for: edge) }
-                    heights.append(
-                        regionFittingHeight(
-                            of: tab,
-                            region: region,
-                            store: variant,
-                            permissionState: permissionState
-                        )
-                    )
-                }
-            } else if let corner = region.corner {
-                for action in CornerAction.allCases {
-                    let variant = variantStore(from: store) { $0.setAction(action, for: corner) }
-                    heights.append(
-                        regionFittingHeight(
-                            of: tab,
-                            region: region,
-                            store: variant,
-                            permissionState: permissionState
-                        )
-                    )
-                }
-            } else {
-                heights.append(
-                    regionFittingHeight(
-                        of: tab,
-                        region: region,
-                        store: store,
-                        permissionState: permissionState
-                    )
-                )
-            }
-        }
-        return heights.max() ?? 0
-    }
-
-    /// A throwaway store with one settings mutation applied, used to measure
-    /// the tallest configurator layout without touching the live store.
-    private static func variantStore(
-        from store: SettingsStore,
-        mutate: (inout Settings) -> Void
-    ) -> SettingsStore {
-        let suiteName = "HotEdgeMeasure.\(UUID().uuidString)"
-        guard let defaults = UserDefaults(suiteName: suiteName) else { return store }
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        let variant = SettingsStore(
-            defaults: defaults,
-            legacyDefaults: [],
-            isDeveloperBuild: store.isDeveloperBuild
-        )
-        var settings = store.settings
-        mutate(&settings)
-        variant.settings = settings
-        return variant
-    }
-
-    static func regionFittingHeight(
-        of tab: SettingsTab,
-        region: TrackpadRegion,
-        store: SettingsStore,
-        permissionState: PermissionState,
-        musicBehaviorShown: Bool = false
-    ) -> CGFloat {
-        // Pinning the width is what makes this useful: without it SwiftUI
-        // reports the form's natural width (wider than the window) and the
-        // footnotes would not be wrapped, so the height would come out short.
-        //
-        // Only the tab content is measured: the custom tab strip is hoisted
-        // into the window's titlebar, so it never consumes content height.
-        let view = SettingsTabContent(
-            tab: tab,
-            store: store,
-            permissionState: permissionState,
-            onQuit: {},
-            initialRegion: region,
-            musicBehaviorShown: musicBehaviorShown
-        )
-        .frame(width: Layout.width)
-        let hosting = NSHostingView(rootView: view)
-        hosting.layoutSubtreeIfNeeded()
-        return hosting.fittingSize.height
-    }
-
-    /// The window height: the tallest tab, but never below the documented
-    /// size, so the window only ever grows if a tab outgrows its budget, and
-    /// never beyond `maximumHeight` so long app lists stay scrollable.
-    private func measuredHeight() -> CGFloat {
-        let tallest = Self.measuredHeights(store: store, permissionState: permissionState)
-            .map(\.height)
-            .max() ?? Layout.height
-        return max(Layout.height, min(tallest.rounded(.up), Layout.maximumHeight))
+        window.setFrameOrigin(frame.origin)
     }
 
     // MARK: - Testing hooks

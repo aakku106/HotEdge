@@ -30,31 +30,157 @@ final class PermissionState: ObservableObject {
     }
 }
 
-/// The tabs of the settings window. Public so the app's snapshot tooling can
+/// The panes of the settings window. Public so the app's snapshot tooling can
 /// drive the window programmatically.
 public enum SettingsTab: String, CaseIterable, Hashable, Identifiable {
-    case exp
+    case trackpad
     case edges
+    case corners
     case media
-    case feel
+    case behavior
     case general
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .exp: return "Exp"
+        case .trackpad: return "Trackpad"
         case .edges: return "Edges"
+        case .corners: return "Corners"
         case .media: return "Media"
-        case .feel: return "Feel"
+        case .behavior: return "Behavior"
         case .general: return "General"
         }
     }
+
+    /// One-line description shown under the pane title.
+    var subtitle: String {
+        switch self {
+        case .trackpad: return "Click a region on the trackpad to configure its gesture."
+        case .edges: return "Choose what each edge does and how slides respond."
+        case .corners: return "Run an action by double-tapping a corner."
+        case .media: return "Control playback from the edges and with taps."
+        case .behavior: return "Tune how gestures feel while you slide."
+        case .general: return "Permissions, startup, music behavior and app settings."
+        }
+    }
+
+    /// SF Symbol drawn in the sidebar's colored icon tile.
+    var symbolName: String {
+        switch self {
+        case .trackpad: return "hand.draw.fill"
+        case .edges: return "arrow.up.and.down.and.arrow.left.and.right"
+        case .corners: return "hand.tap.fill"
+        case .media: return "playpause.fill"
+        case .behavior: return "slider.horizontal.3"
+        case .general: return "gearshape.fill"
+        }
+    }
+
+    /// System Settings-style color for the sidebar icon tile.
+    var iconColor: Color {
+        switch self {
+        case .trackpad: return Color(red: 0.30, green: 0.52, blue: 0.94)
+        case .edges: return Color(red: 0.95, green: 0.58, blue: 0.17)
+        case .corners: return Color(red: 0.65, green: 0.42, blue: 0.92)
+        case .media: return Color(red: 0.93, green: 0.32, blue: 0.52)
+        case .behavior: return Color(red: 0.20, green: 0.68, blue: 0.60)
+        case .general: return Color(red: 0.52, green: 0.54, blue: 0.58)
+        }
+    }
+
+    /// Extra search terms so the sidebar search finds a pane by what it holds,
+    /// including its visible setting and section labels.
+    var searchKeywords: [String] {
+        switch self {
+        case .trackpad:
+            return [
+                "trackpad", "map", "region", "gesture", "experimental",
+                "sensitivity", "enabled", "assigned action", "gesture type",
+                "left edge", "right edge", "top edge", "bottom edge",
+                "top left corner", "top right corner", "bottom left corner", "bottom right corner",
+                "one-finger double-tap", "three-finger tap", "play / pause",
+                "bottom quarter only", "middle double-tap", "reverse swipe",
+                "left middle app", "right middle app", "top middle app", "bottom middle app"
+            ]
+        case .edges:
+            return [
+                "edge", "edge actions", "left edge", "right edge", "top edge", "bottom edge",
+                "volume", "brightness", "seek", "media", "slide",
+                "gesture area", "edge width", "bottom quarter only",
+                "width", "quarter", "sensitivity"
+            ]
+        case .corners:
+            return [
+                "corner", "corners", "corner double-taps", "double tap",
+                "top left", "top right", "bottom left", "bottom right",
+                "top left corner", "top right corner", "bottom left corner", "bottom right corner",
+                "top left double-tap", "top right double-tap", "bottom left double-tap", "bottom right double-tap",
+                "mute", "mute / unmute", "unmute",
+                "lock screen", "low power", "low power mode", "enable low power mode",
+                "desktop", "show desktop"
+            ]
+        case .media:
+            return [
+                "media", "media edges", "play", "pause", "skip", "track",
+                "middle", "app", "edge middle double-taps", "middle double-tap",
+                "left middle", "right middle", "top middle", "bottom middle",
+                "left middle app", "right middle app", "top middle app", "bottom middle app",
+                "three finger", "three-finger tap", "three-finger tap to play/pause",
+                "tap", "tap gestures", "reverse", "reverse swipe"
+            ]
+        case .behavior:
+            return [
+                "behavior", "feel", "while sliding",
+                "cursor", "freeze cursor", "precise sliding",
+                "fine", "fine control", "fine control with", "modifier",
+                "tap protection", "typing tap protection", "typing", "protection", "tap",
+                "haptics", "haptic", "strength", "haptic strength",
+                "light", "medium", "strong"
+            ]
+        case .general:
+            return [
+                "general", "permissions", "permission", "accessibility",
+                "granted", "open system settings",
+                "music", "music behavior", "automatic music pausing",
+                "enable music behavior", "pause for youtube playback",
+                "pause for any browser audio", "pause for selected applications",
+                "pause music from", "selected applications", "music sources",
+                "paused", "paused apps", "add app",
+                "login", "open at login", "startup", "menu bar", "startup menu bar",
+                "show menu bar icon",
+                "application", "quit", "quit hotedge", "restore", "defaults",
+                "restore defaults", "about", "about hotedge", "version",
+                "creator", "license", "repository", "updates", "update",
+                "github releases", "homebrew", "download"
+            ]
+        }
+    }
+
+    /// Whether the pane matches a sidebar search query. Empty queries match
+    /// every pane; every word in a longer query must appear. Punctuation such
+    /// as `/` and `-` is treated as a word separator so queries like
+    /// `play/pause` and `three-finger` match the displayed labels.
+    func matches(searchText: String) -> Bool {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return true }
+        let tokens = Self.searchTokens(query)
+        guard !tokens.isEmpty else { return false }
+        let haystack = Self.searchTokens(([title, subtitle] + searchKeywords).joined(separator: " "))
+        return tokens.allSatisfy { token in
+            haystack.contains { $0.contains(token) }
+        }
+    }
+
+    private static func searchTokens(_ text: String) -> [String] {
+        text.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+    }
 }
 
-/// The SwiftUI content of the settings window. The tab strip lives in the
-/// window toolbar (`SettingsRootView`) and switches which grouped form shows
-/// here.
+/// The SwiftUI content of the settings window: a System Settings-style
+/// sidebar on the left and the selected pane on the right.
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var permissionState: PermissionState
@@ -62,62 +188,124 @@ struct SettingsView: View {
     @Binding var musicBehaviorShown: Bool
     var onQuit: () -> Void
 
+    @State private var searchText = ""
+
     var body: some View {
-        SettingsTabContent(
-            tab: selection,
-            store: store,
-            permissionState: permissionState,
-            onQuit: onQuit,
-            musicBehaviorShown: musicBehaviorShown,
-            onShowMusicBehavior: { musicBehaviorShown = true },
-            onBackToGeneral: { musicBehaviorShown = false }
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        HStack(spacing: 0) {
+            SettingsSidebarView(
+                selection: $selection,
+                musicBehaviorShown: $musicBehaviorShown,
+                searchText: $searchText
+            )
+            .frame(width: SettingsWindowController.Layout.sidebarWidth)
+
+            SettingsDetailView(
+                tab: selection,
+                store: store,
+                permissionState: permissionState,
+                musicBehaviorShown: musicBehaviorShown,
+                onQuit: onQuit,
+                onShowMusicBehavior: { musicBehaviorShown = true },
+                onBackToGeneral: { musicBehaviorShown = false }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
         .background(Color(nsColor: .windowBackgroundColor))
-        .tint(HotEdgeTheme.accent)
     }
 }
 
-/// The titlebar tab strip. SwiftUI's native `TabView` tab strip ignores
-/// `.tint` on macOS, so this small segmented control replaces it and paints
-/// the active tab with HotEdge's hot orange accent.
-struct SettingsTabBar: View {
-    @ObservedObject var model: SettingsWindowModel
+/// The right-hand pane: a System Settings-style title header above the
+/// selected grouped form.
+struct SettingsDetailView: View {
+    let tab: SettingsTab
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var permissionState: PermissionState
+    var musicBehaviorShown: Bool
+    var initialRegion: TrackpadRegion = .leftEdge
+    var onQuit: () -> Void
+    var onShowMusicBehavior: () -> Void
+    var onBackToGeneral: () -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(SettingsTab.allCases) { tab in
-                let isSelected = model.selection == tab
-                Button {
-                    model.select(tab)
-                } label: {
-                    Text(tab.title)
-                        .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                        .foregroundStyle(isSelected ? Color.white : Color.primary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background {
-                            if isSelected {
-                                Capsule()
-                                    .fill(HotEdgeTheme.accent)
-                                    .overlay(
-                                        Capsule().stroke(
-                                            HotEdgeTheme.accentGlow.opacity(0.6),
-                                            lineWidth: 1
-                                        )
-                                    )
-                            }
-                        }
-                        .contentShape(Capsule())
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsPaneHeader(
+                tab: tab,
+                musicBehaviorShown: musicBehaviorShown,
+                onBackToGeneral: onBackToGeneral
+            )
+
+            SettingsTabContent(
+                tab: tab,
+                store: store,
+                permissionState: permissionState,
+                onQuit: onQuit,
+                initialRegion: initialRegion,
+                musicBehaviorShown: musicBehaviorShown,
+                onShowMusicBehavior: onShowMusicBehavior
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+/// Large pane title, optional experimental badge and a one-line description.
+struct SettingsPaneHeader: View {
+    let tab: SettingsTab
+    var musicBehaviorShown: Bool
+    var onBackToGeneral: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if musicBehaviorShown {
+                // Compact pushed-screen header: back chevron beside the title,
+                // no subtitle, so the longer Music Behavior layouts fit inside
+                // the fixed window height.
+                HStack(spacing: 4) {
+                    Button(action: onBackToGeneral) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Back to General")
+                    .accessibilityLabel("Back to General")
+
+                    Text("Music Behavior")
+                        .font(.system(size: 21, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            } else {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(tab.title)
+                        .font(.system(size: 21, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
+
+                    if tab == .trackpad {
+                        Text("EXPERIMENTAL")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .tracking(0.6)
+                            .foregroundStyle(HotEdgeTheme.accent)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(HotEdgeTheme.accent.opacity(0.12)))
+                            .overlay(Capsule().stroke(HotEdgeTheme.accent.opacity(0.28), lineWidth: 0.5))
+                    }
+                }
+
+                Text(tab.subtitle)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(4)
-        .background(.thinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
-        .fixedSize()
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -131,7 +319,6 @@ struct SettingsTabContent: View {
     var initialRegion: TrackpadRegion = .leftEdge
     var musicBehaviorShown: Bool = false
     var onShowMusicBehavior: () -> Void = {}
-    var onBackToGeneral: () -> Void = {}
 
     // @StateObject instead of @State: the @State macro needs a SwiftUI
     // plugin that only ships with full Xcode, not the Command Line Tools.
@@ -141,10 +328,11 @@ struct SettingsTabContent: View {
     var body: some View {
         Group {
             switch tab {
-            case .exp: expForm
+            case .trackpad: trackpadForm
             case .edges: edgesForm
+            case .corners: cornersForm
             case .media: mediaForm
-            case .feel: feelForm
+            case .behavior: behaviorForm
             case .general:
                 if musicBehaviorShown {
                     musicBehaviorForm
@@ -154,13 +342,14 @@ struct SettingsTabContent: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .tint(HotEdgeTheme.accent)
     }
 
-    // MARK: - Exp
+    // MARK: - Trackpad
 
-    private var expForm: some View {
-        TrackpadConfiguratorView(store: store, initialRegion: initialRegion)
+    private var trackpadForm: some View {
+        ScrollView(.vertical) {
+            TrackpadConfiguratorView(store: store, initialRegion: initialRegion)
+        }
     }
 
     // MARK: - Edges
@@ -183,7 +372,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Edge Actions")
             } footer: {
-                Text("Each edge can use any action. Volume and Brightness change by sliding; Seek moves through playback; Media swipes to skip tracks and double-taps to play or pause.")
+                Text("Each edge can use any action. Volume and Brightness change by sliding; Seek moves through playback; Media swipes to skip tracks.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -221,9 +410,9 @@ struct SettingsTabContent: View {
         .formStyle(.grouped)
     }
 
-    // MARK: - Feel
+    // MARK: - Behavior
 
-    private var feelForm: some View {
+    private var behaviorForm: some View {
         Form {
             Section {
                 Toggle("Freeze Cursor", isOn: $store.settings.freezeCursor)
@@ -251,7 +440,7 @@ struct SettingsTabContent: View {
             } header: {
                 Text("Tap Protection")
             } footer: {
-                Text("Ignore accidental corner, edge-middle, Media double-tap and three-finger taps for this duration after a key press. Set to Off to disable.")
+                Text("Ignore accidental corner double-taps, edge-middle double-taps and three-finger taps for this duration after a key press. Set to Off to disable.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -289,28 +478,17 @@ struct SettingsTabContent: View {
             Section {
                 Toggle("Reverse Swipe", isOn: $store.settings.mediaStripReverse)
                     .toggleStyle(.switch)
-                Toggle("Tap to Play/Pause", isOn: $store.settings.tapToPlayEnabled)
-                    .toggleStyle(.switch)
             } header: {
                 Text("Media Edges")
             } footer: {
-                Text("On Media edges, swipe with two fingers to skip tracks and double-tap to play or pause. An enabled middle app owns double-taps in that region.")
+                Text("On Media edges, swipe with two fingers to skip tracks. Turn on Reverse Swipe to flip the skip direction.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
 
             Section {
-                LazyVGrid(
-                    columns: [
-                        GridItem(.flexible(), spacing: 14),
-                        GridItem(.flexible(), spacing: 14)
-                    ],
-                    alignment: .leading,
-                    spacing: 8
-                ) {
-                    ForEach(Self.middleAppEdgeOrder, id: \.self) { edge in
-                        middleEdgeAppCell(edge)
-                    }
+                ForEach(Self.middleAppEdgeOrder, id: \.self) { edge in
+                    middleEdgeAppRow(edge)
                 }
             } header: {
                 Text("Edge Middle Double-Taps")
@@ -320,6 +498,29 @@ struct SettingsTabContent: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                Toggle("Three-Finger Tap to Play/Pause", isOn: $store.settings.tripleTapPlayPause)
+                    .toggleStyle(.switch)
+            } header: {
+                Text("Tap Gestures")
+            } footer: {
+                Text("Tap once with three fingers anywhere on the trackpad to play or pause.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .alert(appPickerState.failureTitle, isPresented: $appPickerState.isFailureShown) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(appPickerState.failureMessage)
+        }
+    }
+
+    // MARK: - Corners
+
+    private var cornersForm: some View {
+        Form {
             Section {
                 ForEach(Corner.allCases) { corner in
                     LabeledContent(corner.title) {
@@ -347,24 +548,8 @@ struct SettingsTabContent: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-
-            Section {
-                Toggle("Three-Finger Tap to Play/Pause", isOn: $store.settings.tripleTapPlayPause)
-                    .toggleStyle(.switch)
-            } header: {
-                Text("Tap Gestures")
-            } footer: {
-                Text("Tap once with three fingers anywhere on the trackpad to play or pause.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
         }
         .formStyle(.grouped)
-        .alert(appPickerState.failureTitle, isPresented: $appPickerState.isFailureShown) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(appPickerState.failureMessage)
-        }
     }
 
     // MARK: - General
@@ -401,12 +586,12 @@ struct SettingsTabContent: View {
                 Button(action: onShowMusicBehavior) {
                     HStack(spacing: 10) {
                         Image(systemName: "music.note.list")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(HotEdgeTheme.accent)
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.white)
                             .frame(width: 20, height: 20)
                             .background(
-                                HotEdgeTheme.accent.opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 6)
+                                Color(red: 0.93, green: 0.32, blue: 0.52),
+                                in: RoundedRectangle(cornerRadius: 5, style: .continuous)
                             )
                         Text("Automatic Music Pausing")
                             .foregroundStyle(.primary)
@@ -683,14 +868,14 @@ struct SettingsTabContent: View {
             Button(buttonTitle, action: action)
                 .buttonStyle(.borderless)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(enabled ? HotEdgeTheme.accent : Color.secondary.opacity(0.6))
+                .foregroundStyle(enabled ? Color.accentColor : Color.secondary.opacity(0.6))
                 .disabled(!enabled)
         }
     }
 
     private var browserPlaybackFootnote: String {
         if store.settings.musicAnyBrowserAudioEnabled {
-            return "Pauses music whenever Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium plays any audio, and resumes after browser audio stops. Pause for YouTube Playback turns off automatically while this is on. Firefox audio is ignored."
+            return "Pauses music while Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera or Chromium plays audio, and resumes when it stops. Pause for YouTube Playback turns off automatically. Firefox is ignored."
         }
         return "Local, separate from app triggers. Watches Safari, Chrome, Arc, Brave, Edge, Vivaldi, Opera and Chromium for playing YouTube; Firefox and unavailable sessions are skipped. Turn on Pause for Any Browser Audio to pause for all browser audio instead."
     }
@@ -844,39 +1029,35 @@ struct SettingsTabContent: View {
 
     private static let middleAppEdgeOrder: [Edge] = [.left, .right, .top, .bottom]
 
-    private func middleEdgeAppCell(_ edge: Edge) -> some View {
+    private func middleEdgeAppRow(_ edge: Edge) -> some View {
         let app = store.settings.middleApp(for: edge)
-        return HStack(spacing: 6) {
-            Button {
-                chooseMiddleApp(for: edge)
-            } label: {
-                HStack(spacing: 5) {
-                    Text(edge.middleTitle)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Image(nsImage: AppIcon.image(forBundleIdentifier: app.bundleIdentifier))
-                        .resizable()
-                        .frame(width: 16, height: 16)
-                    Text(app.name)
-                        .font(.system(size: 11.5))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 2)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(.secondary)
+        return LabeledContent(edge.middleTitle) {
+            HStack(spacing: 10) {
+                Button {
+                    chooseMiddleApp(for: edge)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(nsImage: AppIcon.image(forBundleIdentifier: app.bundleIdentifier))
+                            .resizable()
+                            .frame(width: 16, height: 16)
+                        Text(app.name)
+                            .font(.system(size: 12))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: 150, alignment: .leading)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .controlSize(.small)
-            .hotEdgeGlassButton()
-            .help("Choose the app to open when double-tapping the middle of the \(edge.label.lowercased()).")
-
-            Toggle("\(edge.middleTitle) App", isOn: middleEnabledBinding(edge))
-                .labelsHidden()
-                .toggleStyle(.switch)
+                .buttonStyle(.bordered)
                 .controlSize(.small)
+                .help("Choose the app to open when double-tapping the middle of the \(edge.label.lowercased()).")
+
+                Toggle("\(edge.middleTitle) App", isOn: middleEnabledBinding(edge))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+            }
         }
     }
 
@@ -939,7 +1120,7 @@ struct SettingsTabContent: View {
             valueText()
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .frame(width: 48, alignment: .trailing)
+                .frame(width: 60, alignment: .trailing)
         }
         .frame(width: 280)
     }

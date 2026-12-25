@@ -1,3 +1,6 @@
+---
+description: "Set up HotEdge Music Behavior to pause background music while YouTube or browser audio plays and resume only the music HotEdge paused on macOS."
+---
 # Music Behavior
 
 Music Behavior automatically pauses background music while a trigger is active, then
@@ -7,7 +10,8 @@ asks for extra permissions.
 ![Settings — Music Behavior screen](../screenshots/settings-music-behavior.png){ .screenshot width="340" }
 
 Open it from **Settings → General → Music Behavior** (the row shows **Automatic Music
-Pausing**) and turn on **Enable Music Behavior**.
+Pausing**) and turn on **Enable Music Behavior**. The back chevron beside the Music
+Behavior title returns to General.
 
 !!! info "Automation permission"
 

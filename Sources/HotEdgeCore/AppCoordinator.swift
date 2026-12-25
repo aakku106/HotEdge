@@ -388,7 +388,6 @@ public final class AppCoordinator: NSObject, StatusItemDataSource {
         new.rightMiddleEnabled = settings.rightMiddleEnabled
         new.topMiddleEnabled = settings.topMiddleEnabled
         new.bottomMiddleEnabled = settings.bottomMiddleEnabled
-        new.tapToPlayEnabled = settings.tapToPlayEnabled
         new.tripleTapEnabled = settings.tripleTapPlayPause
         new.fineControlWithModifiers = settings.fineControlWithModifiers
         new.preciseSliding = settings.preciseSliding

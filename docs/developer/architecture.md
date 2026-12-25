@@ -1,3 +1,6 @@
+---
+description: "Technical overview of HotEdge's Swift architecture: touch pipeline, slide engine, system controllers, settings, HUD and app coordinator."
+---
 # Architecture
 
 HotEdge is split into pure gesture logic, a thin hardware layer, system integrations, UI
@@ -37,8 +40,7 @@ Pure, testable logic with no AppKit or I/O.
   swipe uses the unified two-finger model: one finger on an enabled edge and one still
   hold finger away from the edges. Shift + Option is the only keyboard modifier, used for
   fine control. Middle-edge and corner double-taps and the three-finger tap are handled
-  alongside edge gestures, with middle apps taking precedence over Media double-tap
-  play/pause and with typing tap protection suppressing taps.
+  alongside edge gestures, with typing tap protection suppressing taps.
 - **`SystemHUDStepper`** turns a level slide into net volume/brightness key presses so
   macOS draws its native HUD. Normal steps are 1/16 of the range; fine steps are 1/64.
 - **`EdgeGeometry`** maps normalized trackpad contacts to edge, middle and corner regions.
@@ -93,12 +95,20 @@ unlock because the framework device handle does not survive sleep.
 - **Status item**: `StatusItemController` uses the `StatusItemDataSource` protocol for live
   volume/brightness readouts and pause/enable/Settings/Quit menu items. Hiding the menu bar
   icon keeps the app running; reopening the app shows Settings.
-- **Settings window**: a SwiftUI form hosted in `SettingsWindowController` with tabs
-  **Exp**, **Edges**, **Media**, **Feel** and **General**, plus the pushed **Music
-  Behavior** subscreen. Base content size is 540×515 pt; measured height grows if needed
-  and is capped at 720 pt so long lists scroll. Shared `AppIcon` / `MiddleAppPicker`
-  helpers back the middle-app controls in the Media and Exp tabs, and the Exp tab hosts the
-  interactive `TrackpadConfiguratorView`.
+- **Settings window**: a SwiftUI sidebar + detail window hosted in
+  `SettingsWindowController`, styled after macOS System Settings. The sidebar groups
+  **Trackpad**, **Edges**, **Corners** and **Media** under Gestures and **Behavior** and
+  **General** under App, with a search field that filters panes, and the detail pane shows
+  a large title and subtitle above a grouped form. General pushes the **Music Behavior**
+  subscreen in the same window with a back chevron beside the title. The window is 740 pt
+  wide (232 pt sidebar + 508 pt detail pane), matching System Settings, and fills the
+  available screen height minus a 1 pt inset like System Settings; long General content,
+  paused-app lists and short-screen Trackpad content scroll inside the fixed detail pane.
+  The sidebar material extends under
+  the titlebar via a full-size content view. Shared `AppIcon` / `MiddleAppPicker` helpers back the middle-app
+  controls in the Media and Trackpad panes, and the Trackpad pane hosts the interactive
+  `TrackpadConfiguratorView`. See [Settings flow](settings-flow.md) for the sidebar search
+  and pane-selection sequence.
 
 ## Coordination and testability
 
