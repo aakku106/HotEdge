@@ -53,7 +53,7 @@ Sources/HotEdgeCore/
 Sources/HotEdge/     entry point, --dump-touches, --diagnose, --demo-hud
 Tests/HotEdgeCoreTests/
 docs/
-  user/              end-user guides ([docs site](https://aakku106.github.io/HotEdge/))
+  user/              end-user guides ([docs site](https://www.adarashagaihre.com.np/HotEdge/))
   developer/         contributor guides, including [pause flow](docs/developer/pause-flow.md)
   screenshots/       app screenshots used in the docs
   assets/            site icon and stylesheet

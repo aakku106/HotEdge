@@ -80,9 +80,9 @@ restricts side-edge slides and swipes to the lower quarter.
   [Music Behavior](music-behavior.md).
 - **Paused Apps** — add applications where HotEdge should turn all gestures off while they
   are in front. Remove an app with its minus button.
-- **Startup & Menu Bar** — **Open at Login** starts HotEdge when you log in (requires the
-  app bundle). **Show Menu Bar Icon** hides the menu bar item while the app keeps running;
-  reopen HotEdge to show Settings again.
+- **Startup & Menu Bar** — **Open at Login** starts HotEdge when you log in (on by default;
+  requires the app bundle). **Show Menu Bar Icon** hides the menu bar item while the app
+  keeps running; reopen HotEdge to show Settings again.
 - **Application** — **Quit HotEdge** and **Restore Defaults…**. Restoring resets every
   setting after a confirmation prompt.
 - **About HotEdge** — shows the version, creator, license and links to the repository and

@@ -8,7 +8,7 @@ media and app shortcuts. It is a customized version of
 [SwipePad](https://github.com/m-alixn/SwipePad), itself a fork of
 [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965.
 
-**[Read the documentation](https://aakku106.github.io/HotEdge/)** ·
+**[Read the documentation](https://www.adarashagaihre.com.np/HotEdge/)** ·
 [User guide](docs/user/getting-started.md) ·
 [Developer guide](docs/developer/setup.md) ·
 [Contributing](CONTRIBUTING.md) ·
@@ -53,7 +53,7 @@ media and app shortcuts. It is a customized version of
   chosen apps (for games and drawing apps).
 
 Every gesture and optional behavior is configurable in **Settings** — see the
-[User guide](https://aakku106.github.io/HotEdge/user/getting-started/).
+[User guide](https://www.adarashagaihre.com.np/HotEdge/user/getting-started/).
 
 ## Install
 
@@ -114,7 +114,7 @@ make docs-build      # strict build into site/
 install `requirements-docs.txt` on first use. `.github/workflows/docs.yml` builds the site
 with strict checks on documentation pull requests and deploys it to GitHub Pages from
 `main` (one-time setup: **Settings → Pages → Build and deployment → Source → GitHub
-Actions**). The published site is <https://aakku106.github.io/HotEdge/>.
+Actions**). The published site is <https://www.adarashagaihre.com.np/HotEdge/>.
 
 ## Privacy
 
@@ -131,7 +131,7 @@ has no updater, analytics, telemetry or accounts.
   and mute fall back to HotEdge's own HUD and direct control; Next and Previous send media
   keys and require Accessibility.
 
-See [Privacy and permissions](https://aakku106.github.io/HotEdge/user/privacy/) for the
+See [Privacy and permissions](https://www.adarashagaihre.com.np/HotEdge/user/privacy/) for the
 full details.
 
 ## Credits and license

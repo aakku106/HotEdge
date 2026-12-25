@@ -72,7 +72,7 @@ newer content.
 
 One-time setup: in the repository's **Settings → Pages**, set **Build and deployment →
 Source** to **GitHub Actions**. The site is published at
-<https://aakku106.github.io/HotEdge/>.
+<https://www.adarashagaihre.com.np/HotEdge/>.
 
 ## Pull-request CI
 

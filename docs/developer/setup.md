@@ -91,7 +91,7 @@ from the Markdown files in `docs/`.
 
 One-time repository setup: after merging the docs workflow, open **Settings → Pages** and
 set **Build and deployment → Source** to **GitHub Actions**. The site is then published at
-<https://aakku106.github.io/HotEdge/>.
+<https://www.adarashagaihre.com.np/HotEdge/>.
 
 ## Next steps
 

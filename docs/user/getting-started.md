@@ -73,7 +73,8 @@ Click the HotEdge icon in the menu bar to see:
 **Pause for 1 Hour** ends automatically after an hour. Pause states are separate from
 settings, so resuming restores your normal behavior immediately.
 
-Use **Settings → General → Startup & Menu Bar** to control **Open at Login** and **Show Menu
+HotEdge turns on **Open at Login** by default, so it starts automatically when you log in.
+Use **Settings → General → Startup & Menu Bar** to change **Open at Login** or **Show Menu
 Bar Icon**. Opening at login needs the app to run from an app bundle.
 
 ## Upgrading from SwipePad or SlideSense
