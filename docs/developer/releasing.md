@@ -1,3 +1,6 @@
+---
+description: "Release process for HotEdge: version sources, tags, GitHub Actions workflows and Homebrew cask updates."
+---
 # Releasing
 
 Releases are tag-driven. Pushing an annotated `v*` tag that matches the root `VERSION` file

@@ -1,3 +1,6 @@
+---
+description: "Fix common HotEdge problems on MacBook: Gatekeeper warnings, missing Accessibility permission, trackpad gestures not working and Homebrew install issues."
+---
 # Troubleshooting
 
 ## macOS will not open HotEdge

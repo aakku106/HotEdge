@@ -1,3 +1,6 @@
+---
+description: "Build HotEdge from source on macOS 13+: SwiftPM requirements, commands, running tests and previewing the MkDocs documentation site."
+---
 # Development setup
 
 HotEdge is a SwiftPM package targeting macOS 13 and later. The app has no third-party

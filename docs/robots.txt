@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://www.adarashagaihre.com.np/HotEdge/sitemap.xml

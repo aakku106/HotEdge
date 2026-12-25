@@ -1,5 +1,5 @@
 site_name: HotEdge
-site_description: Control volume, brightness, seeking and media from the edges of your MacBook trackpad.
+site_description: HotEdge is a free, local-only macOS menu bar app that controls volume, brightness, media, seeking and apps with MacBook trackpad edge gestures.
 site_author: Adarasha Gaihre
 site_url: https://www.adarashagaihre.com.np/HotEdge/
 repo_url: https://github.com/aakku106/HotEdge
@@ -16,6 +16,7 @@ validation:
 
 theme:
   name: material
+  custom_dir: overrides
   language: en
   logo: assets/hotedge-icon.png
   favicon: assets/hotedge-icon.png
@@ -51,6 +52,10 @@ extra_css:
   - assets/stylesheets/hotedge.css
 
 extra:
+  social_image: social-preview.png
+  social_image_width: 1200
+  social_image_height: 630
+  social_image_alt: HotEdge — control volume, brightness, media and apps with MacBook trackpad edge gestures
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/aakku106/HotEdge

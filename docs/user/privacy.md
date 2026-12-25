@@ -1,3 +1,6 @@
+---
+description: "HotEdge is local-only: no network connections, analytics, accounts or telemetry. Learn which macOS permissions it uses and what stays on your Mac."
+---
 # Privacy and permissions
 
 HotEdge works entirely on your Mac. The shipped app makes **no network connections** and has

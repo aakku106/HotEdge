@@ -1,3 +1,6 @@
+---
+description: "Tour HotEdge's System Settings-style panes for trackpad, edge actions, corner actions, media, Music Behavior, paused apps and startup options."
+---
 # Settings
 
 Open HotEdge's Settings window from the menu bar (**Settings…**, ⌘,) or by reopening

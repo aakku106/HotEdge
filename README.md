@@ -2,15 +2,22 @@
 
 <img src="Resources/HotEdge-icon-1024.png" alt="HotEdge icon" width="128">
 
-**Control your Mac from the edges of the trackpad.** HotEdge is a free, local-only macOS
-menu bar app that turns built-in trackpad edge gestures into volume, brightness, seeking,
-media and app shortcuts. It is a customized version of
-[SwipePad](https://github.com/m-alixn/SwipePad), itself a fork of
-[SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965.
+**Control your Mac from the edges of the trackpad.** HotEdge is a free, open-source,
+local-only **macOS menu bar app for MacBook trackpad gestures**. It turns built-in
+Force Touch trackpad edge slides, swipes, taps and double-taps into volume, brightness,
+seeking, media and app controls, so you can control your Mac without leaving the trackpad.
+It is a customized version of [SwipePad](https://github.com/m-alixn/SwipePad), itself a
+fork of [SlideSense](https://github.com/shashvat1965/slidesense) by shashvat1965.
 
-**[Read the documentation](https://www.adarashagaihre.com.np/HotEdge/)** ·
-[User guide](docs/user/getting-started.md) ·
-[Developer guide](docs/developer/setup.md) ·
+<p align="center">
+  <img src="docs/social-preview.png" alt="HotEdge — control volume, brightness, media and apps with MacBook trackpad edge gestures" width="720" height="378">
+</p>
+
+**[Documentation](https://www.adarashagaihre.com.np/HotEdge/)** ·
+[Getting started](https://www.adarashagaihre.com.np/HotEdge/user/getting-started/) ·
+[Gestures](https://www.adarashagaihre.com.np/HotEdge/user/gestures/) ·
+[Settings](https://www.adarashagaihre.com.np/HotEdge/user/settings/) ·
+[Developer guide](https://www.adarashagaihre.com.np/HotEdge/developer/setup/) ·
 [Contributing](CONTRIBUTING.md) ·
 [Roadmap](ROADMAP.md)
 
@@ -133,6 +140,40 @@ has no updater, analytics, telemetry or accounts.
 
 See [Privacy and permissions](https://www.adarashagaihre.com.np/HotEdge/user/privacy/) for the
 full details.
+
+## Frequently asked questions
+
+### Is HotEdge a MacBook trackpad gesture app?
+
+Yes. HotEdge is a macOS menu bar utility for MacBooks with a built-in Force Touch
+trackpad. It adds edge gestures for volume, brightness, video and music seeking, media
+keys and app shortcuts, plus configurable corner and edge double-taps and a three-finger
+play/pause tap.
+
+### Is HotEdge free and open source?
+
+Yes. HotEdge is free to install and use, and its source code is available under the MIT
+License on [GitHub](https://github.com/aakku106/HotEdge). Prebuilt releases support Apple
+silicon Macs; Intel Macs can build from source.
+
+### Does HotEdge send any data over the internet?
+
+No. HotEdge works entirely on your Mac and makes no network connections. There are no
+accounts, analytics, telemetry or update checks. See
+[Privacy and permissions](https://www.adarashagaihre.com.np/HotEdge/user/privacy/).
+
+### Does HotEdge need Accessibility permission?
+
+Accessibility is optional. It enables media keys and lets the native macOS HUD replay
+volume, brightness and mute changes. Without it, volume, brightness and mute still work
+through HotEdge's own HUD and direct control, and Next/Previous media keys require
+Accessibility.
+
+### Which Macs and macOS versions are supported?
+
+HotEdge requires macOS 13 Ventura or later and a MacBook with a built-in Force Touch
+trackpad. Prebuilt Homebrew and GitHub release downloads are arm64-only; Intel Macs can
+[build from source](docs/developer/setup.md).
 
 ## Credits and license
 

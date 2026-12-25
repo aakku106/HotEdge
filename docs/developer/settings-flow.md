@@ -1,3 +1,6 @@
+---
+description: "How HotEdge's System Settings-style sidebar, search filtering, detail panes and Music Behavior subscreen work."
+---
 # Settings flow
 
 HotEdge's Settings window is a System Settings-style sidebar plus detail pane. The

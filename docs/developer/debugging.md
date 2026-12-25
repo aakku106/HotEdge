@@ -1,3 +1,6 @@
+---
+description: "Debug HotEdge on real MacBook hardware with --dump-touches, --diagnose, --demo-hud and diagnostics."
+---
 # Debugging on real hardware
 
 Some behavior — especially edge geometry, wake/reconnect and system HUD fallbacks — can only

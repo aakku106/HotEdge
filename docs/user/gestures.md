@@ -1,3 +1,6 @@
+---
+description: "Learn HotEdge MacBook trackpad gestures: two-finger edge slides, edge-middle app double-taps, corner actions, three-finger tap, fine control and tap protection."
+---
 # Gestures
 
 HotEdge maps gestures to the edges, edge-middle regions and corners of your trackpad. Every

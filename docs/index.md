@@ -1,3 +1,6 @@
+---
+description: "HotEdge is a free, local-only macOS menu bar app that controls volume, brightness, media, seeking and apps with MacBook trackpad edge gestures."
+---
 # HotEdge
 
 **Control your Mac from the edges of the trackpad.**
@@ -7,7 +10,7 @@ trackpad. Rest one finger on the trackpad, slide along an edge with the other, a
 volume, brightness, playback, media and your favorite apps.
 
 <p align="center">
-  <img src="social-preview.png" alt="HotEdge — Volume, brightness and media on the edges of your trackpad" width="680">
+  <img src="social-preview.png" alt="HotEdge — Volume, brightness and media on the edges of your trackpad" width="680" height="357">
 </p>
 
 ## What it does

@@ -1,3 +1,6 @@
+---
+description: "Set up HotEdge Music Behavior to pause background music while YouTube or browser audio plays and resume only the music HotEdge paused on macOS."
+---
 # Music Behavior
 
 Music Behavior automatically pauses background music while a trigger is active, then

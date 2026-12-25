@@ -1,3 +1,6 @@
+---
+description: "Run HotEdge unit tests, visual snapshots and the XHotEdge developer build, plus testing conventions for hardware-facing code."
+---
 # Testing
 
 The SwiftPM test suite covers the gesture engine, settings, HUD layout, settings window

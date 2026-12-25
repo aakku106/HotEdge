@@ -1,3 +1,6 @@
+---
+description: "Technical overview of HotEdge's Swift architecture: touch pipeline, slide engine, system controllers, settings, HUD and app coordinator."
+---
 # Architecture
 
 HotEdge is split into pure gesture logic, a thin hardware layer, system integrations, UI

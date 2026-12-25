@@ -1,3 +1,6 @@
+---
+description: "Install HotEdge on your MacBook with Homebrew or the latest release, grant Accessibility and learn the menu bar controls for trackpad gestures."
+---
 # Getting started
 
 HotEdge is a menu bar app for MacBooks with a built-in Force Touch trackpad. This guide

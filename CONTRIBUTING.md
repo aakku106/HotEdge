@@ -57,6 +57,9 @@ docs/
   developer/         contributor guides, including [pause flow](docs/developer/pause-flow.md)
   screenshots/       app screenshots used in the docs
   assets/            site icon and stylesheet
+  robots.txt         crawler rules and sitemap URL
+overrides/
+  main.html          SEO meta tags, Open Graph, Twitter cards and JSON-LD
 ```
 
 For architecture, testing and release details, start with the
